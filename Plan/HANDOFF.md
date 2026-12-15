@@ -37,7 +37,10 @@ songs only as copies; never write to the user's files.
   manual 5.5). Version 0.9.1: the user's rule is +0.0.1 per completed item.
 - R-12 (2026-12-15): the toolbar's Waveform combo shows a track in the waveform lane apart
   from the one that plays (PROGRESS R-12). Version 0.9.2.
-- Last full `scripts/dev.sh check`: green, 864 passed, 0 failed, 10 ignored (2026-12-15).
+- R-13 (2026-12-15): the detected pitch (pyin) of the waveform track draws over the notes,
+  behind a toolbar switch (PROGRESS R-13; P7-12 done with it). Version 0.9.3. Debug builds
+  now optimise all dependencies (root `Cargo.toml`), so a clean debug build takes longer.
+- Last full `scripts/dev.sh check`: green, 895 passed, 0 failed, 10 ignored (2026-12-15).
 - Last full corpus sweep: 133 of 136, the 3 failures fixed and re-run with 10 more songs
   (PROGRESS P7-08).
 - `cargo` is not on the shell PATH: use `~/.cargo/bin/cargo fmt --all`; everything else runs

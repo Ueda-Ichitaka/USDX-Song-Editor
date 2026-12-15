@@ -43,6 +43,7 @@
   --kw-grid-c: #cfd4da;
 
   --n-normal: #3daee9;
+  --pitch: #c2185b;
   --n-golden: #f0b429;
   --n-free: #b8bec7;
   --n-rap: #2fb6a6;
@@ -66,6 +67,7 @@
     --kw-window: #202326; --kw-view: #141618; --kw-alt: #1d1f22; --kw-text: #fcfcfc; --kw-sub: #a1a9b1;
     --kw-hl: #3daee9; --kw-hl-soft: #1c3a4d; --kw-border: #3e444a; --kw-head: #292c30; --kw-dim: rgba(0, 0, 0, 0.55); --kw-grid: #23272b; --kw-grid-c: #343a40;
     --n-normal: #3daee9; --n-golden: #f0b429; --n-free: #7d848e; --n-rap: #2fb6a6; --n-rapg: #9b7fe6; --n-text: #0b0e12;
+    --pitch: #ff6fb0;
     --ok: #27ae60; --warn: #f67400; --bad: #da4453; --bad-soft: #3c161a; --warn-soft: #3c1f05; --ok-soft: #0d2c1b;
     color-scheme: dark;
   }
@@ -76,6 +78,7 @@
   --kw-window: #202326; --kw-view: #141618; --kw-alt: #1b1e21; --kw-text: #fcfcfc; --kw-sub: #a1a9b1;
   --kw-hl: #3daee9; --kw-hl-soft: #1c3a4d; --kw-border: #3e444a; --kw-head: #2a2e32; --kw-grid: #23272b; --kw-grid-c: #343a40;
   --n-normal: #3daee9; --n-golden: #f0b429; --n-free: #7d848e; --n-rap: #2fb6a6; --n-rapg: #9b7fe6; --n-text: #0b0e12;
+  --pitch: #ff6fb0;
   --ok: #3ccf7a; --warn: #f39a2e; --bad: #f0606f; --bad-soft: #3c1d22; --warn-soft: #3a2b16; --ok-soft: #173426;
   color-scheme: dark;
 }
@@ -218,6 +221,11 @@ td.num { font-variant-numeric: tabular-nums; font-family: var(--f-mono); font-si
 .n-bad { fill: var(--bad); }
 .handle { fill: var(--kw-text); }
 .ph-line { stroke: var(--bad); stroke-width: 1.6; }
+.pitch-seg { stroke: var(--pitch); stroke-width: 2; stroke-linecap: round; fill: none; }
+.pitch-busy { fill: var(--kw-window); stroke: var(--kw-border); }
+.pitch-busy-txt { fill: var(--kw-sub); font: 12px "Noto Sans", sans-serif; }
+.pitch-bar-bg { fill: var(--kw-grid-c); }
+.pitch-bar { fill: var(--kw-hl); }
 .ph-head { fill: var(--bad); }
 .brk { stroke: var(--kw-sub); stroke-width: 1.4; stroke-dasharray: 5 4; }
 .brk-cap { fill: var(--kw-sub); }
@@ -417,6 +425,9 @@ html.shot .win { box-shadow: none; }
     <button class="tab" role="tab" id="tab-gap-start" aria-selected="false" aria-controls="m-gap-start">Repair: shift #GAP (start)</button>
     <button class="tab" role="tab" id="tab-gap" aria-selected="false" aria-controls="m-gap">Repair: shift #GAP</button>
     <button class="tab" role="tab" id="tab-gap-range" aria-selected="false" aria-controls="m-gap-range">Repair: shift #GAP (range)</button>
+    <button class="tab" role="tab" id="tab-pitch" aria-selected="false" aria-controls="m-pitch">Detected pitch</button>
+    <button class="tab" role="tab" id="tab-pitch-detect" aria-selected="false" aria-controls="m-pitch-detect">Detected pitch (detecting)</button>
+    <button class="tab" role="tab" id="tab-pitch-mix" aria-selected="false" aria-controls="m-pitch-mix">Detected pitch (mix)</button>
     <button class="tab" role="tab" id="tab-text" aria-selected="false" aria-controls="m-text">Line text</button>
     <button class="tab" role="tab" id="tab-props" aria-selected="false" aria-controls="m-props">Song properties and save</button>
     <span class="tabsep">States and dialogs</span>
@@ -787,6 +798,155 @@ html.shot .win { box-shadow: none; }
       <div><b class="tag">A</b><span>Drag a handle of the band along the strip. The line under the pointer is shown below the strip with its time and lyrics, and the handle snaps to the end of that line.</span></div>
       <div><b class="tag">B</b><span>The band's first line carries the anchor: here the range starts at line 1, so the G flag stays on the song's first note. A range starting later puts the flag on its own first line.</span></div>
       <div><b class="tag">C</b><span>A part of the song can only move by whole beats, so the notes move by 20 beats (813 ms) and <code>#GAP</code> stays. A collision with the lines that stay shows as a red pill and blocks Apply.</span></div>
+    </div>
+  </div>
+
+  <!-- ===== Detected pitch: m-pitch ===== -->
+  <div id="m-pitch" role="tabpanel" aria-labelledby="tab-pitch" class="stack" hidden>
+    <div class="stage">
+      <div class="win">
+        <div class="tbar"><span class="appicon"></span><span class="ttl">Realize The Real Lies - aequitaS · USDX Song Editor</span><span class="dots"><i></i><i></i><i></i></span></div>
+        <div class="tools">
+          <span class="btn" data-ico="menu"></span>
+          <span class="btn" data-ico="open">Open</span>
+          <span class="btn" data-ico="save">Save</span>
+          <span class="sep"></span>
+          <span class="btn" data-ico="undo">Undo</span>
+          <span class="btn" data-ico="redo">Redo</span>
+          <span class="sep"></span>
+          <span class="btn" data-ico="skipb"></span>
+          <span class="btn" data-ico="skipf"></span>
+          <span class="btn framed" data-ico="play">Play</span>
+          <span class="btn" data-ico="line"></span>
+          <span class="btn" data-ico="loop"></span>
+          <span class="btn" data-ico="add"></span>
+          <span class="lbl">Track</span><span class="field combo">Vocals</span>
+          <span class="lbl">Waveform</span><span class="field combo">Same as playback</span>
+          <span class="btn on" data-ico="curve" title="Show the detected pitch of the waveform track"></span>
+          <span class="lbl">Speed</span><span class="field combo">1x</span>
+          <span class="grow"></span>
+          <span class="btn" data-ico="wrench"></span>
+          <span class="btn" data-ico="tags"></span>
+        </div>
+        <div class="wbody">
+          <div class="lines pitch-lines"></div>
+          <div class="main">
+            <div class="linehead">
+              <span class="title">Line 3 of 47</span>
+              <span class="lbl mono">0:21.48 - 0:26.27 · 4.8 s · 12 notes · 2.5 syl/s</span>
+              <span class="pill ok">timing ok</span>
+              <span class="grow"></span>
+              <span class="lbl">Line type</span><span class="field combo">Mixed</span>
+            </div>
+            <div class="sheetwrap"><svg id="pitch-sheet" viewBox="0 0 800 410" role="img" aria-label="Note sheet with the detected pitch"></svg></div>
+          </div>
+        </div>
+        <div class="status"><span>BPM <b>369.14</b></span><span>GAP <b>14937 ms</b></span><span>Playhead <b>0:22.31</b> · beat <b>181</b></span><span>Format <b>1.2.0</b></span></div>
+      </div>
+    </div>
+    <div class="mock-caption">
+      <div><b class="tag">A</b><span>The pitch switch in the toolbar (checkable, icon only, the Breeze icon labplot-xy-smoothing-curve; tooltip "Show the detected pitch of the waveform track"). It is remembered and on by default; the repair page's sheet follows the same switch.</span></div>
+      <div><b class="tag">B</b><span>The detected pitch of the waveform track (here the playing Vocals) as a 2 px line over the notes. Each voiced stretch is one line; unvoiced frames leave gaps. The line fades with the detection's voiced probability, from 30 % to full.</span></div>
+      <div><b class="tag">C</b><span>Every frame is moved by whole octaves to the octave nearest the note sung at that time (outside notes: the nearest note in time), so the line sits where it would score.</span></div>
+      <div><b class="tag">D</b><span>The line is drawn over the note bars but takes no clicks: the notes stay draggable through it.</span></div>
+    </div>
+  </div>
+
+  <!-- ===== Detected pitch: m-pitch-detect ===== -->
+  <div id="m-pitch-detect" role="tabpanel" aria-labelledby="tab-pitch-detect" class="stack" hidden>
+    <div class="stage">
+      <div class="win">
+        <div class="tbar"><span class="appicon"></span><span class="ttl">Realize The Real Lies - aequitaS · USDX Song Editor</span><span class="dots"><i></i><i></i><i></i></span></div>
+        <div class="tools">
+          <span class="btn" data-ico="menu"></span>
+          <span class="btn" data-ico="open">Open</span>
+          <span class="btn" data-ico="save">Save</span>
+          <span class="sep"></span>
+          <span class="btn" data-ico="undo">Undo</span>
+          <span class="btn" data-ico="redo">Redo</span>
+          <span class="sep"></span>
+          <span class="btn" data-ico="skipb"></span>
+          <span class="btn" data-ico="skipf"></span>
+          <span class="btn framed" data-ico="play">Play</span>
+          <span class="btn" data-ico="line"></span>
+          <span class="btn" data-ico="loop"></span>
+          <span class="btn" data-ico="add"></span>
+          <span class="lbl">Track</span><span class="field combo">Vocals</span>
+          <span class="lbl">Waveform</span><span class="field combo">Same as playback</span>
+          <span class="btn on" data-ico="curve" title="Show the detected pitch of the waveform track"></span>
+          <span class="lbl">Speed</span><span class="field combo">1x</span>
+          <span class="grow"></span>
+          <span class="btn" data-ico="wrench"></span>
+          <span class="btn" data-ico="tags"></span>
+        </div>
+        <div class="wbody">
+          <div class="lines pitch-lines"></div>
+          <div class="main">
+            <div class="linehead">
+              <span class="title">Line 3 of 47</span>
+              <span class="lbl mono">0:21.48 - 0:26.27 · 4.8 s · 12 notes · 2.5 syl/s</span>
+              <span class="pill ok">timing ok</span>
+              <span class="grow"></span>
+              <span class="lbl">Line type</span><span class="field combo">Mixed</span>
+            </div>
+            <div class="sheetwrap"><svg id="pitch-sheet-detect" viewBox="0 0 800 410" role="img" aria-label="Note sheet with the detected pitch"></svg></div>
+          </div>
+        </div>
+        <div class="status"><span>BPM <b>369.14</b></span><span>GAP <b>14937 ms</b></span><span>Playhead <b>0:22.31</b> · beat <b>181</b></span><span>Format <b>1.2.0</b></span></div>
+      </div>
+    </div>
+    <div class="mock-caption">
+      <div><b class="tag">A</b><span>The first time the pitch of a track is needed it is detected in the background, in chunks of 30 s; the badge at the top right of the notes shows the progress. Later openings read it from the cache.</span></div>
+      <div><b class="tag">B</b><span>The notes and the waveform stay usable while the pitch is detected; the line appears when the detection finishes.</span></div>
+    </div>
+  </div>
+
+  <!-- ===== Detected pitch: m-pitch-mix ===== -->
+  <div id="m-pitch-mix" role="tabpanel" aria-labelledby="tab-pitch-mix" class="stack" hidden>
+    <div class="stage">
+      <div class="win">
+        <div class="tbar"><span class="appicon"></span><span class="ttl">Realize The Real Lies - aequitaS · USDX Song Editor</span><span class="dots"><i></i><i></i><i></i></span></div>
+        <div class="tools">
+          <span class="btn" data-ico="menu"></span>
+          <span class="btn" data-ico="open">Open</span>
+          <span class="btn" data-ico="save">Save</span>
+          <span class="sep"></span>
+          <span class="btn" data-ico="undo">Undo</span>
+          <span class="btn" data-ico="redo">Redo</span>
+          <span class="sep"></span>
+          <span class="btn" data-ico="skipb"></span>
+          <span class="btn" data-ico="skipf"></span>
+          <span class="btn framed" data-ico="play">Play</span>
+          <span class="btn" data-ico="line"></span>
+          <span class="btn" data-ico="loop"></span>
+          <span class="btn" data-ico="add"></span>
+          <span class="lbl">Track</span><span class="field combo">Vocals</span>
+          <span class="lbl">Waveform</span><span class="field combo">Mix</span>
+          <span class="btn on" data-ico="curve" title="Show the detected pitch of the waveform track"></span>
+          <span class="lbl">Speed</span><span class="field combo">1x</span>
+          <span class="grow"></span>
+          <span class="btn" data-ico="wrench"></span>
+          <span class="btn" data-ico="tags"></span>
+        </div>
+        <div class="wbody">
+          <div class="lines pitch-lines"></div>
+          <div class="main">
+            <div class="linehead">
+              <span class="title">Line 3 of 47</span>
+              <span class="lbl mono">0:21.48 - 0:26.27 · 4.8 s · 12 notes · 2.5 syl/s</span>
+              <span class="pill ok">timing ok</span>
+              <span class="grow"></span>
+              <span class="lbl">Line type</span><span class="field combo">Mixed</span>
+            </div>
+            <div class="sheetwrap"><svg id="pitch-sheet-mix" viewBox="0 0 800 410" role="img" aria-label="Note sheet with the detected pitch"></svg></div>
+          </div>
+        </div>
+        <div class="status"><span>BPM <b>369.14</b></span><span>GAP <b>14937 ms</b></span><span>Playhead <b>0:22.31</b> · beat <b>181</b></span><span>Format <b>1.2.0</b></span></div>
+      </div>
+    </div>
+    <div class="mock-caption">
+      <div><b class="tag">A</b><span>The Waveform combo set to Mix while the vocals play: the lane and the pitch line follow the mix. Useful when the vocal separation of the Factory failed.</span></div>
+      <div><b class="tag">B</b><span>On the mix the detection is less reliable: shorter, fainter stretches and stray lines from instruments.</span></div>
     </div>
   </div>
 
@@ -1550,7 +1710,8 @@ length' = max(1, round(length * factor))    // "Scale"; "Keep" leaves lengths al
     refresh: "M16 10a6 6 0 11-2-4.5M16 3v4h-4", gear: "M10 7a3 3 0 100 6 3 3 0 000-6zM10 2v3M10 15v3M2 10h3M15 10h3M4.3 4.3l2.1 2.1M13.6 13.6l2.1 2.1M4.3 15.7l2.1-2.1M13.6 6.4l2.1-2.1",
     help: "M10 18a8 8 0 100-16 8 8 0 000 16zM8 8a2 2 0 113 1.7c-.7.4-1 .9-1 1.6M10 14h.01", quit: "M8 4H4v12h4M12 6l4 4-4 4M16 10H8",
     warn: "M10 3l8 14H2zM10 8v4M10 14.5h.01", error: "M10 18a8 8 0 100-16 8 8 0 000 16zM7 7l6 6M13 7l-6 6",
-    delete: "M4 6h12M8 6V4h4v2M6 6l1 11h6l1-11", folder: "M3 6h5l2 2h7v8H3z", keys: "M2 6h16v9H2zM5 9h1M8 9h1M11 9h1M14 9h1M6 12h8"
+    delete: "M4 6h12M8 6V4h4v2M6 6l1 11h6l1-11", skipb: "M5 4v12M16 4l-8 6 8 6z", skipf: "M15 4v12M4 4l8 6-8 6z",
+    add: "M10 4v12M4 10h12", curve: "M3 16V4M3 16h14M5 14h3v-3h3V8h3V6M5 12c2-1 3-5 6-5s4-1 6-3", folder: "M3 6h5l2 2h7v8H3z", keys: "M2 6h16v9H2zM5 9h1M8 9h1M11 9h1M14 9h1M6 12h8"
   };
   document.querySelectorAll("[data-ico]").forEach(function (b) {
     var s = el("svg", { viewBox: "0 0 20 20", fill: "none", stroke: "currentColor", "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" });
@@ -1678,6 +1839,92 @@ length' = max(1, round(length * factor))    // "Scale"; "Keep" leaves lengths al
     var ph = g.X(181);
     el("line", { x1: ph, x2: ph, y1: 0, y2: 410, "class": "ph-line" }, svg);
     el("path", { d: "M" + (ph - 6) + " 0 L" + (ph + 6) + " 0 L" + ph + " 8 Z", "class": "ph-head" }, svg);
+  })();
+
+  // ===== Detected pitch =====
+  (function () {
+    function rng(seed) { var r = seed; return function () { r = (r * 9301 + 49297) % 233280; return r / 233280; }; }
+    var all = PREV.map(function (n) { return [n[0], n[1], n[2]]; })
+      .concat(CUR.map(function (n) { return [n[1], n[2], n[3]]; }))
+      .concat(NEXT.map(function (n) { return [n[0], n[1], n[2]]; }));
+    // frames every 10 ms (a quarter beat): pitch, probability or null
+    function frames(mix) {
+      var r = rng(mix ? 7 : 3), out = [];
+      for (var b = 100; b <= 340; b += 0.25) {
+        var cur = null, prev = null;
+        all.forEach(function (n) { if (b >= n[0] && b < n[0] + n[1] + 0.5) cur = n; if (n[0] + n[1] <= b) prev = n; });
+        if (!cur) {
+          // stray instrument stretches on the mix
+          if (mix && r() < 0.05) { out.push([b, 1 + Math.round(r() * 9), 0.35]); } else out.push(null);
+          continue;
+        }
+        var into = b - cur[0], left = cur[0] + cur[1] - b;
+        if (r() < (mix ? 0.28 : 0.06)) { out.push(null); continue; }
+        var p = cur[2] + 0.15 * Math.sin(b * 1.5);
+        if (prev && into < 1.5) p = prev[2] + (cur[2] - prev[2]) * (into / 1.5);
+        if (mix) p += (r() - 0.5) * 1.1;
+        var prob = Math.min(into, left) < 1 ? 0.45 : (mix ? 0.4 + r() * 0.3 : 0.85 + r() * 0.15);
+        out.push([b, p, prob]);
+      }
+      return out;
+    }
+    function draw(id, mix, busy) {
+      var svg = document.getElementById(id);
+      var g = sheet(svg, { w: 800, h: 410, b0: 100, b1: 340, pMin: -1, pMax: 12, waveH: 54, actH: 8, sylH: 34 });
+      PREV.forEach(function (n) { note(svg, g, { start: n[0], len: n[1], pitch: n[2] }, "n-normal n-dim", null); });
+      NEXT.forEach(function (n) { note(svg, g, { start: n[0], len: n[1], pitch: n[2] }, "n-normal n-dim", null); });
+      CUR.forEach(function (n) { note(svg, g, { start: n[1], len: n[2], pitch: n[3] }, TCLS[n[0]], null); });
+      [128, 280].forEach(function (b) {
+        var x = g.X(b);
+        el("line", { x1: x, x2: x, y1: g.top, y2: g.sheetBottom, "class": "brk" }, svg);
+        el("rect", { x: x - 4, y: g.top + 2, width: 8, height: 8, rx: 2, "class": "brk-cap" }, svg);
+      });
+      var sy = g.sheetBottom;
+      el("rect", { x: g.L, y: sy, width: g.W - g.L, height: 34, "class": "g-ruler" }, svg);
+      el("text", { x: 4, y: sy + 21, "class": "g-txt" }, svg, "Lyrics");
+      var rowEnd = [-1e9, -1e9];
+      function syl(x, t, cls) {
+        if (x < g.L || x > g.W) return;
+        var w = t.length * 6.8 + 6;
+        var row = x >= rowEnd[0] ? 0 : (x >= rowEnd[1] ? 1 : 0);
+        rowEnd[row] = x + w;
+        el("text", { x: x, y: sy + 14 + row * 15, "class": cls }, svg, t);
+      }
+      PREV.forEach(function (n) { syl(g.X(n[0]), n[3].trim(), "n-lbl-dim"); });
+      CUR.forEach(function (n) { syl(g.X(n[1]), n[4].trim(), "n-lbl"); });
+      NEXT.forEach(function (n) { syl(g.X(n[0]), n[3].trim(), "n-lbl-dim"); });
+      function active(b) { return all.some(function (s) { return b >= s[0] - 1 && b <= s[0] + s[1] + 1; }); }
+      var wy = sy + 34 + 8;
+      wave(svg, g, wy, 54, 100, 340, mix ? 2.1 : 1.3, mix ? function () { return true; } : active);
+      for (var b = 100; b < 340; b += 1) if (active(b)) el("rect", { x: g.X(b), y: wy + 54, width: g.bx + 0.6, height: 6, "class": "act-on" }, svg);
+      el("text", { x: 4, y: wy + 30, "class": "g-txt" }, svg, mix ? "Mix" : "Vocals");
+      if (busy) {
+        var bx = g.W - 214, by = g.top + 8;
+        el("rect", { x: bx, y: by, width: 206, height: 40, rx: 4, "class": "pitch-busy" }, svg);
+        el("text", { x: bx + 10, y: by + 17, "class": "pitch-busy-txt" }, svg, "Detecting the pitch… 42 %");
+        el("rect", { x: bx + 10, y: by + 26, width: 186, height: 6, rx: 3, "class": "pitch-bar-bg" }, svg);
+        el("rect", { x: bx + 10, y: by + 26, width: 186 * 0.42, height: 6, rx: 3, "class": "pitch-bar" }, svg);
+      } else {
+        var fr = frames(mix);
+        for (var i = 1; i < fr.length; i++) {
+          var a = fr[i - 1], c = fr[i];
+          if (!a || !c) continue;
+          var y0 = g.Y(a[1]) + g.rh / 2, y1 = g.Y(c[1]) + g.rh / 2;
+          if (Math.abs(a[1] - c[1]) > 3) continue;
+          el("line", { x1: g.X(a[0]), y1: y0, x2: g.X(c[0]), y2: y1, "class": "pitch-seg", "stroke-opacity": Math.max(0.3, Math.min(a[2], c[2])).toFixed(2) }, svg);
+        }
+      }
+      var ph = g.X(181);
+      el("line", { x1: ph, x2: ph, y1: 0, y2: 410, "class": "ph-line" }, svg);
+      el("path", { d: "M" + (ph - 6) + " 0 L" + (ph + 6) + " 0 L" + ph + " 8 Z", "class": "ph-head" }, svg);
+    }
+    draw("pitch-sheet", false, false);
+    draw("pitch-sheet-detect", false, true);
+    draw("pitch-sheet-mix", true, false);
+    // the lines pane of the three panels, as in the editor
+    document.querySelectorAll(".pitch-lines").forEach(function (box) {
+      box.innerHTML = document.getElementById("ed-lines").innerHTML;
+    });
   })();
 
   // ===== Repair data: lines 15..23 with compression =====

@@ -2,7 +2,7 @@
 //!
 //! About me: this module holds the persisted user preferences (plan section
 //! 8.8): the recent songs, the playback and tap-along values, the track the
-//! waveform lane shows, the timing health thresholds and the analysis
+//! waveform lane shows, whether the detected pitch shows, the timing health thresholds and the analysis
 //! thresholds, as a plain-Rust struct
 //! with a TOML file backend. It exists so the QML settings page and the
 //! controllers read one tested source of defaults: a missing or broken
@@ -153,6 +153,9 @@ pub struct Settings {
     /// The track the waveform lane shows (the editor toolbar's Waveform
     /// combo, user decision 2026-12-15).
     pub waveform_track: WaveformTrack,
+    /// Whether the detected pitch of the waveform lane's track draws over
+    /// the notes (the editor toolbar's pitch switch, round R-13).
+    pub show_pitch: bool,
     pub health: HealthThresholds,
     pub analysis: AnalysisThresholds,
     /// The last window size; `None` leaves the 1280 x 800 default
@@ -172,6 +175,7 @@ impl Default for Settings {
             autoplay: false,
             follow_playhead: false,
             waveform_track: WaveformTrack::Playback,
+            show_pitch: true,
             health: HealthThresholds::default(),
             analysis: AnalysisThresholds::default(),
             window_size: None,
@@ -329,6 +333,7 @@ impl Settings {
                 "waveform_track",
                 Text(waveform_track_text(self.waveform_track).to_owned()),
             ),
+            ("show_pitch", Flag(self.show_pitch)),
             ("latency_ms", Number(f64::from(self.latency_ms))),
             ("preroll_s", Number(self.preroll_s)),
             ("tap_speed", Number(self.tap_speed)),
@@ -395,6 +400,7 @@ impl Settings {
                 .find(|track| waveform_track_text(*track) == text)
                 .ok_or_else(|| SettingError::UnknownChoice(text.clone()))?;
             }
+            "show_pitch" => self.show_pitch = flag(&value)?,
             "latency_ms" => {
                 let ms = number(&value, 0.0, 300.0)?;
                 if ms.fract() != 0.0 {

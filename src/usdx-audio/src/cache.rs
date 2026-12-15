@@ -3,7 +3,9 @@
 //! under the user's cache directory, keyed by a hash of the canonical file
 //! path, size and mtime, in a simple versioned binary layout. A corrupt or
 //! old-version cache file is ignored and rewritten, so an analysis only ever
-//! has to run once per file version. `cached_activity` hands the vocal
+//! has to run once per file version. The detected pitch (round R-13) is
+//! stored the same way in its own folder with its own magic and version.
+//! `cached_activity` hands the vocal
 //! activity to the editor's line health, recomputed from the cached levels
 //! when the margin above the noise floor differs from the default.
 
@@ -13,9 +15,14 @@ use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use crate::analysis::{Activity, Peaks};
+use crate::pitch::Pitch;
 
 /// The magic bytes of a cache file.
 const MAGIC: &[u8; 8] = b"USDXPEAK";
+/// The magic bytes and the version of a pitch cache file (round R-13); a
+/// file with another version is ignored and rewritten.
+const PITCH_MAGIC: &[u8; 8] = b"USDXPTCH";
+const PITCH_VERSION: u32 = 1;
 /// The cache version: the layout and the analysis that filled it (version 2
 /// places every sample in the bucket of its own time); a file with another
 /// version is ignored and rewritten.
@@ -55,11 +62,17 @@ fn cache_key(path: &Path) -> Option<u64> {
 
 /// The cache file of an audio file; None when there is no cache directory.
 pub(crate) fn cache_file(path: &Path) -> Option<PathBuf> {
+    cache_file_in(path, "peaks")
+}
+
+/// The cache file of an audio file in the cache's `kind` folder (peaks or
+/// pitch); None when there is no cache directory.
+fn cache_file_in(path: &Path, kind: &str) -> Option<PathBuf> {
     let key = cache_key(path)?;
     Some(
         dirs::cache_dir()?
             .join(APP_DIR)
-            .join("peaks")
+            .join(kind)
             .join(format!("{key:016x}.bin")),
     )
 }
@@ -170,12 +183,6 @@ pub(crate) fn store(path: &Path, bucket_ms: f64, peaks: &Peaks, activity: &Activ
     let Some(file) = cache_file(path) else {
         return;
     };
-    let Some(dir) = file.parent() else {
-        return;
-    };
-    if fs::create_dir_all(dir).is_err() {
-        return;
-    }
     let mut out = Vec::new();
     out.extend_from_slice(MAGIC);
     out.extend_from_slice(&VERSION.to_le_bytes());
@@ -196,12 +203,68 @@ pub(crate) fn store(path: &Path, bucket_ms: f64, peaks: &Peaks, activity: &Activ
         out.push(u8::from(*flag));
     }
     out.extend_from_slice(&activity.floor_db.to_le_bytes());
+    write_atomically(&file, &out);
+}
+
+/// write_atomically writes the bytes to a temporary name and renames it to
+/// the file, so a crash never leaves a half-written cache behind; failures
+/// are ignored, the cache is best effort.
+fn write_atomically(file: &Path, bytes: &[u8]) {
+    let Some(dir) = file.parent() else {
+        return;
+    };
+    if fs::create_dir_all(dir).is_err() {
+        return;
+    }
     let temporary = file.with_extension("bin.tmp");
-    if fs::write(&temporary, &out).is_ok() {
-        let _ = fs::rename(&temporary, &file);
+    if fs::write(&temporary, bytes).is_ok() {
+        let _ = fs::rename(&temporary, file);
     } else {
         let _ = fs::remove_file(&temporary);
     }
+}
+
+/// Loads the cached pitch of an audio file, when a valid current-version
+/// pitch cache file exists for it; an unvoiced frame is stored as NaN.
+pub(crate) fn load_pitch(path: &Path) -> Option<Pitch> {
+    let bytes = fs::read(cache_file_in(path, "pitch")?).ok()?;
+    let mut cursor = &bytes[..];
+    let mut magic = [0; 8];
+    cursor.read_exact(&mut magic).ok()?;
+    if magic != *PITCH_MAGIC || read_u32(&mut cursor)? != PITCH_VERSION {
+        return None;
+    }
+    let hop_ms = read_f64(&mut cursor)?;
+    let count = read_u64(&mut cursor)?;
+    let midi = read_f32_array(&mut cursor, count)?
+        .into_iter()
+        .map(|value| (!value.is_nan()).then_some(value))
+        .collect();
+    let probability = read_f32_array(&mut cursor, count)?;
+    Some(Pitch {
+        hop_ms,
+        midi,
+        probability,
+    })
+}
+
+/// Stores the pitch of an audio file in the cache.
+pub(crate) fn store_pitch(path: &Path, pitch: &Pitch) {
+    let Some(file) = cache_file_in(path, "pitch") else {
+        return;
+    };
+    let mut out = Vec::new();
+    out.extend_from_slice(PITCH_MAGIC);
+    out.extend_from_slice(&PITCH_VERSION.to_le_bytes());
+    out.extend_from_slice(&pitch.hop_ms.to_le_bytes());
+    out.extend_from_slice(&(pitch.midi.len() as u64).to_le_bytes());
+    for value in &pitch.midi {
+        out.extend_from_slice(&value.unwrap_or(f32::NAN).to_le_bytes());
+    }
+    for value in &pitch.probability {
+        out.extend_from_slice(&value.to_le_bytes());
+    }
+    write_atomically(&file, &out);
 }
 
 #[cfg(test)]

@@ -1,21 +1,23 @@
 # About me: manifest of the usdx-audio library crate. It holds the GStreamer playback
 # engine (playbin3 player with rate and range control), the waveform/vocal-activity
-# analysis with its cache and the audio length probe, independent of Qt.
+# analysis, the pitch detection, their cache and the audio length probe, independent of Qt.
 
 [package]
 name = "usdx-audio"
-version = "0.9.2"
+version = "0.9.3"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
 # The GStreamer dependency is used by the player (P4-02) and the test media
 # helper (a cfg(test) module); gstreamer-app joins in P4-03 for the analysis
-# appsink; gstreamer-pbutils holds the Discoverer of the length probe (P7-10).
+# appsink; gstreamer-pbutils holds the Discoverer of the length probe (P7-10); pyin
+# detects the pitch (round R-13, chosen by measurement; the blas and binary features stay off).
 [dependencies]
 gstreamer = "0.25.4"
 gstreamer-app = "0.25.2"
 gstreamer-pbutils = "0.25.4"
+pyin = { version = "1.2.0", default-features = false }
 thiserror = "2.0.21"
 dirs = "7.0.0"
 

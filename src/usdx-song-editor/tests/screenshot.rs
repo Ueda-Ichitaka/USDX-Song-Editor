@@ -11,7 +11,9 @@
 //! demo states (UI_SPEC 4.4, 3.7) run on generated fixtures: the missing
 //! state leaves the audio out of the copy, the loading state pins the lane at
 //! 42 %, the no-vocals state waits for the waveform; the run reports the lane
-//! status on stdout, and the audio states refuse to run without a song.
+//! status on stdout, and the audio states refuse to run without a song. The
+//! pitch states (round R-13) show the detected pitch over the notes, the
+//! detecting badge at 42 % and the curve of the mix.
 
 use cxx_qt_lib::QString;
 use std::fs;
@@ -376,7 +378,7 @@ fn the_settings_state_shows_the_settings_page() {
     // including the toolbar's waveform track.
     let (status, stdout, written) = audio_state_run("settings", None);
     assert!(status.success() && written, "the run failed:\n{stdout}");
-    assert!(stdout.contains("settings demo: 14 values"), "got: {stdout}");
+    assert!(stdout.contains("settings demo: 15 values"), "got: {stdout}");
 }
 
 #[test]
@@ -401,6 +403,26 @@ fn the_gap_shift_states_show_the_shift_mode_on_a_gap_fault() {
             "gap-shift-range",
             "gap shift demo: range, lines 1-1, beats -13, preview no",
         ),
+    ] {
+        let (status, stdout, written) = audio_state_run(state, Some(&song));
+        assert!(
+            status.success() && written,
+            "the {state} run failed:\n{stdout}"
+        );
+        assert!(stdout.contains(expected), "{state} got: {stdout}");
+    }
+}
+
+#[test]
+fn the_pitch_states_show_the_detected_pitch_over_the_notes() {
+    // Round R-13: the detected pitch of the waveform lane's track over the
+    // notes (the vocals play and show), the badge pinned at 42 %, and the
+    // Waveform combo on the mix.
+    let (_dir, song) = audio_fixture(true);
+    for (state, expected) in [
+        ("pitch", "pitch demo: detected, lane vocals, curve yes"),
+        ("pitch-detecting", "pitch demo: detecting 42 %"),
+        ("pitch-mix", "pitch demo: detected, lane mix, curve yes"),
     ] {
         let (status, stdout, written) = audio_state_run(state, Some(&song));
         assert!(

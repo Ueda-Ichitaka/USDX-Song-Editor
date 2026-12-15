@@ -6,7 +6,7 @@ Deluxe sings, shows every lyric line with its notes, and lets you change pitch, 
 type and text with the mouse while listening at the exact spot.
 
 - Application id: `io.github.ueda_ichitaka.UsdxSongEditor`
-- Version: 0.9.2 (development)
+- Version: 0.9.3 (development)
 - Platform: Linux, built for KDE Plasma / Arch Linux
 - License: MIT
 
@@ -38,6 +38,9 @@ application works standalone, with no Factory, container or network needed.
 - Playback on the real audio files with mix, vocals and instrumental tracks, at 0.5x to
   1x speed, synced to the note sheet; the waveform lane can show another track than the
   one that plays (for example the vocals while the mix plays).
+- Detected pitch: the pitch sung in the waveform track draws as a line over the notes,
+  moved by octaves to the notes and faded where the detection is unsure; one toolbar
+  button switches it.
 - Timing repair: anchor and stretch, block move and scale, tap-along, shift #GAP (set the
   first note's true time, the whole song or a chosen range of lines follows), and a health
   analysis that names every racing line.
@@ -59,11 +62,12 @@ The screenshots follow your GitHub theme (light or dark). They are rendered by
 `scripts/ui-shots.sh` from the application's demo states.
 
 **Editor**: the lines pane with timing health marks, the note sheet with every syllable in
-its note, the lyrics lane, the waveform of the vocals track and the note inspector.
+its note and the detected pitch of the vocals over it, the lyrics lane, the waveform of the
+vocals track and the note inspector.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="Docs/screenshots/editor-dark.png">
-  <img alt="The editor with the lines pane, the note sheet, the lyrics lane, the waveform and the note inspector" src="Docs/screenshots/editor-light.png">
+  <img alt="The editor with the lines pane, the note sheet with the detected pitch line, the lyrics lane, the waveform and the note inspector" src="Docs/screenshots/editor-light.png">
 </picture>
 
 **Line text editor**: the lyrics lane turns into a text field for the whole line; the

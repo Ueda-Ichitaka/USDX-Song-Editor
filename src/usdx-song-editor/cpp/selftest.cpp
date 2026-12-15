@@ -11,7 +11,8 @@
 // the repair page's A and the main menu's Export Anchors
 // (check_play_pin_export), the Settings page (check_settings_page),
 // Follow Playhead during playback (check_follow_playhead), the toolbar's
-// Waveform combo (check_waveform_track) and the repair page's shift #GAP
+// Waveform combo (check_waveform_track), the detected pitch overlay with
+// its toolbar switch (check_pitch_overlay) and the repair page's shift #GAP
 // mode (check_gap_shift).
 // usdx_drawer_check locks in the main-menu fix and usdx_sheet_interaction_check
 // locks in the note drag, rubber band and sheet navigation fixes (skipped on
@@ -884,6 +885,102 @@ bool check_waveform_track(QObject *root) {
     return true;
 }
 
+// check_pitch_overlay drives the detected pitch overlay (round R-13): with
+// the toolbar's pitch switch on, the waveform lane's track is detected with
+// the "Detecting the pitch" badge showing (or comes from the cache), then
+// the curve draws over the current line; the overlay takes no mouse
+// buttons, so the notes under it stay editable; the switch off hides the
+// curve (also on the repair sheet, when it exists) and stores the setting,
+// on shows it again without a new detection.
+bool check_pitch_overlay(QObject *root) {
+    QObject *const doc = root->property("songDocument").value<QObject *>();
+    auto *const button = root->findChild<QQuickItem *>(QStringLiteral("pitchButton"));
+    auto *const overlay = root->findChild<QQuickItem *>(QStringLiteral("pitchOverlay"));
+    auto *const badge = root->findChild<QQuickItem *>(QStringLiteral("pitchDetecting"));
+    if (doc == nullptr || button == nullptr || overlay == nullptr || badge == nullptr) {
+        std::cerr << "pitch overlay: an object is missing (songDocument, pitchButton, "
+                     "pitchOverlay or pitchDetecting)\n";
+        return false;
+    }
+    if (!button->isVisible() || !button->property("checked").toBool()) {
+        std::cerr << "pitch overlay: the pitch switch is hidden or not on by default\n";
+        return false;
+    }
+    auto *const sheet = root->findChild<QQuickItem *>(QStringLiteral("sheetBackground"));
+    if (overlay->property("audioPath").toString().isEmpty() || sheet == nullptr) {
+        std::cout << "pitch overlay: skipped (no audio)" << std::endl;
+        return true;
+    }
+    QMetaObject::invokeMethod(doc, "goToLine", Q_ARG(int, 1));
+    bool badge_seen = false;
+    for (int waited = 0; waited < 600000 && overlay->property("detecting").toBool();
+         waited += 50) {
+        if (badge->isVisible()) {
+            badge_seen = true;
+        }
+        pump_events(50);
+    }
+    if (!overlay->property("pitchReady").toBool()) {
+        // A file that does not decode fails the waveform too: "No audio".
+        if (overlay->property("detecting").toBool()
+            || sheet->property("laneStatus").toInt() != 0) {
+            std::cerr << "pitch overlay: the detection did not finish within 600 s or failed "
+                         "on readable audio\n";
+            return false;
+        }
+        std::cout << "pitch overlay: skipped (the audio does not decode)" << std::endl;
+        return true;
+    }
+    if (badge->isVisible()) {
+        std::cerr << "pitch overlay: the badge stays after the detection\n";
+        return false;
+    }
+    pump_events(100);
+    int segments = 0;
+    QMetaObject::invokeMethod(overlay, "segmentCount", Q_RETURN_ARG(int, segments));
+    if (segments <= 0) {
+        std::cerr << "pitch overlay: no curve over the current line\n";
+        return false;
+    }
+    if (overlay->acceptedMouseButtons() != Qt::NoButton || overlay->parentItem() == nullptr
+        || overlay->parentItem()->z() <= 0.0) {
+        std::cerr << "pitch overlay: the overlay takes mouse buttons or sits under the notes\n";
+        return false;
+    }
+    auto toggle = [&](bool on) {
+        button->setProperty("checked", on);
+        QMetaObject::invokeMethod(button, "toggled");
+        pump_events(100);
+    };
+    toggle(false);
+    int hidden = -1;
+    QMetaObject::invokeMethod(overlay, "segmentCount", Q_RETURN_ARG(int, hidden));
+    const QVariant stored = doc->property("settingValues").toMap().value(QStringLiteral("show_pitch"));
+    auto *const repairOverlay =
+        root->findChild<QQuickItem *>(QStringLiteral("repairPitchOverlay"));
+    if (repairOverlay != nullptr && repairOverlay->property("showPitch").toBool()) {
+        std::cerr << "pitch overlay: the repair sheet does not follow the switch\n";
+        toggle(true);
+        return false;
+    }
+    if (hidden != 0 || overlay->property("pitchReady").toBool() || stored.toBool()) {
+        std::cerr << "pitch overlay: the switch off left " << hidden << " segments, stored "
+                  << stored.toString().toStdString() << "\n";
+        toggle(true);
+        return false;
+    }
+    toggle(true);
+    if (!overlay->property("pitchReady").toBool() || overlay->property("detecting").toBool()
+        || !doc->property("settingValues").toMap().value(QStringLiteral("show_pitch")).toBool()) {
+        std::cerr << "pitch overlay: the switch on did not bring the curve back at once\n";
+        return false;
+    }
+    std::cout << "pitch overlay: detected ok (badge " << (badge_seen ? "seen" : "cached")
+              << "), curve ok (" << segments << " segments), clicks pass ok, switch ok"
+              << std::endl;
+    return true;
+}
+
 // Checks the shift #GAP mode (UI_SPEC 4.12, round R-11): the fourth mode
 // button opens it with the whole voice as the range; A sets the first
 // note's new time at the playhead and previews; the readout under the
@@ -1349,7 +1446,8 @@ bool usdx_selftest_ui_paths(const QQmlApplicationEngine &engine) {
     pump_events(100);
     if (!check_shortcuts_page(root) || !check_play_pin_export(root)
         || !check_settings_page(root) || !check_follow_playhead(root)
-        || !check_waveform_track(root) || !check_gap_shift(root)) {
+        || !check_waveform_track(root) || !check_pitch_overlay(root)
+        || !check_gap_shift(root)) {
         return false;
     }
     // Quit goes through the same unsaved-changes guard as closing the window.

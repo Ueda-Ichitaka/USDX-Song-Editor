@@ -6,7 +6,8 @@
 //! active above floor + 12 dB by default, gaps shorter than 100 ms closed)
 //! for the sheet background; activity_from_peaks recomputes it from the
 //! levels at another margin. Results go through the versioned cache in cache.rs, so
-//! a song is decoded only once per file version.
+//! a song is decoded only once per file version. The GStreamer decoding
+//! (`decode_mono`) is shared with the pitch detection in pitch.rs.
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -19,7 +20,7 @@ use crate::cache;
 use crate::player::AudioError;
 
 /// The sample rate the analysis pipeline resamples to.
-const ANALYSIS_RATE: i32 = 22050;
+pub(crate) const ANALYSIS_RATE: i32 = 22050;
 /// Levels below this dBFS count as digital silence (0.0 rms).
 const SILENCE_DB: f32 = -140.0;
 /// A window is active when its dBFS level is above the noise floor plus
@@ -234,6 +235,30 @@ pub fn analyze(
     if let Some(cached) = cache::load(path, bucket_ms) {
         return Ok(cached);
     }
+    let mut fold = BucketFold::new(bucket_ms);
+    decode_mono(path, cancel, progress, &mut |sample, position_ms| {
+        fold.push(sample, position_ms)
+    })?;
+    if cancel.load(Ordering::Relaxed) {
+        return Err(AudioError::Cancelled);
+    }
+    let peaks = fold.finish();
+    let activity = compute_activity(&peaks.rms, bucket_ms, DEFAULT_ACTIVE_OVER_FLOOR_DB);
+    cache::store(path, bucket_ms, &peaks, &activity);
+    Ok((peaks, activity))
+}
+
+/// decode_mono decodes an audio file through GStreamer into mono samples at
+/// the analysis rate and hands every sample with its time in milliseconds
+/// (when the buffer carries a timestamp) to `on_sample`, in order; `cancel`
+/// stops it and `progress` reports the fraction decoded (0.0 to 1.0). The
+/// waveform analysis and the pitch detection share it.
+pub(crate) fn decode_mono(
+    path: &Path,
+    cancel: &AtomicBool,
+    progress: &dyn Fn(f32),
+    on_sample: &mut dyn FnMut(f32, Option<f64>),
+) -> Result<(), AudioError> {
     gst::init()
         .map_err(|error| AudioError::Gst(format!("gstreamer could not initialize: {error}")))?;
     let uri = gst::glib::filename_to_uri(path, None).map_err(|error| {
@@ -310,7 +335,6 @@ pub fn analyze(
         .0
         .bus()
         .ok_or_else(|| AudioError::Gst(String::from("the analysis pipeline has no bus")))?;
-    let mut fold = BucketFold::new(bucket_ms);
     loop {
         if cancel.load(Ordering::Relaxed) {
             return Err(AudioError::Cancelled);
@@ -334,7 +358,7 @@ pub fn analyze(
                 let sample_ms = 1000.0 / f64::from(ANALYSIS_RATE);
                 for (index, chunk) in map.as_slice().as_chunks::<4>().0.iter().enumerate() {
                     let position_ms = start_ms.map(|start| start + index as f64 * sample_ms);
-                    fold.push(f32::from_le_bytes(*chunk), position_ms);
+                    on_sample(f32::from_le_bytes(*chunk), position_ms);
                 }
                 if let Some(duration) = duration_ms
                     && let Some(time) = buffer.pts()
@@ -365,10 +389,7 @@ pub fn analyze(
     if cancel.load(Ordering::Relaxed) {
         return Err(AudioError::Cancelled);
     }
-    let peaks = fold.finish();
-    let activity = compute_activity(&peaks.rms, bucket_ms, DEFAULT_ACTIVE_OVER_FLOOR_DB);
-    cache::store(path, bucket_ms, &peaks, &activity);
-    Ok((peaks, activity))
+    Ok(())
 }
 
 #[cfg(test)]

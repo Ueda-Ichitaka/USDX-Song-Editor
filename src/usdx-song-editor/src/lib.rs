@@ -217,11 +217,14 @@ fn copy_song_with_audio(
 
 /// The demo states the harness knows (UI_SPEC 8.1); later tasks add theirs.
 #[cfg(debug_assertions)]
-const DEMO_STATES: [&str; 16] = [
+const DEMO_STATES: [&str; 19] = [
     "start-screen",
     "shortcuts",
     "settings",
     "editor",
+    "pitch",
+    "pitch-detecting",
+    "pitch-mix",
     "line-text",
     "repair-anchor",
     "repair-block",
@@ -253,6 +256,7 @@ fn check_demo_state(state: &str, has_song: bool) -> Result<(), String> {
     }
     if (state.starts_with("audio-states-")
         || state == "editor"
+        || state.starts_with("pitch")
         || state == "line-text"
         || state == "repair-anchor"
         || state == "repair-block"
@@ -319,6 +323,20 @@ fn apply_demo_state(
         if !bridge::screenshot::usdx_seek_demo_playhead(engine, 0.6) {
             return Err(String::from("the playhead could not be placed"));
         }
+    }
+    if state.starts_with("pitch") {
+        // Round R-13: the detected pitch over the notes, the detecting
+        // badge pinned at 42 %, or the curve of the mix.
+        let variant = match state {
+            "pitch" => 0,
+            "pitch-detecting" => 1,
+            _ => 2,
+        };
+        let summary = bridge::screenshot::usdx_open_demo_pitch(engine, variant).to_string();
+        if summary.is_empty() {
+            return Err(String::from("the pitch demo could not be set up"));
+        }
+        println!("{summary}");
     }
     if state == "repair-anchor" || state == "repair-block" {
         // UI_SPEC 8.1: the repair page on plan 6.7's synthetic fault, in

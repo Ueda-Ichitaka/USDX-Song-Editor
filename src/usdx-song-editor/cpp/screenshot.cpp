@@ -336,6 +336,55 @@ QString usdx_open_demo_repair_fault(const QQmlApplicationEngine &engine, bool bl
     return summary;
 }
 
+QString usdx_open_demo_pitch(const QQmlApplicationEngine &engine, int variant) {
+    const auto roots = engine.rootObjects();
+    if (roots.isEmpty()) {
+        return {};
+    }
+    QObject *const root = roots.first();
+    QObject *const document = root->property("songDocument").value<QObject *>();
+    QObject *const player = root->property("player").value<QObject *>();
+    auto *const overlay = root->findChild<QObject *>(QStringLiteral("pitchOverlay"));
+    if (document == nullptr || player == nullptr || overlay == nullptr) {
+        return {};
+    }
+    auto pump = [](int milliseconds) {
+        QEventLoop loop;
+        QTimer::singleShot(milliseconds, &loop, &QEventLoop::quit);
+        loop.exec();
+    };
+    if (variant == 2) {
+        QMetaObject::invokeMethod(document, "setSetting", Q_ARG(QString, QStringLiteral("waveform_track")),
+                                  Q_ARG(QVariant, QVariant(QStringLiteral("mix"))));
+        pump(100);
+    }
+    if (variant == 1) {
+        QMetaObject::invokeMethod(overlay, "holdDetecting", Q_ARG(double, 0.42));
+        pump(100);
+        const int percent = qRound(overlay->property("detectProgress").toDouble() * 100.0);
+        return overlay->property("detecting").toBool()
+                   ? QStringLiteral("pitch demo: detecting %1 %").arg(percent)
+                   : QString();
+    }
+    for (int waited = 0; waited < 300000 && !overlay->property("pitchReady").toBool();
+         waited += 50) {
+        pump(50);
+    }
+    if (!overlay->property("pitchReady").toBool()) {
+        return {};
+    }
+    pump(100);
+    int lane = 0;
+    QMetaObject::invokeMethod(document, "laneTrack", Q_RETURN_ARG(int, lane),
+                              Q_ARG(int, player->property("track").toInt()));
+    int segments = 0;
+    QMetaObject::invokeMethod(overlay, "segmentCount", Q_RETURN_ARG(int, segments));
+    const char *const names[] = {"mix", "vocals", "instrumental"};
+    return QStringLiteral("pitch demo: detected, lane %1, curve %2")
+        .arg(QString::fromLatin1(names[std::clamp(lane, 0, 2)]),
+             segments > 0 ? QStringLiteral("yes") : QStringLiteral("no"));
+}
+
 QString usdx_open_demo_gap_shift(const QQmlApplicationEngine &engine, int variant) {
     const auto roots = engine.rootObjects();
     if (roots.isEmpty()) {

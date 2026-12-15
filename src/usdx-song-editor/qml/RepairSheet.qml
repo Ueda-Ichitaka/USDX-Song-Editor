@@ -1,6 +1,7 @@
 // About me: the repair page's sheet column (UI_SPEC 4.6, task P7-08). It
-// reuses the painted SheetBackground without the lyrics lane and the
-// editor's NoteDelegate for the notes, and adds the repair-only overlays:
+// reuses the painted SheetBackground without the lyrics lane, the
+// editor's NoteDelegate for the notes and the detected pitch line behind
+// the editor's toolbar switch (PitchOverlay, round R-13), and adds the repair-only overlays:
 // the dashed ghost outlines where the notes land after Apply (from the
 // Repair bridge's previewNotes, shown while the Preview toggle is on), the
 // anchor lines with their 22 x 14 px flags at the pinned times through the
@@ -415,6 +416,35 @@ Rectangle {
                     sheet.syncView();
                     sheet.syncLyrics();
                 }
+            }
+        }
+
+        // The detected pitch of the waveform lane's track over the notes and
+        // the repair overlays, behind the editor's toolbar switch (round
+        // R-13), clipped to the pitch rows; it takes no clicks.
+        Item {
+            x: sheet.gutterWidth
+            y: sheet.rulerHeight
+            width: Math.max(0, sheet.width - sheet.gutterWidth)
+            height: Math.max(0, sheet.height - sheet.rulerHeight - sheet.lyricsHeight
+                                - sheet.gapHeight - sheet.waveformHeight - sheet.activityHeight)
+            clip: true
+            z: 1
+
+            Usdx.PitchOverlay {
+                objectName: "repairPitchOverlay"
+                anchors.fill: parent
+                audioPath: sheet.audioPath
+                showPitch: root.document !== null
+                           && root.document.settingValues.show_pitch === true
+                bpm: sheet.bpm
+                gapMs: sheet.gapMs
+                startBeat: sheet.startBeat
+                pxPerBeat: sheet.pxPerBeat
+                pitchTop: sheet.pitchTop
+                pxPerSemitone: sheet.pxPerSemitone
+                foldNotes: root.document ? root.document.pitchNotes : []
+                pitchColor: appPalette.detectedPitch
             }
         }
 

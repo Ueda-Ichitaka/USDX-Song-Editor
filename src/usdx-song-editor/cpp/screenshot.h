@@ -7,7 +7,8 @@
 // image-decoding crate, and two drive the waveform lane of the audio demo
 // states: one pins it at a loading fraction, one waits for its analysis and
 // describes what it shows; the rest set up the other demo states (the
-// editor, the line text editor, the repair page with its shift #GAP mode,
+// editor, the detected pitch, the line text editor, the repair page with
+// its shift #GAP mode,
 // tap-along, the export and
 // calibration dialogs, the Keyboard Shortcuts and the Settings page).
 
@@ -89,6 +90,12 @@ QString usdx_open_demo_repair_fault(const QQmlApplicationEngine &engine, bool bl
 // whole song previewed back, 2 with the first lines as the range and its
 // end handle shown mid-drag. Returns a summary, empty on failure.
 QString usdx_open_demo_gap_shift(const QQmlApplicationEngine &engine, int variant);
+
+// Shows the detected pitch over the notes (round R-13): variant 0 waits for
+// the detection of the waveform lane's track, 1 pins the badge at 42 %, 2
+// sets the Waveform combo to the mix first and waits. Returns a summary
+// ("pitch demo: detected, lane vocals, curve yes"), empty on failure.
+QString usdx_open_demo_pitch(const QQmlApplicationEngine &engine, int variant);
 QString usdx_open_demo_tap_along(const QQmlApplicationEngine &engine);
 
 // Sets up the export-anchors demo state (UI_SPEC 8.1): the anchor demo on

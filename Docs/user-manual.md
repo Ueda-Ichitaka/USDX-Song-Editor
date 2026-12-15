@@ -5,7 +5,7 @@ part of the current development build yet (see `Docs/status.md` for the exact li
 Everything described here follows the binding specification in `Plan/UI_SPEC.md`.
 
 - Application: USDX Song Editor (`io.github.ueda_ichitaka.UsdxSongEditor`)
-- Version this manual describes: 0.9.2
+- Version this manual describes: 0.9.3
 
 ## Contents
 
@@ -96,6 +96,7 @@ Left to right:
 | Add note | the next click or drag on the note sheet places one new note (Esc cancels) |
 | Track | picks Mix, Vocals or Instrumental; missing tracks are greyed out (V). A newly opened song starts on the track the settings choose (Vocals when the song has a vocals file) |
 | Waveform | the track the waveform lane under the notes shows: **Same as playback** (default) or a fixed Mix, Vocals or Instrumental, for example the vocals while the mix plays. Remembered; a song without that file shows the playing track |
+| Detected pitch (curve icon) | draws the pitch sung in the waveform track as a line over the notes (on by default, remembered; section 4.4) |
 | Speed | 0.5x, 0.75x or 1x ([ and ]) |
 | Repair timing | opens the repair page (Ctrl+R, section 5) |
 | Song properties | opens the song properties page |
@@ -221,6 +222,22 @@ The waveform lanes at the bottom of the sheet show:
   (the gutter names it: Mix, Vocals or Instr.), scaled so the loudest moment of the song
   fills the lane; the repair page's sheet and overview strip show the same track;
 - below it a thin green lane where the `#VOCALS` track is singing.
+
+**Detected pitch.** With the curve button in the toolbar checked (the default), the pitch
+sung in the waveform lane's track draws as a thin magenta line over the notes, so you can
+see where the singer is above, below or off the notes. The line:
+
+- follows the **Waveform** combo: Vocals by default when the song has a vocals file; when the
+  vocal separation of the song is poor, switch the combo to Mix (the line gets fainter and
+  noisier there, instruments add stray pieces);
+- is moved by whole octaves to the note sung at that time (the nearest note outside notes),
+  so a singer an octave below the notes still draws on them;
+- fades where the detection is unsure, and breaks in pauses and big jumps;
+- takes no clicks: notes under it stay editable.
+
+The first time a track's pitch is needed, a "Detecting the pitch... N %" badge shows at the
+top right of the notes (about 4 seconds per minute of audio); later the result comes from the
+cache. The repair page's sheet shows the same line, with the same button.
 
 While a song's audio is read the first time, the lane shows "Reading the waveform... N %";
 later openings are instant because the result is cached. Without an audio file it says "No

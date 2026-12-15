@@ -11,7 +11,9 @@
 //! line text editor's preview and apply, the inline syllable edit), the
 //! song end rules (scroll bounds, the end jump, #END cuts); the repair
 //! controller (anchor, block and tap mode with preview, apply, cancel
-//! and the anchors export) and the tap-along session controller.
+//! and the anchors export), the tap-along session controller and the
+//! detected pitch overlay (the curve folded to the notes, its detection
+//! state).
 
 pub mod calibration;
 pub mod editing;
@@ -23,6 +25,7 @@ pub mod line_health;
 pub mod line_text;
 pub mod model_update;
 pub mod notes;
+pub mod pitch_overlay;
 pub mod repair;
 pub mod save;
 pub mod settings;

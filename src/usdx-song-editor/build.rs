@@ -2,7 +2,7 @@
 // module io.github.ueda_ichitaka.UsdxSongEditor (the shell QML files, with the
 // shared format.js helper that is not a component and stays out of the qmldir),
 // runs the cxx-qt code generation for the bridge files (including the painted
-// SheetBackground item, a QQuickPaintedItem from the Quick module), and compiles the small
+// SheetBackground and PitchOverlay items, QQuickPaintedItems from the Quick module), and compiles the small
 // C++ helpers: the --self-test helpers, the relative-date formatter for the
 // recent songs list, the screenshot harness helpers (UI_SPEC 8.1) and the
 // text measuring helpers of the note sheet, which the cxx-qt-lib bindings
@@ -50,6 +50,7 @@ fn main() {
                 "src/bridge/song_document.rs",
                 "src/bridge/screenshot.rs",
                 "src/bridge/sheet_background.rs",
+                "src/bridge/pitch_overlay.rs",
             ])
             .cpp_files([
                 "cpp/selftest.cpp",

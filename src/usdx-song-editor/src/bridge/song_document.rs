@@ -34,6 +34,7 @@ use cxx_qt_lib::{
 use usdx_format::headers::{Headers, Version};
 use usdx_format::rows::{NoteType, RowId};
 
+use crate::bridge::pitch_overlay::fold_note_list;
 use crate::bridge::player::PlayerCore;
 use crate::bridge::repair::{TapStartError, current_repair_target, line_range_target};
 use crate::controller::editing::{Edge, SelectionMode, snapped_move, snapped_resize};
@@ -45,6 +46,7 @@ use crate::controller::notes::{
     PhraseEndRow, VisibleNote, all_lines, song_end_beat, type_char, visible_notes,
     visible_phrase_ends,
 };
+use crate::controller::pitch_overlay::fold_notes;
 use crate::controller::repair::{RepairController, RepairMode};
 use crate::controller::save::SaveError;
 use crate::controller::settings::{SettingValue, Settings, settings_path};
@@ -532,6 +534,9 @@ pub mod qobject {
         #[qproperty(QList_QVariant, sheet_note_currents, cxx_name = "sheetNoteCurrents")]
         #[qproperty(i32, sheet_pitch_low, cxx_name = "sheetPitchLow")]
         #[qproperty(i32, sheet_pitch_high, cxx_name = "sheetPitchHigh")]
+        // The sung notes of the song the detected pitch folds to (round
+        // R-13), as start beat, end beat and MIDI pitch triples.
+        #[qproperty(QList_QVariant, pitch_notes, cxx_name = "pitchNotes")]
         #[qproperty(i32, window_width, cxx_name = "windowWidth")]
         #[qproperty(i32, window_height, cxx_name = "windowHeight")]
         #[qproperty(i32, recent_count, cxx_name = "recentCount")]
@@ -1911,6 +1916,7 @@ pub struct SongDocumentRust {
     sheet_note_currents: QVariantList,
     sheet_pitch_low: i32,
     sheet_pitch_high: i32,
+    pitch_notes: QVariantList,
     window_width: i32,
     window_height: i32,
     recent_count: i32,
@@ -2014,6 +2020,7 @@ impl Default for SongDocumentRust {
             sheet_note_currents: QVariantList::default(),
             sheet_pitch_low: -1,
             sheet_pitch_high: -1,
+            pitch_notes: QVariantList::default(),
             window_width: width,
             window_height: height,
             recent_count: snapshot.recent_count,
@@ -3519,19 +3526,28 @@ impl qobject::SongDocument {
 
     /// sync_sheet_notes copies the lyric notes of the current line and its
     /// global neighbours (user decision 2026-11-13) and the current line's
-    /// pitch range into the sheet properties; without a song the lists are
+    /// pitch range into the sheet properties, and the sung notes the
+    /// detected pitch folds to into pitchNotes; without a song the lists are
     /// empty and the pitch range is -1.
     fn sync_sheet_notes(mut self: Pin<&mut Self>, loaded: bool) {
-        let data = match loaded {
+        let (data, folds) = match loaded {
             true => {
                 let editor = self.rust().editor();
                 let (lines, current_index) = all_lines(editor);
                 match editor.loaded() {
-                    Some(song) => line_notes(&song.document, &song.song, &lines, current_index),
-                    None => LineNotes::default(),
+                    Some(song) => (
+                        line_notes(&song.document, &song.song, &lines, current_index),
+                        fold_notes(&visible_notes(
+                            &song.document,
+                            &song.song,
+                            &lines,
+                            current_index,
+                        )),
+                    ),
+                    None => (LineNotes::default(), Vec::new()),
                 }
             }
-            false => LineNotes::default(),
+            false => (LineNotes::default(), Vec::new()),
         };
         let mut starts = QVariantList::default();
         let mut texts = QVariantList::default();
@@ -3547,6 +3563,7 @@ impl qobject::SongDocument {
         self.as_mut().set_sheet_note_currents(currents);
         self.as_mut().set_sheet_pitch_low(low);
         self.as_mut().set_sheet_pitch_high(high);
+        self.as_mut().set_pitch_notes(fold_note_list(&folds));
     }
 
     /// rebuild_recents_if_stale rebuilds the recent songs model when the

@@ -4,7 +4,8 @@
 // note inspector, and the status bar in the page footer. The toolbar's
 // Track combo picks the track that plays, the Waveform combo the track the
 // waveform lane shows (the playing one by default, remembered in the
-// settings). Without a song the
+// settings), and the pitch switch draws that track's detected pitch over
+// the notes (on by default, remembered). Without a song the
 // page shows the start screen with the recent songs list (UI_SPEC 4.1). The
 // playback controls drive the Player bridge: Play and Play line run the
 // audio, Loop replays the current line, Add note lets the next press on the
@@ -365,6 +366,29 @@ Kirigami.Page {
                     enabled: modelData.available
                     width: waveformCombo.width
                 }
+            }
+
+            // The detected pitch switch (round R-13): the pitch of the
+            // waveform lane's track draws over the notes; remembered in the
+            // settings, on by default.
+            QQC2.ToolButton {
+                id: pitchButton
+
+                objectName: "pitchButton"
+                visible: root.songOpen
+                icon.name: "labplot-xy-smoothing-curve"
+                text: qsTr("Detected pitch")
+                display: QQC2.AbstractButton.IconOnly
+                checkable: true
+                checked: root.document !== null && root.document.settingValues.show_pitch === true
+                onToggled: {
+                    root.document.setSetting("show_pitch", checked);
+                    pitchButton.checked = Qt.binding(function() {
+                        return root.document !== null && root.document.settingValues.show_pitch === true;
+                    });
+                }
+                QQC2.ToolTip.text: qsTr("Show the detected pitch of the waveform track")
+                QQC2.ToolTip.visible: hovered
             }
 
             QQC2.Label {

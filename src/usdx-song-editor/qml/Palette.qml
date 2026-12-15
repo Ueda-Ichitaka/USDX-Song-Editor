@@ -1,6 +1,7 @@
 // About me: the app colours of UI_SPEC 2.3 that are not theme roles: the
-// note type chip colours, the chip text colour, the anchor colour and the
-// waveform lane colours (2.3: theme colours at 55 % opacity). The dark
+// note type chip colours, the chip text colour, the anchor colour, the
+// waveform lane colours (2.3: theme colours at 55 % opacity) and the
+// detected pitch line's colour (round R-13). The dark
 // variants follow the brightness of the theme background, so the colours
 // work in both Breeze themes. The file is a zero-size Item because the
 // Kirigami theme attached properties need an item, and a visible one:
@@ -44,4 +45,8 @@ Item {
     // The waveform lane colours (UI_SPEC 2.3): theme colours at 55 %.
     readonly property color waveform: Qt.alpha(Kirigami.Theme.highlightColor, 0.55)
     readonly property color vocalActivity: Qt.alpha(Kirigami.Theme.positiveTextColor, 0.55)
+
+    // The detected pitch line (round R-13): a magenta that stays readable
+    // over the blue note bars in both themes.
+    readonly property color detectedPitch: dark ? "#ff6fb0" : "#c2185b"
 }

@@ -4,7 +4,9 @@
 // painted, not QML elements). On top sit the note delegates of every line
 // of the song (task P5-04, fed by the SongDocument NotesModel), the phrase
 // end handles of the PhraseEndsModel (task P5-05, draggable through
-// movePhraseEnd), the rubber band of a drag on the empty pitch area and the
+// movePhraseEnd), the detected pitch of the waveform lane's track as a line
+// over the notes that takes no clicks (PitchOverlay, round R-13, with the
+// "Detecting the pitch… N %" badge at the top right), the rubber band of a drag on the empty pitch area and the
 // dotted playhead. A click or drag in the ruler or in the waveform lanes
 // seeks live (UI_SPEC 3.4, user decisions 2026-11-14 and 2026-11-15). A
 // drag on a note body previews through the SongDocument previewMove (the
@@ -318,6 +320,78 @@ Rectangle {
             text: qsTr("No vocals track: vocal activity and the coverage check are off. Vocals is disabled in the track list.")
             font.pointSize: Kirigami.Theme.smallFont.pointSize
             color: root.Kirigami.Theme.disabledTextColor
+        }
+    }
+
+    // The detected pitch of the waveform lane's track over the notes (round
+    // R-13), clipped to the pitch rows right of the gutter. It sits outside
+    // the notes' clip area, so the Shift+click test for a note under the
+    // pointer never finds it, and a painted item takes no mouse input, so
+    // the notes under the line stay editable.
+    Item {
+        id: pitchClip
+
+        x: sheet.gutterWidth
+        y: sheet.rulerHeight
+        width: Math.max(0, sheet.width - sheet.gutterWidth)
+        height: Math.max(0, root.pitchBottom - sheet.rulerHeight)
+        clip: true
+        z: 5
+
+        Usdx.PitchOverlay {
+            id: pitchOverlay
+
+            objectName: "pitchOverlay"
+            anchors.fill: parent
+            audioPath: sheet.audioPath
+            showPitch: root.document !== null
+                       && root.document.settingValues.show_pitch === true
+            bpm: sheet.bpm
+            gapMs: sheet.gapMs
+            startBeat: sheet.startBeat
+            pxPerBeat: sheet.pxPerBeat
+            pitchTop: sheet.pitchTop
+            pxPerSemitone: sheet.pxPerSemitone
+            foldNotes: root.document ? root.document.pitchNotes : []
+            pitchColor: appPalette.detectedPitch
+        }
+    }
+
+    // "Detecting the pitch… 42 %" with its progress bar at the top right of
+    // the notes while the pitch of the waveform track is detected.
+    Rectangle {
+        objectName: "pitchDetecting"
+        visible: pitchOverlay.detecting && pitchOverlay.showPitch
+        z: 7
+        anchors.right: parent.right
+        anchors.rightMargin: Kirigami.Units.largeSpacing
+        y: sheet.rulerHeight + Kirigami.Units.smallSpacing
+        width: pitchBadge.implicitWidth + 2 * Kirigami.Units.smallSpacing
+        height: pitchBadge.implicitHeight + 2 * Kirigami.Units.smallSpacing
+        radius: Kirigami.Units.cornerRadius
+        color: Qt.alpha(root.Kirigami.Theme.backgroundColor, 0.85)
+        border.width: 1
+        border.color: Kirigami.ColorUtils.linearInterpolation(
+            root.Kirigami.Theme.backgroundColor, root.Kirigami.Theme.textColor, 0.2)
+
+        RowLayout {
+            id: pitchBadge
+
+            anchors.centerIn: parent
+            spacing: Kirigami.Units.smallSpacing
+
+            QQC2.Label {
+                text: qsTr("Detecting the pitch… %1 %").arg(Math.round(pitchOverlay.detectProgress * 100))
+                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                color: root.Kirigami.Theme.disabledTextColor
+            }
+
+            QQC2.ProgressBar {
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 4
+                from: 0
+                to: 1
+                value: pitchOverlay.detectProgress
+            }
         }
     }
 

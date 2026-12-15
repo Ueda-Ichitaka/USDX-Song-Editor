@@ -9,7 +9,8 @@
 //! one way to change a value by its key (`set_value`) validates the type
 //! and the range and lists every page value (`values`, task P8-03),
 //! including the waveform lane's own track (`waveform_track`, which follows
-//! the playback by default).
+//! the playback by default) and the detected pitch switch (`show_pitch`, on
+//! by default, also for a settings file written before it existed).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -29,6 +30,7 @@ fn non_default() -> Settings {
         autoplay: true,
         follow_playhead: true,
         waveform_track: WaveformTrack::Vocals,
+        show_pitch: false,
         health: HealthThresholds {
             rate_warn: 8.0,
             rate_bad: 11.0,
@@ -67,6 +69,7 @@ fn the_defaults_match_the_ui_spec() {
         WaveformTrack::Playback,
         "the waveform lane follows the playback by default"
     );
+    assert!(settings.show_pitch, "the detected pitch shows by default");
     assert_eq!(
         settings.health,
         HealthThresholds {
@@ -293,6 +296,7 @@ fn set_value_changes_every_page_value() {
         ("autoplay", SettingValue::Flag(true)),
         ("follow_playhead", SettingValue::Flag(true)),
         ("waveform_track", SettingValue::Text("vocals".into())),
+        ("show_pitch", SettingValue::Flag(false)),
         ("latency_ms", SettingValue::Number(120.0)),
         ("preroll_s", SettingValue::Number(4.5)),
         ("tap_speed", SettingValue::Number(0.75)),
@@ -311,6 +315,7 @@ fn set_value_changes_every_page_value() {
     assert!(settings.autoplay);
     assert!(settings.follow_playhead);
     assert_eq!(settings.waveform_track, WaveformTrack::Vocals);
+    assert!(!settings.show_pitch);
     assert_eq!(settings.latency_ms, 120);
     assert_eq!(settings.preroll_s, 4.5);
     assert_eq!(settings.tap_speed, 0.75);
@@ -395,6 +400,7 @@ fn values_lists_every_page_value_and_round_trips() {
             "autoplay",
             "follow_playhead",
             "waveform_track",
+            "show_pitch",
             "latency_ms",
             "preroll_s",
             "tap_speed",
@@ -410,6 +416,7 @@ fn values_lists_every_page_value_and_round_trips() {
     assert!(values.contains(&("latency_ms", SettingValue::Number(120.0))));
     assert!(values.contains(&("follow_playhead", SettingValue::Flag(true))));
     assert!(values.contains(&("waveform_track", SettingValue::Text("vocals".into()))));
+    assert!(values.contains(&("show_pitch", SettingValue::Flag(false))));
     // The values outside the page come over as they are.
     let mut copy = Settings {
         recent_files: settings.recent_files.clone(),
@@ -471,4 +478,24 @@ fn the_waveform_track_round_trips_through_toml() {
     };
     let loaded = Settings::from_toml(&settings.to_toml()).expect("the text parses");
     assert_eq!(loaded.waveform_track, WaveformTrack::Instrumental);
+}
+
+/// The detected pitch switch is on in a settings file written before it
+/// existed, stays off once turned off, and refuses a non-flag value.
+#[test]
+fn the_pitch_switch_defaults_on_and_round_trips() {
+    let old = "latency_ms = 50\n";
+    let loaded = Settings::from_toml(old).expect("the old file parses");
+    assert!(loaded.show_pitch);
+    let off = Settings {
+        show_pitch: false,
+        ..Settings::default()
+    };
+    let loaded = Settings::from_toml(&off.to_toml()).expect("the text parses");
+    assert!(!loaded.show_pitch);
+    let mut settings = Settings::default();
+    assert_eq!(
+        settings.set_value("show_pitch", SettingValue::Number(1.0)),
+        Err(SettingError::WrongKind("show_pitch".into()))
+    );
 }

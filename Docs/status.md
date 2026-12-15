@@ -3,7 +3,7 @@
 Where the application stands, task by task. The work plan is `Plan/IMPLEMENTATION_PLAN.md`,
 the task checklist `Plan/PROGRESS.md`; this page translates them into user-visible terms.
 
-Version 0.9.2, development build (15 December 2026).
+Version 0.9.3, development build (15 December 2026).
 
 ## In the current build
 
@@ -35,6 +35,7 @@ Version 0.9.2, development build (15 December 2026).
 | Waveform lane (selected track) and vocal activity lane (#VOCALS) under the note sheet, for the current line's time view; "Reading the waveform... N %", "No audio" and the no-vocals note; analysis in the background with an on-disk cache | editor |
 | Timing health of every line (syllable rate, neighbour comparison, vocals heard during the notes): dots and reasons in the lines pane, pill in the line header | editor |
 | Waveform combo: the waveform lane shows the playing track or a fixed one (for example the vocals while the mix plays), remembered | toolbar |
+| Detected pitch over the notes: the waveform track's pitch (pyin, cached) as a line folded to the notes' octaves, faded by confidence; "Detecting the pitch... N %" badge; one toolbar switch, remembered, also on the repair sheet | toolbar |
 | Repair timing page: overview strip, anchor + stretch with preview (A pins a line start), block move/scale with snapping, one undo step per Apply | Ctrl+R |
 | Shift #GAP repair mode: the first note's true time moves the whole song (#GAP) or a range of lines chosen on the overview strip (whole beats) | repair page, A |
 | Tap-along page (line starts or syllables, 0.5x to 1x, latency correction) and the Measure tap latency dialog | T, repair page |

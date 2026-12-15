@@ -320,6 +320,21 @@ none does), becomes the selection, and its line becomes current. A length below 
 or a start before beat 0 is refused (passive notification). A plain drag on empty space
 stays the rubber band.
 
+Detected pitch (round R-13, user decisions 2026-12-15, mockups `Plan/mockups/pitch-*.png`):
+while the toolbar's pitch switch is checked (4.3), the pitch of the waveform lane's track
+(3.7) draws over the notes and the repair overlays, clipped to the pitch rows right of the
+gutter, as a 2 px line with round caps in the app colour `detectedPitch` (light `#c2185b`,
+dark `#ff6fb0`). The pitch comes from the pyin estimator (usdx-audio, 10 ms frames,
+70-1000 Hz, run on 30 s chunks with 2 s overlap) and is cached per file version like the
+waveform. Each voiced frame is moved by whole octaves to the note sung at its time (normal
+and golden notes; outside notes the nearest in time; exactly half an octave away the lower
+copy), so the line never jumps octaves against the notes. Unvoiced frames and steps of more
+than 3 semitones break the line; each piece is drawn at the voiced probability as opacity,
+at least 30 %; a zoomed-out view keeps one point per pixel. The line takes no mouse input.
+While a track is detected the first time, a badge sits at the top right of the pitch rows:
+"Detecting the pitch… N %" in `smallFont`, `disabledTextColor`, with a 4 grid unit
+progress bar, on the view background at 85 % with a 1 px border.
+
 ### 3.6 Lyrics lane
 
 - One label per note of the current line and of the faded neighbour lines, at `x(start)`,
@@ -445,6 +460,12 @@ and the editor column, then the status bar.
   shows the playing track). The choice is remembered in the settings (`waveform_track`) and
   also drives the repair page's sheet and overview strip; the lane's gutter label names the
   shown track. Tooltip: "The track the waveform lane under the notes shows".
+- The detected pitch switch (round R-13, user decisions 2026-12-15) follows the Waveform
+  combo: a checkable icon-only `QQC2.ToolButton` with the Breeze icon
+  `labplot-xy-smoothing-curve`, tooltip "Show the detected pitch of the waveform track",
+  checked by default and remembered in the settings (`show_pitch`). While checked, the
+  pitch of the waveform lane's track draws over the notes of the editor's and the repair
+  page's sheet (3.5, "Detected pitch").
 - Undo/Redo tooltips: "Undo <label>" / "Redo <label>" with the history label (for example
   "Undo Move 3 notes").
 

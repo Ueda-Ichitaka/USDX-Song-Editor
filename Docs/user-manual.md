@@ -13,15 +13,16 @@ Everything described here follows the binding specification in `Plan/UI_SPEC.md`
 2. The start screen
 3. Opening songs
 4. The editor window
-5. Saving and backups
-6. Read-only songs
-7. Audio states
-8. Dialogs and messages
-9. Main menu
-10. Keyboard shortcuts
-11. Settings
-12. The About page
-13. Where the settings live
+5. Repair timing
+6. Saving and backups
+7. Read-only songs
+8. Audio states
+9. Dialogs and messages
+10. Main menu
+11. Keyboard shortcuts
+12. Settings
+13. The About page
+14. Where the settings live
 
 ## 1. Starting and quitting
 
@@ -43,7 +44,7 @@ with a `* ` prefix while the song has unsaved changes and a ` (read-only)` suffi
 read-only songs. Without a song the title is just `USDX Song Editor`.
 
 **Quitting:** Ctrl+Q or the main menu's Quit. If the song has unsaved changes the Save
-changes? dialog asks first (section 8); the window size is remembered only when the window
+changes? dialog asks first (section 9); the window size is remembered only when the window
 really closes.
 
 ## 2. The start screen
@@ -63,7 +64,7 @@ to open the song. "Clear List" in the Open Recent submenu empties the list.
 
 ## 3. Opening songs
 
-Four ways, all guarded the same way (section 8):
+Four ways, all guarded the same way (section 9):
 
 - **Open** in the toolbar or Open... in the main menu (Ctrl+O). The file dialog starts in
   the folder of the current song, else of the most recent song, else your home folder.
@@ -72,7 +73,7 @@ Four ways, all guarded the same way (section 8):
   shows "Only UltraStar song files (.txt) can be opened."
 - The command line (section 1).
 
-A file that cannot be read or is not a song shows the Cannot open song dialog (section 8)
+A file that cannot be read or is not a song shows the Cannot open song dialog (section 9)
 and keeps the previously loaded song open.
 
 ## 4. The editor window
@@ -85,17 +86,17 @@ Left to right:
 
 | Control | Does |
 |---|---|
-| Main menu (icon) | opens the main menu drawer (section 9) |
+| Main menu (icon) | opens the main menu drawer (section 10) |
 | Open | opens the file dialog |
 | Save | saves to the song's own file (enabled with unsaved changes on an editable song) |
 | Undo / Redo | undo and redo of every edit step, unlimited |
 | Play | plays the song from the current position (Space) |
-| Play line | plays the current line with 0.3 s padding before and after (P) |
+| Play line | plays the current line with the padding of the settings before and after, 0.3 s by default (P) |
 | Loop | repeats the current line or selection (L) |
 | Add note | the next click or drag on the note sheet places one new note (Esc cancels) |
 | Track | picks Mix, Vocals or Instrumental; missing tracks are greyed out (V). A newly opened song starts on the track the settings choose (Vocals when the song has a vocals file) |
 | Speed | 0.5x, 0.75x or 1x ([ and ]) |
-| Repair timing | opens the repair mode (Ctrl+R) |
+| Repair timing | opens the repair page (Ctrl+R, section 5) |
 | Song properties | opens the song properties page |
 
 Without a song the toolbar keeps only Play of the playback controls. When the window is too
@@ -234,14 +235,97 @@ pills:
 - `read-only` - red; the song cannot be saved
 - `audio missing` - grey; the named audio file is not in the song folder
 
-## 5. Saving and backups
+## 5. Repair timing
+
+**Repair timing** in the toolbar (or Ctrl+R) opens the repair page for the open song. It
+fixes lines whose notes run too fast or sit at the wrong time, typically after an automatic
+transcription. The **Editor** button returns to the editor. The toolbar's three exclusive
+mode buttons switch between **Anchor + stretch**, **Block move/scale** and **Tap-along**.
+Every Apply (or Use taps) is one undo step.
+
+### 5.1 Timing health
+
+The editor marks every line with a health dot in the lines pane and a pill in the line
+header: green "timing looks plausible", amber "suspicious", red "racing". Hovering the dot
+shows the reason. The signals are the syllable rate (syllables per second), a rate far
+above the neighbouring lines, and, when the song has a `#VOCALS` track, how much of the
+note time the vocals are actually heard. The thresholds are on the Settings page
+(section 12).
+
+### 5.2 Anchor + stretch
+
+For a section that is too fast or too slow: you pin where lines really start, and the
+notes between two pins are stretched to fit.
+
+- At the top, the **overview strip** shows the whole song as one block per line, coloured
+  by health, with racing sections underlaid in red, the vocal activity below and the anchor
+  flags. Clicking it jumps to the line under the pointer.
+- Below it are the lines pane, the sheet (without the lyrics lane) and the side panel.
+- To pin a line start: make the line current, play the song, and at the moment the line
+  really starts press **A** (or **Pin line start here** in the toolbar). The anchor is set
+  at the playhead. Pin the first line of the section and the first line after it.
+- The side panel lists the anchors as cards with the old and the pinned time and the
+  offset; the small button on a card removes it. While a racing section is selected with
+  fewer than two anchors, a warning names the section and what to pin.
+- **Note lengths**: **Keep** (default) keeps the note lengths and moves the starts;
+  **Scale** stretches the lengths with the section. The panel shows the stretch factor and
+  whether notes had to be shortened to avoid collisions.
+- With **Preview** checked, dashed outlines show where the notes land after Apply; the
+  solid notes are where they are now. **Apply stretch** changes the song; **Cancel** drops
+  the pending anchors.
+
+### 5.3 Block move/scale
+
+For a block of lines that is shifted or uniformly too fast: select notes of the lines in the
+editor first, then switch to **Block move/scale**; the block covers the lines of the
+selection.
+
+- The sheet shows the block as a selection band with a handle on each edge. Drag the band
+  to move the block; drag an edge to scale it from the opposite edge. The snapping follows
+  the toolbar's **Snap** toggle (Beat by default); holding Shift turns it off for a drag.
+- The bar under the sheet shows the selection, its start, its old and new end and the
+  scale factor; you can type a time or a factor there too.
+- **Following lines**: **Stay** leaves the lines after the block where they are; **Move
+  along** shifts them with the block's end.
+- **Play selection** plays the block's old span. **Apply** changes the song.
+
+### 5.4 Tap-along
+
+For lines whose timing you want to tap in by ear. **T** (in the editor or on the repair
+page) or the Tap-along mode button opens the tap-along page for the racing section around
+the current line, else for the current line.
+
+- The toolbar chooses what a tap pins: **Line starts** or **Syllables**, and the speed
+  (0.5x, 0.75x, 1x, pitch kept; the page opens at the speed of the settings). Both can be
+  changed until the first tap.
+- Press **Space** to start: a pre-roll plays before the first line (2 s by default, see the
+  settings), then press Space at the start of each highlighted syllable (or line). Holding
+  Space marks the note length too. **Backspace** takes the last tap back.
+- The lane at the bottom shows the current notes and your taps on a time axis.
+- **Use taps** applies the taps as one undo step and returns to the repair page; **Stop**
+  ends the playback.
+- The tap latency (how late you press compared to what you hear) is subtracted from every
+  tap. **Calibrate...** opens **Measure tap latency**: eight clicks play, press Space on
+  each; **Use N ms** stores the median. The same dialog is on the Settings page.
+
+### 5.5 Export anchors for the Factory
+
+**Export anchors.txt...** on the repair page (or **Export Anchors for the Factory...** in the
+main menu) opens a dialog with the exact `anchors.txt` text before anything is written: the
+lines whose timing you changed and the pinned anchors, with counts at the top. A warning
+appears for every line the Factory could bind to a different place; **Leave it out** drops
+that line. **Save to** is the song folder's `anchors.txt` by default; **Change...** picks
+another file. Export asks before replacing an existing file; it stays disabled while the file
+would hold no anchor line.
+
+## 6. Saving and backups
 
 **Save** (Ctrl+S) writes the song to its own file, **Save As...** (Ctrl+Shift+S) writes to
 a file you pick and switches the editor to it. A save:
 
 1. refuses read-only songs (they show the read-only banner instead),
 2. checks the file on disk: if another program changed it since you opened it, the Song
-   changed on disk dialog asks first (section 8),
+   changed on disk dialog asks first (section 9),
 3. on the first save of a session copies the file as it is to `<song>.txt.bak` (the banner
    note says so; the notification mentions the backup),
 4. writes atomically: the file is written to a temporary name and renamed over the
@@ -254,7 +338,7 @@ and **Try again** and **Save as...** actions. The banner stays until a save succ
 nothing is lost. There is no auto-save: the unsaved-changes pill and the `*` in the title
 tell you what is not written yet.
 
-## 6. Read-only songs
+## 7. Read-only songs
 
 A song opens read-only when its `#VERSION` has a major version the editor cannot write
 back losslessly (anything above 1), or when writing it back would change bytes you did not
@@ -267,7 +351,7 @@ edit. Read-only songs show:
 
 You can still navigate, play and export anchors from a read-only song.
 
-## 7. Audio states
+## 8. Audio states
 
 The toolbar's play controls depend on the audio files in the song folder:
 
@@ -281,7 +365,7 @@ The toolbar's play controls depend on the audio files in the song folder:
 The Mix track is the `#AUDIO` header value, falling back to `#MP3`; Vocals and
 Instrumental come from `#VOCALS` and `#INSTRUMENTAL`.
 
-## 8. Dialogs and messages
+## 9. Dialogs and messages
 
 ### Save changes? (type Warning)
 
@@ -320,9 +404,9 @@ Button OK. The previously loaded song stays open.
 - `Reloaded: the file changed on disk.` (after a silent reload on window focus)
 - `Only UltraStar song files (.txt) can be opened.` (wrong drop)
 - `Notes cannot move before the song start. Lower #GAP in Song properties first.` and the
-  other refused-edit texts (with the note sheet phase)
+  the other refused-edit texts
 
-## 9. Main menu
+## 10. Main menu
 
 The toolbar's leftmost button opens the menu drawer:
 
@@ -339,16 +423,16 @@ The toolbar's leftmost button opens the menu drawer:
 | Song Properties | | title, artist, BPM, GAP, START, END, audio file |
 | Repair Timing | Ctrl+R | |
 | Export Anchors for the Factory... | | opens the export dialog over the current page; it writes `anchors.txt` in the Factory's format |
-| Settings | Ctrl+, | the Settings page (section 11) |
+| Settings | Ctrl+, | the Settings page (section 12) |
 | Keyboard Shortcuts | F1, Ctrl+? | every key binding and mouse gesture |
 | About USDX Song Editor | | name, version, licence, repository |
 | Quit | Ctrl+Q | |
 
-## 10. Keyboard shortcuts
+## 11. Keyboard shortcuts
 
 The full, always current list is in the app: press F1 or Ctrl+? (or choose **Keyboard
 Shortcuts** in the main menu) to open the Keyboard Shortcuts page; Esc or its back button
-returns to the editor. The editor's own shortcuts (menu shortcuts in section 9; Esc closes a
+returns to the editor. The editor's own shortcuts (menu shortcuts in section 10; Esc closes a
 dialog, leaves a pushed page, ends Add note, stops playback, or clears the selection):
 
 | Key | Action |
@@ -378,7 +462,7 @@ dialog, leaves a pushed page, ends Add note, stops playback, or clears the selec
 With the mouse: Shift+drag on empty sheet space draws a new note, Shift+click there adds a
 4-beat note (section 4.4).
 
-## 11. Settings
+## 12. Settings
 
 The Settings page (Ctrl+, or **Settings** in the main menu) has the sections Playback,
 Tap-along, Timing health and Saving. The **Editor** button or Esc returns to the editor.
@@ -412,12 +496,12 @@ What the values do:
   singing as heard. A change recomputes the green vocal activity lane and the line health
   from the cached levels; nothing is decoded again.
 
-## 12. The About page
+## 13. The About page
 
 "About USDX Song Editor" in the main menu pushes the About page with the application name,
 version, the MIT licence and the repository URL. The **Editor** button (or Esc) returns.
 
-## 13. Where the settings live
+## 14. Where the settings live
 
 `~/.config/io.github.ueda_ichitaka.UsdxSongEditor/settings.toml`. It is read at start (a
 missing or broken file gives the defaults with a warning in the log) and written on every

@@ -39,6 +39,10 @@ application works standalone, with no Factory, container or network needed.
   1x speed, synced to the note sheet.
 - Timing repair: anchor and stretch, block move and scale, tap-along, and a health
   analysis that names every racing line.
+- Follow Playhead: the note sheet scrolls with the playback, the playhead a third into
+  the view.
+- A Settings page for playback, tap-along and the timing health thresholds; every change
+  applies and is saved at once.
 - Guarded workflows: unsaved changes are never lost without being asked, a file that
   changed on disk is detected on save and on window focus, and the first save of every
   session writes a `.bak` backup.
@@ -112,6 +116,13 @@ Factory would bind to another occurrence.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="Docs/screenshots/shortcuts-dark.png">
   <img alt="The Keyboard Shortcuts page with the playback, navigation and note keys" src="Docs/screenshots/shortcuts-light.png">
+</picture>
+
+**Settings**: playback, tap-along and timing health, applied and saved at once.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="Docs/screenshots/settings-dark.png">
+  <img alt="The Settings page with the Playback, Tap-along, Timing health and Saving sections" src="Docs/screenshots/settings-light.png">
 </picture>
 
 **Start screen**

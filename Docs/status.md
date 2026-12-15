@@ -3,7 +3,7 @@
 Where the application stands, task by task. The work plan is `Plan/IMPLEMENTATION_PLAN.md`,
 the task checklist `Plan/PROGRESS.md`; this page translates them into user-visible terms.
 
-Version 0.1.0, development build (15 November 2026).
+Version 0.1.0, development build (15 December 2026).
 
 ## In the current build
 
@@ -14,7 +14,7 @@ Version 0.1.0, development build (15 November 2026).
 | Read-only handling for format versions above 1.x and files that would not round trip | editor |
 | Lines pane: every line of all voices, global numbering, type chips, search filter, click to jump | editor |
 | Line navigation with Up/Down and clamping | editor |
-| Line header: time span, duration, note count, syllable rate, health pill (always "timing ok" yet), line type selector | editor |
+| Line header: time span, duration, note count, syllable rate, timing health pill, line type selector | editor |
 | Status bar: BPM, GAP, format version, unsaved / read-only / audio missing pills | editor |
 | Start screen with the 10 most recent songs, relative dates, `~` paths, missing-file handling | start screen |
 | Undo and redo with descriptive labels | toolbar, Ctrl+Z / Ctrl+Shift+Z |
@@ -33,6 +33,11 @@ Version 0.1.0, development build (15 November 2026).
 | Song start / end: scroll limited to 0:00 .. audio or song end + 2 s, Go to song start / end (Home / End), End Song at Playhead in the main menu (#END at the playhead, notes after it deleted), shaded #END area with Remove song end; dashed drag guides down to the waveform | editor |
 | Text editing: inline syllable field (double click, Enter) and the Edit line dialog with syllable chips and local split / merge (Ctrl+E) | editor |
 | Waveform lane (selected track) and vocal activity lane (#VOCALS) under the note sheet, for the current line's time view; "Reading the waveform... N %", "No audio" and the no-vocals note; analysis in the background with an on-disk cache | editor |
+| Timing health of every line (syllable rate, neighbour comparison, vocals heard during the notes): dots and reasons in the lines pane, pill in the line header | editor |
+| Repair timing page: overview strip, anchor + stretch with preview (A pins a line start), block move/scale with snapping, one undo step per Apply | Ctrl+R |
+| Tap-along page (line starts or syllables, 0.5x to 1x, latency correction) and the Measure tap latency dialog | T, repair page |
+| Export anchors for the USDX Song Factory with the exact file preview and binding checks | repair page, main menu |
+| Keyboard Shortcuts page | F1, Ctrl+? |
 | Offscreen self-test (`--self-test [SONG]`) that opens the song through the window's open guard, drives the dialogs, the recent menu and quit, and fails on any Qt warning | command line |
 | Screenshot harness (`--screenshot`, `--demo-state`, debug builds) for the UI acceptance check | command line, `scripts/ui-shots.sh` |
 
@@ -43,12 +48,10 @@ USDX Song Factory output round trip byte-identically.
 
 | Feature | Planned phase |
 |---|---|
-| Repair timing: anchor + stretch, block move and scale, tap-along | P7 |
-| Timing health analysis (suspicious / racing marks with reasons) | P7 |
-| Anchors export for the USDX Song Factory | P7 |
 | Song properties page with validation list | P8 |
 | Upgrade to format 1.1.0 | P8 |
 | Packaging (PKGBUILD), documentation polish | P8 |
+| Stronger timing analysis: vocal pitch track, offset signal, missing and merged lines | P7-12 to P7-16 |
+| Pinning an anchor by dragging a line onto the waveform (the anchor panel already names it) | open |
 
-Until their phases land, the repair and song properties controls show their final
-enablement but do not act.
+Until its phase lands, the Song properties control shows its final enablement and a notice.

@@ -217,7 +217,7 @@ fn copy_song_with_audio(
 
 /// The demo states the harness knows (UI_SPEC 8.1); later tasks add theirs.
 #[cfg(debug_assertions)]
-const DEMO_STATES: [&str; 13] = [
+const DEMO_STATES: [&str; 16] = [
     "start-screen",
     "shortcuts",
     "settings",
@@ -225,6 +225,9 @@ const DEMO_STATES: [&str; 13] = [
     "line-text",
     "repair-anchor",
     "repair-block",
+    "gap-shift-start",
+    "gap-shift",
+    "gap-shift-range",
     "tap-along",
     "export-anchors",
     "latency-calibration",
@@ -253,6 +256,7 @@ fn check_demo_state(state: &str, has_song: bool) -> Result<(), String> {
         || state == "line-text"
         || state == "repair-anchor"
         || state == "repair-block"
+        || state.starts_with("gap-shift")
         || state == "tap-along"
         || state == "export-anchors"
         || state == "latency-calibration")
@@ -325,6 +329,21 @@ fn apply_demo_state(
                 .to_string();
         if summary.is_empty() {
             return Err(String::from("the repair demo could not be set up"));
+        }
+        println!("{summary}");
+    }
+    if state.starts_with("gap-shift") {
+        // UI_SPEC 4.12: the shift #GAP mode on a #GAP fault, with the
+        // first note's time unset, the whole song previewed back, or the
+        // first lines as the range with its end handle mid-drag.
+        let variant = match state {
+            "gap-shift-start" => 0,
+            "gap-shift" => 1,
+            _ => 2,
+        };
+        let summary = bridge::screenshot::usdx_open_demo_gap_shift(engine, variant).to_string();
+        if summary.is_empty() {
+            return Err(String::from("the gap shift demo could not be set up"));
         }
         println!("{summary}");
     }

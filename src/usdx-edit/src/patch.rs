@@ -67,6 +67,10 @@ pub enum EditError {
         "the first note would fall before the song start: #GAP must go down by {0} beats and every note shift by them"
     )]
     NeedsGapShift(crate::collisions::NeedsGapShift),
+    /// The shifted range would overlap the staying line with this voice
+    /// line index (round R-11, UI_SPEC 4.12).
+    #[error("the shifted lines would overlap the staying line {0}")]
+    ShiftOverlaps(usize),
 }
 
 /// One row operation. The ids and the carried rows refer to the document

@@ -9,8 +9,10 @@
 // and usdx_selftest_ui_paths drives the rest of the QML paths a user reaches,
 // including the keyboard shortcuts page (check_shortcuts_page) and Shift+P,
 // the repair page's A and the main menu's Export Anchors
-// (check_play_pin_export), the Settings page (check_settings_page) and
-// Follow Playhead during playback (check_follow_playhead).
+// (check_play_pin_export), the Settings page (check_settings_page),
+// Follow Playhead during playback (check_follow_playhead), the toolbar's
+// Waveform combo (check_waveform_track) and the repair page's shift #GAP
+// mode (check_gap_shift).
 // usdx_drawer_check locks in the main-menu fix and usdx_sheet_interaction_check
 // locks in the note drag, rubber band and sheet navigation fixes (skipped on
 // a song whose current line has fewer than two notes), usdx_playhead_check
@@ -814,6 +816,293 @@ bool check_song_only_controls(QObject *root, bool wanted, const char *screen) {
     return true;
 }
 
+// check_waveform_track drives the editor toolbar's Waveform combo (user
+// decision 2026-12-15): a fixed track moves the waveform lane to that
+// track's file and its label while the playing track stays, the choice is
+// stored in the settings, and "Same as playback" makes the lane follow the
+// playing track again. Songs without a #VOCALS file skip it.
+bool check_waveform_track(QObject *root) {
+    QObject *const doc = root->property("songDocument").value<QObject *>();
+    QObject *const player = root->property("player").value<QObject *>();
+    auto *const combo = root->findChild<QQuickItem *>(QStringLiteral("waveformCombo"));
+    auto *const sheet = root->findChild<QQuickItem *>(QStringLiteral("sheetBackground"));
+    if (doc == nullptr || player == nullptr || sheet == nullptr) {
+        std::cerr << "waveform track: an object is missing (songDocument, player or "
+                     "sheetBackground)\n";
+        return false;
+    }
+    if (combo == nullptr || !combo->isVisible()) {
+        std::cerr << "waveform track: the toolbar's Waveform combo is missing or hidden\n";
+        return false;
+    }
+    if (!doc->property("hasVocals").toBool() || !doc->property("audioPresent").toBool()) {
+        std::cout << "waveform track: skipped (no mix and vocals files)" << std::endl;
+        return true;
+    }
+    auto path_of = [&](int track) {
+        QString path;
+        QMetaObject::invokeMethod(doc, "audioPath", Q_RETURN_ARG(QString, path),
+                                  Q_ARG(int, track));
+        return path;
+    };
+    auto choose = [&](int index) {
+        combo->setProperty("currentIndex", index);
+        QMetaObject::invokeMethod(combo, "activated", Q_ARG(int, index));
+        pump_events(100);
+    };
+    const int playing = player->property("track").toInt();
+    // A fixed track other than the playing one: the vocals, or the mix
+    // while the vocals play.
+    const int fixed = playing == 1 ? 0 : 1;
+    const char *const names[] = {"Mix", "Vocals", "Instr."};
+    choose(fixed + 1);
+    const QString lane = sheet->property("audioPath").toString();
+    if (lane != path_of(fixed) || player->property("track").toInt() != playing
+        || sheet->property("trackName").toString() != QString::fromLatin1(names[fixed])) {
+        std::cerr << "waveform track: choosing " << names[fixed] << " gave the lane "
+                  << lane.toStdString() << " (" << sheet->property("trackName").toString().toStdString()
+                  << ") with track " << player->property("track").toInt() << " playing\n";
+        choose(0);
+        return false;
+    }
+    const QVariantMap values = doc->property("settingValues").toMap();
+    const QString stored = values.value(QStringLiteral("waveform_track")).toString();
+    if (stored != (fixed == 0 ? QStringLiteral("mix") : QStringLiteral("vocals"))) {
+        std::cerr << "waveform track: the setting holds " << stored.toStdString() << "\n";
+        choose(0);
+        return false;
+    }
+    choose(0);
+    if (sheet->property("audioPath").toString() != path_of(playing)
+        || doc->property("settingValues").toMap().value(QStringLiteral("waveform_track"))
+               != QStringLiteral("playback")) {
+        std::cerr << "waveform track: Same as playback left the lane at "
+                  << sheet->property("audioPath").toString().toStdString() << "\n";
+        return false;
+    }
+    std::cout << "waveform track: fixed ok, playback kept ok, stored ok, follow ok" << std::endl;
+    return true;
+}
+
+// Checks the shift #GAP mode (UI_SPEC 4.12, round R-11): the fourth mode
+// button opens it with the whole voice as the range; A sets the first
+// note's new time at the playhead and previews; the readout under the
+// strip names the line under the pointer; the end handle snaps the range
+// to the line it is dropped on; dragging the sheet's G flag moves the
+// time; Cancel clears the time and keeps the range; Apply commits one
+// undo step, which undo takes back.
+bool check_gap_shift(QObject *root) {
+    auto *const window = qobject_cast<QQuickWindow *>(root);
+    QObject *const pageStack = root->property("pageStack").value<QObject *>();
+    QObject *const doc = root->property("songDocument").value<QObject *>();
+    QObject *const player = root->property("player").value<QObject *>();
+    QObject *const repair = root->property("repair").value<QObject *>();
+    if (window == nullptr || pageStack == nullptr || doc == nullptr || player == nullptr
+        || repair == nullptr) {
+        std::cerr << "gap shift: an object is missing (window, pageStack, songDocument, "
+                     "player or repair)\n";
+        return false;
+    }
+    if (!doc->property("canRepair").toBool()) {
+        std::cout << "gap shift: skipped (no repair)" << std::endl;
+        return true;
+    }
+    QMetaObject::invokeMethod(player, "pause");
+    QMetaObject::invokeMethod(doc, "goToLine", Q_ARG(int, 0));
+    if (!invoke_root_function(root, "showRepairPage")) {
+        return false;
+    }
+    pump_events(300);
+    auto item = [&](const char *name) {
+        return qobject_cast<QQuickItem *>(root->findChild<QObject *>(QString::fromUtf8(name)));
+    };
+    auto center_of = [&](QQuickItem *area) {
+        return area->mapToScene(QPointF(area->width() / 2.0, area->height() / 2.0));
+    };
+    ulong next_time = 300000;
+    auto click = [&](QQuickItem *area) {
+        const QPointF at = center_of(area);
+        send_mouse(window, at, QEvent::MouseButtonPress, Qt::LeftButton, Qt::LeftButton,
+                   next_time += 1000);
+        send_mouse(window, at, QEvent::MouseButtonRelease, Qt::NoButton, Qt::LeftButton,
+                   next_time += 50);
+        pump_events(100);
+    };
+    auto drag_to = [&](QQuickItem *area, const QPointF &to) {
+        const QPointF from = center_of(area);
+        send_mouse(window, from, QEvent::MouseButtonPress, Qt::LeftButton, Qt::LeftButton,
+                   next_time += 1000);
+        for (int step = 1; step <= 8; step++) {
+            send_mouse(window, from + (to - from) * (step / 8.0), QEvent::MouseMove,
+                       Qt::LeftButton, Qt::NoButton, next_time += 20);
+        }
+        send_mouse(window, to, QEvent::MouseButtonRelease, Qt::NoButton, Qt::LeftButton,
+                   next_time += 20);
+        pump_events(100);
+    };
+    auto state = [&]() { return repair->property("shiftState").toMap(); };
+    QString parts;
+
+    // The mode button.
+    QQuickItem *const modeButton = item("modeShiftButton");
+    if (modeButton == nullptr) {
+        std::cerr << "gap shift: the Shift #GAP mode button is missing\n";
+        return false;
+    }
+    pump_events(300);
+    click(modeButton);
+    if (repair->property("mode").toInt() != 3) {
+        std::cerr << "gap shift: the mode button left the mode at "
+                  << repair->property("mode").toInt() << "\n";
+        return false;
+    }
+    const int voiceLast = state().value(QStringLiteral("voiceLast")).toInt();
+    if (state().value(QStringLiteral("first")).toInt() != 0
+        || state().value(QStringLiteral("last")).toInt() != voiceLast) {
+        std::cerr << "gap shift: the range does not start as the whole voice\n";
+        return false;
+    }
+    if (!check_visible(root, {"shiftPanel", "repairOverviewStrip", "shiftRangeBand",
+                              "shiftReadout", "shiftPinButton"},
+                       true, "gap shift")
+        || !check_visible(root, {"anchorPanelHost", "pinLineStartButton"}, false,
+                          "gap shift")) {
+        return false;
+    }
+    parts += QStringLiteral("mode ok");
+
+    // A at the playhead.
+    const double oldFirst = state().value(QStringLiteral("oldFirstMs")).toDouble();
+    QMetaObject::invokeMethod(player, "seekMs", Q_ARG(double, oldFirst + 400.0));
+    pump_events(100);
+    const double playhead = player->property("positionMs").toDouble();
+    window->contentItem()->forceActiveFocus();
+    send_key(window, Qt::Key_A, Qt::NoModifier);
+    pump_events(200);
+    const double target = state().value(QStringLiteral("targetMs")).toDouble();
+    if (std::abs(target - playhead) > 1.0 || !repair->property("hasPreview").toBool()) {
+        std::cerr << "gap shift: A set " << target << " ms at the playhead " << playhead
+                  << " ms (preview " << repair->property("hasPreview").toBool() << ")\n";
+        return false;
+    }
+    parts += QStringLiteral(", A ok");
+
+    // The flag drag on the sheet moves the time.
+    if (QQuickItem *const flag = item("shiftFlagDrag"); flag != nullptr && flag->isVisible()) {
+        drag_to(flag, center_of(flag) + QPointF(40.0, 0.0));
+        const double dragged = state().value(QStringLiteral("targetMs")).toDouble();
+        if (dragged <= target) {
+            const QPointF at = flag->mapToScene(QPointF(flag->width() / 2.0, 0.0));
+            QQuickItem *const sheetArea = item("repairSheetHost");
+            const QRectF view = sheetArea != nullptr
+                ? sheetArea->mapRectToScene(QRectF(0, 0, sheetArea->width(), sheetArea->height()))
+                : QRectF();
+            std::cerr << "gap shift: dragging the flag right left the time at " << dragged
+                      << " ms (was " << target << " ms; flag at x " << at.x() << ", sheet "
+                      << view.left() << " - " << view.right() << ")\n";
+            return false;
+        }
+        parts += QStringLiteral(", flag ok");
+    } else {
+        std::cerr << "gap shift: the sheet's G flag is missing or hidden\n";
+        return false;
+    }
+
+    // The readout and the end handle need a second line.
+    const QVariantList lines = repair->property("overviewLines").toList();
+    QQuickItem *const strip = item("repairOverviewItem");
+    QQuickItem *const endDrag = item("shiftEndDrag");
+    QObject *const readoutLine = root->findChild<QObject *>(QStringLiteral("shiftReadoutLine"));
+    const double duration = root->findChild<QObject *>(QStringLiteral("repairPage"))
+                                ->property("overviewDurationMs")
+                                .toDouble();
+    if (strip == nullptr || endDrag == nullptr || readoutLine == nullptr) {
+        std::cerr << "gap shift: the strip, the end handle or the readout is missing\n";
+        return false;
+    }
+    if (lines.size() >= 3 && duration > 0.0) {
+        const QVariantMap second = lines[1].toMap();
+        const double mid = (second.value(QStringLiteral("startMs")).toDouble()
+                            + second.value(QStringLiteral("endMs")).toDouble())
+                           / 2.0;
+        const QPointF at = strip->mapToScene(
+            QPointF(mid / duration * strip->width(), strip->height() / 2.0));
+        send_mouse(window, at, QEvent::MouseMove, Qt::NoButton, Qt::NoButton, next_time += 500);
+        pump_events(100);
+        const QString shown = readoutLine->property("text").toString();
+        if (shown != second.value(QStringLiteral("text")).toString()) {
+            std::cerr << "gap shift: the readout shows \"" << shown.toStdString()
+                      << "\" over line 2\n";
+            return false;
+        }
+        parts += QStringLiteral(", readout ok");
+        drag_to(endDrag, at);
+        if (state().value(QStringLiteral("last")).toInt() != 1) {
+            std::cerr << "gap shift: the end handle dropped on line 2 left the range at "
+                      << state().value(QStringLiteral("last")).toInt() << "\n";
+            return false;
+        }
+        if (state().value(QStringLiteral("targetMs")).toDouble() < 0.0) {
+            std::cerr << "gap shift: moving the range end cleared the first note's time\n";
+            return false;
+        }
+        parts += QStringLiteral(", handle ok");
+    } else {
+        parts += QStringLiteral(", readout and handle skipped (fewer than 3 lines)");
+    }
+
+    // Cancel clears the time, the range keeps.
+    QQuickItem *const cancel = item("shiftCancelButton");
+    QQuickItem *const apply = item("shiftApplyButton");
+    if (cancel == nullptr || apply == nullptr) {
+        std::cerr << "gap shift: the Cancel or Apply shift button is missing\n";
+        return false;
+    }
+    const int lastBefore = state().value(QStringLiteral("last")).toInt();
+    click(cancel);
+    if (state().value(QStringLiteral("targetMs")).toDouble() >= 0.0
+        || state().value(QStringLiteral("last")).toInt() != lastBefore
+        || repair->property("hasPreview").toBool()) {
+        std::cerr << "gap shift: Cancel did not clear the time or dropped the range\n";
+        return false;
+    }
+    parts += QStringLiteral(", cancel ok");
+
+    // Apply commits one step; undo takes it back. Two beats later keeps
+    // clear of the staying lines only when the range is the whole voice,
+    // so the range goes back to it first.
+    QMetaObject::invokeMethod(repair, "setShiftRange", Q_ARG(int, 0), Q_ARG(int, voiceLast));
+    const double bpm = doc->property("bpm").toDouble();
+    QMetaObject::invokeMethod(repair, "setShiftTarget",
+                              Q_ARG(double, oldFirst + 2.0 * 15000.0 / bpm));
+    pump_events(100);
+    const int stepsBefore = doc->property("unsavedSteps").toInt();
+    const double gapBefore = doc->property("gapMs").toDouble();
+    click(apply);
+    const int stepsAfter = doc->property("unsavedSteps").toInt();
+    if (stepsAfter != stepsBefore + 1) {
+        std::cerr << "gap shift: Apply shift made " << stepsAfter - stepsBefore
+                  << " steps (error \""
+                  << state().value(QStringLiteral("error")).toString().toStdString() << "\")\n";
+        return false;
+    }
+    QMetaObject::invokeMethod(doc, "undo");
+    pump_events(100);
+    if (doc->property("unsavedSteps").toInt() != stepsBefore
+        || doc->property("gapMs").toDouble() != gapBefore) {
+        std::cerr << "gap shift: undo did not restore the song\n";
+        return false;
+    }
+    parts += QStringLiteral(", apply ok, undo ok");
+
+    QMetaObject::invokeMethod(repair, "setShiftTarget", Q_ARG(double, -1.0));
+    QMetaObject::invokeMethod(repair, "setMode", Q_ARG(int, 0));
+    QMetaObject::invokeMethod(pageStack, "pop", Q_ARG(QVariant, QVariant()));
+    pump_events(200);
+    std::cout << "gap shift: " << parts.toStdString() << std::endl;
+    return true;
+}
+
 // True while the lines of an ignored Kirigami warning arrive: Qt reports
 // each non-bindable property of the expression as a message of its own,
 // indented under the expression line.
@@ -1059,7 +1348,8 @@ bool usdx_selftest_ui_paths(const QQmlApplicationEngine &engine) {
     }
     pump_events(100);
     if (!check_shortcuts_page(root) || !check_play_pin_export(root)
-        || !check_settings_page(root) || !check_follow_playhead(root)) {
+        || !check_settings_page(root) || !check_follow_playhead(root)
+        || !check_waveform_track(root) || !check_gap_shift(root)) {
         return false;
     }
     // Quit goes through the same unsaved-changes guard as closing the window.

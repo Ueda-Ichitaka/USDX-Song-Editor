@@ -340,6 +340,8 @@ td.num { font-variant-numeric: tabular-nums; font-family: var(--f-mono); font-si
 .inline-msg.bar { border-radius: 0; border-left: 0; border-right: 0; border-top: 0; align-items: center; }
 .inline-msg .act { margin-left: auto; display: flex; gap: 6px; }
 
+.gs-strip { padding: 8px 10px 6px; border-bottom: 1px solid var(--kw-border); background: var(--kw-view); }
+.gs-readout { display: flex; gap: 8px; align-items: baseline; margin-top: 2px; padding: 4px 8px; border-radius: 3px; background: var(--kw-alt); font-variant-numeric: tabular-nums; }
 /* screenshot mode: #shot-<panel>-<light|dark> shows one window only */
 html.shot .page { max-width: none; padding: 24px; gap: 0; }
 html.shot .page > *:not(#mocks) { display: none; }
@@ -412,6 +414,9 @@ html.shot .win { box-shadow: none; }
     <button class="tab" role="tab" id="tab-repair" aria-selected="false" aria-controls="m-repair">Repair: anchor + stretch</button>
     <button class="tab" role="tab" id="tab-block" aria-selected="false" aria-controls="m-block">Repair: block move/scale</button>
     <button class="tab" role="tab" id="tab-tap" aria-selected="false" aria-controls="m-tap">Repair: tap-along</button>
+    <button class="tab" role="tab" id="tab-gap-start" aria-selected="false" aria-controls="m-gap-start">Repair: shift #GAP (start)</button>
+    <button class="tab" role="tab" id="tab-gap" aria-selected="false" aria-controls="m-gap">Repair: shift #GAP</button>
+    <button class="tab" role="tab" id="tab-gap-range" aria-selected="false" aria-controls="m-gap-range">Repair: shift #GAP (range)</button>
     <button class="tab" role="tab" id="tab-text" aria-selected="false" aria-controls="m-text">Line text</button>
     <button class="tab" role="tab" id="tab-props" aria-selected="false" aria-controls="m-props">Song properties and save</button>
     <span class="tabsep">States and dialogs</span>
@@ -611,6 +616,177 @@ html.shot .win { box-shadow: none; }
       <div><b class="tag">A</b><span>Line mode: one tap per line start. Every tap acts as an anchor and the notes inside the line are stretched (the same algorithm as anchor + stretch).</span></div>
       <div><b class="tag">B</b><span>Syllable mode: one tap per note start. With the key held, the release sets the note length. Without holding, lengths are scaled to fit before the next tap.</span></div>
       <div><b class="tag">C</b><span>The lane compares the taps (ticks) with the current notes (red), so the result is visible before you press "Use taps".</span></div>
+    </div>
+  </div>
+
+  <!-- ===== Repair: shift #GAP ===== -->
+  <div id="m-gap-start" role="tabpanel" aria-labelledby="tab-gap-start" class="stack" hidden>
+    <div class="stage">
+      <div class="win">
+        <div class="tbar"><span class="appicon"></span><span class="ttl">Repair timing - Realize The Real Lies · USDX Song Editor</span><span class="dots"><i></i><i></i><i></i></span></div>
+        <div class="tools">
+          <span class="btn" data-ico="back">Editor</span>
+          <span class="sep"></span>
+          <span class="seg"><span>Anchor + stretch</span><span>Block move/scale</span><span>Tap-along</span><span class="on">Shift #GAP</span></span>
+          <span class="sep"></span>
+          <span class="btn framed on" data-ico="play">Pause</span>
+          <span class="btn" data-ico="pin">Set first note here</span>
+          <span class="lbl">Track</span><span class="field combo">Vocals</span>
+        </div>
+        <div class="gs-strip">
+          <div class="lbl" style="margin-bottom:4px">Whole song: one block per line, the vocal activity of the #VOCALS track below. Drag the handles to choose the lines that move.</div>
+          <svg id="gs-strip-start" viewBox="0 0 1080 66" role="img" aria-label="Song strip with the shift range"></svg>
+          <div class="gs-readout"><span class="lbl">Range</span><b>Lines 1 - 46</b><span class="lbl">whole song · 0:14.12 - 3:20.38</span></div>
+        </div>
+        <div style="display:grid;grid-template-columns:260px 1fr 280px;min-height:410px">
+          <div class="lines" id="gs-lines-start"></div>
+          <div class="main">
+            <div class="linehead">
+              <span class="title">Line 1</span>
+              <span class="lbl">first note 0:14.12 · the singing starts later in the waveform</span>
+            </div>
+            <div class="sheetwrap"><svg id="gs-sheet-start" viewBox="0 0 540 310" role="img" aria-label="First line with the waveform"></svg></div>
+            <div class="inspector"><span class="lbl">Blue: the notes as they are now. Red line: the playhead.</span></div>
+          </div>
+          <div class="side">
+            <div class="inline-msg info"><span>Play and press <kbd>A</kbd> when the first note is sung, or drag the first note onto the singing in the waveform. Every line in the range then moves by the same amount.</span></div>
+            <div class="sectionlabel">First note</div>
+            <div class="alist">
+              <div class="arow" style="border-style:dashed"><span class="badge" style="background:var(--kw-sub)">G</span><span><b>Line 1</b> Look into the mirror</span><span class="lbl mono">0:14.12 → not set yet</span></div>
+            </div>
+            <div class="sectionlabel">Shift</div>
+            <div class="formgrid" style="grid-template-columns:96px 1fr">
+              <span class="r">Range</span><span>lines 1 - 46 (whole song)</span>
+              <span class="r">Distance</span><span class="lbl">-</span>
+              <span class="r">Saved as</span><span class="lbl">-</span>
+            </div>
+            <div class="grow"></div>
+            <div style="display:flex;gap:6px;justify-content:flex-end"><span class="btn framed">Cancel</span><span class="btn primary dis">Apply shift</span></div>
+          </div>
+        </div>
+        <div class="status"><span>#GAP <b>14120 ms</b></span><span>Playhead <b>0:14.71</b></span><span class="grow"></span></div>
+      </div>
+    </div>
+    <div class="mock-caption">
+      <div><b class="tag">A</b><span>"Shift #GAP" is the fourth mode of the Repair timing page. It opens on the first line of the song, with the old first note marked as the anchor still to be set.</span></div>
+      <div><b class="tag">B</b><span>Set the new first note like an anchor: play and press <kbd>A</kbd> (the anchor key of the repair page), or drag the first note to the singing.</span></div>
+      <div><b class="tag">C</b><span>The strip at the top shows the whole song; the tinted band with two handles is the range that moves. It starts as the whole song.</span></div>
+    </div>
+  </div>
+
+  <div id="m-gap" role="tabpanel" aria-labelledby="tab-gap" class="stack" hidden>
+    <div class="stage">
+      <div class="win">
+        <div class="tbar"><span class="appicon"></span><span class="ttl">Repair timing - Realize The Real Lies · USDX Song Editor</span><span class="dots"><i></i><i></i><i></i></span></div>
+        <div class="tools">
+          <span class="btn" data-ico="back">Editor</span>
+          <span class="sep"></span>
+          <span class="seg"><span>Anchor + stretch</span><span>Block move/scale</span><span>Tap-along</span><span class="on">Shift #GAP</span></span>
+          <span class="sep"></span>
+          <span class="btn framed" data-ico="play">Play</span>
+          <span class="btn" data-ico="pin">Set first note here</span>
+          <span class="lbl">Track</span><span class="field combo">Vocals</span>
+        </div>
+        <div class="gs-strip">
+          <div class="lbl" style="margin-bottom:4px">Whole song: one block per line, the vocal activity of the #VOCALS track below. Drag the handles to choose the lines that move.</div>
+          <svg id="gs-strip-whole" viewBox="0 0 1080 66" role="img" aria-label="Song strip with the shift range"></svg>
+          <div class="gs-readout"><span class="lbl">Range</span><b>Lines 1 - 46</b><span class="lbl">whole song · 0:14.12 - 3:20.38 becomes 0:14.94 - 3:21.20</span></div>
+        </div>
+        <div style="display:grid;grid-template-columns:260px 1fr 280px;min-height:410px">
+          <div class="lines" id="gs-lines-whole"></div>
+          <div class="main">
+            <div class="linehead">
+              <span class="title">Line 1</span>
+              <span class="pill ok">shift +0.82 s</span>
+              <span class="lbl">first note 0:14.12 → 0:14.94</span>
+              <span class="grow"></span>
+              <span class="btn on" data-ico="eye">Preview</span>
+            </div>
+            <div class="sheetwrap"><svg id="gs-sheet-whole" viewBox="0 0 540 310" role="img" aria-label="First line before and after the shift"></svg></div>
+            <div class="inspector"><span class="lbl">Solid: the notes as they are now. Dashed: where they land after Apply. Flag G: the new first note.</span></div>
+          </div>
+          <div class="side">
+            <div class="sectionlabel">First note</div>
+            <div class="alist">
+              <div class="arow"><span class="badge">G</span><span><b>Line 1</b> Look into the mirror</span><span class="lbl mono">0:14.12 → 0:14.94 (+0.82 s)</span></div>
+            </div>
+            <div class="sectionlabel">Shift</div>
+            <div class="formgrid" style="grid-template-columns:96px 1fr">
+              <span class="r">Range</span><span>lines 1 - 46 (whole song)</span>
+              <span class="r">Distance</span><span class="mono">+817 ms (later)</span>
+              <span class="r">Saved as</span><span class="mono">#GAP 14120 → 14937</span>
+              <span class="r">Notes</span><span class="lbl">keep their beats</span>
+              <span class="r">Collisions</span><span class="pill ok">none</span>
+            </div>
+            <div class="grow"></div>
+            <div style="display:flex;gap:6px;justify-content:flex-end"><span class="btn framed">Cancel</span><span class="btn primary">Apply shift</span></div>
+          </div>
+        </div>
+        <div class="status"><span>#GAP <b>14120</b> becomes <b>14937 ms</b></span><span>Apply is one undo step</span><span class="grow"></span><span class="pill dirty">preview</span></div>
+      </div>
+    </div>
+    <div class="mock-caption">
+      <div><b class="tag">A</b><span>The distance between the old and the new first note is the shift of the whole range: here 817 ms later. Preview draws every line of the range as dashed notes at its new place.</span></div>
+      <div><b class="tag">B</b><span>With the whole song in range, Apply only changes <code>#GAP</code> (14120 → 14937 ms). The notes keep their beats, so there is no rounding at all.</span></div>
+      <div><b class="tag">C</b><span>Apply is one undo step. Moving the G flag again (<kbd>A</kbd> or drag) updates the distance and the preview.</span></div>
+    </div>
+  </div>
+
+  <div id="m-gap-range" role="tabpanel" aria-labelledby="tab-gap-range" class="stack" hidden>
+    <div class="stage">
+      <div class="win">
+        <div class="tbar"><span class="appicon"></span><span class="ttl">Repair timing - Realize The Real Lies · USDX Song Editor</span><span class="dots"><i></i><i></i><i></i></span></div>
+        <div class="tools">
+          <span class="btn" data-ico="back">Editor</span>
+          <span class="sep"></span>
+          <span class="seg"><span>Anchor + stretch</span><span>Block move/scale</span><span>Tap-along</span><span class="on">Shift #GAP</span></span>
+          <span class="sep"></span>
+          <span class="btn framed" data-ico="play">Play</span>
+          <span class="btn" data-ico="pin">Set first note here</span>
+          <span class="lbl">Track</span><span class="field combo">Vocals</span>
+        </div>
+        <div class="gs-strip">
+          <div class="lbl" style="margin-bottom:4px">Whole song: one block per line, the vocal activity of the #VOCALS track below. Drag the handles to choose the lines that move.</div>
+          <svg id="gs-strip-range" viewBox="0 0 1080 66" role="img" aria-label="Song strip while the range end is dragged"></svg>
+          <div class="gs-readout"><span class="lbl">Pointer</span><b class="mono">1:27.70</b><span class="lbl">line 22</span><b>don't wait</b><span class="grow"></span><span class="lbl">release here: lines 1 - 22 move, lines 23 - 46 stay</span></div>
+        </div>
+        <div style="display:grid;grid-template-columns:260px 1fr 280px;min-height:410px">
+          <div class="lines" id="gs-lines-range"></div>
+          <div class="main">
+            <div class="linehead">
+              <span class="title">Lines 22 - 23</span>
+              <span class="lbl">the end of the range</span>
+              <span class="grow"></span>
+              <span class="btn on" data-ico="eye">Preview</span>
+            </div>
+            <div class="sheetwrap"><svg id="gs-sheet-range" viewBox="0 0 540 310" role="img" aria-label="End of the range with the line after it"></svg></div>
+            <div class="inspector"><span class="lbl">Line 22 moves with the range; line 23 is outside it and stays. The sheet follows the handle while it is dragged.</span></div>
+          </div>
+          <div class="side">
+            <div class="sectionlabel">First note</div>
+            <div class="alist">
+              <div class="arow"><span class="badge">G</span><span><b>Line 1</b> Look into the mirror</span><span class="lbl mono">0:14.12 → 0:14.94 (+0.82 s)</span></div>
+            </div>
+            <div class="sectionlabel">Shift</div>
+            <div class="formgrid" style="grid-template-columns:96px 1fr">
+              <span class="r">Range</span><span>lines 1 - 22</span>
+              <span class="r">Distance</span><span class="mono">+20 beats = +813 ms</span>
+              <span class="r"></span><span class="lbl">rounded to whole beats (wanted +817 ms)</span>
+              <span class="r">Saved as</span><span class="lbl">notes of lines 1 - 22 move, #GAP stays</span>
+              <span class="r">Lines after</span><span class="lbl">lines 23 - 46 stay</span>
+              <span class="r">Collisions</span><span class="pill ok">none · 2.48 s to line 23</span>
+            </div>
+            <div class="grow"></div>
+            <div style="display:flex;gap:6px;justify-content:flex-end"><span class="btn framed">Cancel</span><span class="btn primary">Apply shift</span></div>
+          </div>
+        </div>
+        <div class="status"><span>Lines <b>1 - 22</b> move <b>+20 beats</b></span><span>Apply is one undo step</span><span class="grow"></span><span class="pill dirty">preview</span></div>
+      </div>
+    </div>
+    <div class="mock-caption">
+      <div><b class="tag">A</b><span>Drag a handle of the band along the strip. The line under the pointer is shown below the strip with its time and lyrics, and the handle snaps to the end of that line.</span></div>
+      <div><b class="tag">B</b><span>The band's first line carries the anchor: here the range starts at line 1, so the G flag stays on the song's first note. A range starting later puts the flag on its own first line.</span></div>
+      <div><b class="tag">C</b><span>A part of the song can only move by whole beats, so the notes move by 20 beats (813 ms) and <code>#GAP</code> stays. A collision with the lines that stay shows as a red pill and blocks Apply.</span></div>
     </div>
   </div>
 
@@ -1626,6 +1802,131 @@ length' = max(1, round(length * factor))    // "Scale"; "Keep" leaves lengths al
       c.innerHTML = "<span>" + it[0] + "</span><small>" + it[1] + "</small>";
       box.appendChild(c);
     });
+  })();
+
+  // ===== Repair: shift #GAP =====
+  // The fault: the file says #GAP 14120, the singing starts 817 ms later (true #GAP 14937).
+  (function () {
+    var SHIFT = 0.817;
+    var GLINES = [[14.94,2.28,"Look into the mirror"],[17.74,2.4,"and tell me what you see"],[21.48,4.79,"Are you free or just a slave of the authorities?"],[27.78,2.03,"Don't you ever question"],[30.54,0.49,"the will"],[31.31,1.46,"that you fulfill?"],[34.16,1.26,"Don't you ever"],[35.7,1.06,"ask what's real?"],[40.25,1.34,"Open up your eyes"],[41.92,1.83,"Break"],[44.03,3.54,"out and live Come and taste the real life"],[48.22,6.22,"Open up your mind Reach for the truth Open up your eyes"],[54.72,1.83,"Break"],[56.83,3.94,"out and live Come and taste the real life"]];
+    V2.forEach(function (l) { GLINES.push([l[0], l[1], l[3]]); });
+    [[91.37,1.42,"Open up your eyes"],[93.12,1.83,"Break"],[95.23,7.27,"out and live"],[103.4,3.29,"Come and taste the real life"],[107.14,0.61,"Open"],[108.03,4.51,"up your mind"],[112.83,1.3,"Reach for the truth"],[123.8,0.65,"Look"],[125.3,0.45,"into"],[126.48,0.24,"the"],[130.18,0.65,"mirror"],[131.72,1.34,"and tell me"],[136.19,1.34,"what you see"],[137.82,1.54,"Are you free"],[140.42,3.09,"or just a slave"],[168.17,2.52,"Weakness kept in silence"],[171.1,0.24,"no"],[171.71,3.29,"doubtful voices raised"],[176.2,2.4,"Throughout this endless crisis"],[180.1,2.9,"which no one dares to face"],[184.0,2.2,"Open up your eyes"],[188.3,3.1,"Break out and live"],[192.5,2.6,"Reach for the truth"],[197.0,4.2,"Open up your eyes"]].forEach(function (l) { GLINES.push(l); });
+    // old (file) start of line i for a fault that covers lines 1..faultEnd
+    function old(i, faultEnd) { return GLINES[i][0] - (i < faultEnd ? SHIFT : 0); }
+
+    function strip(id, o) {
+      var svg = document.getElementById(id); if (!svg) return;
+      var W = 1080, dur = 220; function X(t) { return 4 + t / dur * (W - 8); }
+      var a = old(o.from, o.fault), last = o.to - 1, b = old(last, o.fault) + GLINES[last][1];
+      el("rect", { x: X(a) - 3, y: 2, width: X(b) - X(a) + 6, height: 44, rx: 3, "class": "sel-band" }, svg);
+      el("rect", { x: X(a) - 3, y: 2, width: X(b) - X(a) + 6, height: 44, rx: 3, fill: "none", stroke: "var(--kw-hl)", "stroke-width": 1 }, svg);
+      GLINES.forEach(function (l, i) {
+        var t = old(i, o.fault), inRange = i >= o.from && i < o.to;
+        el("rect", { x: X(t), y: 8, width: Math.max(2, X(t + l[1]) - X(t)), height: 20, rx: 2, "class": inRange ? "n-normal" : "h-ok", opacity: inRange ? 1 : 0.55 }, svg);
+        el("rect", { x: X(l[0]), y: 32, width: Math.max(2, X(l[0] + l[1]) - X(l[0])), height: 8, "class": "act-on" }, svg);
+      });
+      [a, b].forEach(function (t, k) {
+        var x = X(t) + (k ? 3 : -3);
+        el("rect", { x: x - 4, y: 6, width: 8, height: 36, rx: 3, "class": "handle" }, svg);
+      });
+      if (o.flag) {
+        var fx = X(o.flagT);
+        el("line", { x1: fx, x2: fx, y1: 2, y2: 46, "class": "anchor-line" }, svg);
+        el("rect", { x: fx, y: 0, width: 16, height: 12, rx: 2, "class": "anchor-flag", opacity: o.flagSet ? 1 : 0.45 }, svg);
+        el("text", { x: fx + 3.5, y: 9.5, "class": "anchor-txt" }, svg, "G");
+      }
+      if (o.pointerT != null) {
+        var px = X(o.pointerT);
+        el("line", { x1: px, x2: px, y1: 0, y2: 50, stroke: "var(--kw-text)", "stroke-width": 1, "stroke-dasharray": "2 2" }, svg);
+      }
+      for (var t = 0; t <= 210; t += 30) el("text", { x: X(t) + 2, y: 62, "class": "g-txt" }, svg, clock1(t).replace(".0", ""));
+    }
+
+    function lines(id, from, count, o) {
+      var box = document.getElementById(id); if (!box) return;
+      var s = document.createElement("div"); s.className = "search"; s.innerHTML = '<span class="field">Search lyrics…</span>'; box.appendChild(s);
+      for (var i = from; i < from + count; i++) {
+        var d = document.createElement("div"), inRange = i < o.to;
+        d.className = "lrow" + (i === o.sel ? " sel" : "");
+        if (!inRange) d.style.opacity = "0.5";
+        var chip = i === 0 ? '<span class="tchip" style="background:var(--accent);color:#fff;opacity:' + (o.flagSet ? 1 : 0.5) + '">G</span>' : "";
+        var stay = (!inRange && i === o.to) ? '<span class="tchip" style="background:var(--kw-sub);color:#fff">stays</span>' : "";
+        d.innerHTML = '<span class="n">' + (i + 1) + '</span><span class="t">' + clock1(old(i, o.fault)) + '</span><span class="x">' + chip + stay + GLINES[i][2] + '</span><span class="hdot" style="background:var(--ok)"></span>';
+        box.appendChild(d);
+      }
+    }
+
+    // line 1 notes (beat, length, pitch, syllable) and line 2 from the editor mock
+    var L1 = [[0,3,5,"Look "],[5,3,7,"in"],[9,4,7,"to "],[15,3,5,"the "],[20,6,4,"mir"],[28,4,5,"~"],[34,20,4,"ror "]];
+    var L12 = L1.concat(PREV);
+    function B(t) { return (t * 1000 - GAP) / MSPB; }
+    var SB = SHIFT * 1000 / MSPB;
+
+    function firstSheet(id, o) {
+      var svg = document.getElementById(id); if (!svg) return;
+      var t0 = 13.2, t1 = 21.2, b0 = B(t0), b1 = B(t1);
+      var g = sheet(svg, { w: 540, h: 310, b0: b0, b1: b1, pMin: 0, pMax: 11, waveH: 44, actH: 7, t0: t0, t1: t1, stepS: 1 });
+      if (o.preview) L12.forEach(function (n) { note(svg, g, { start: n[0], len: n[1], pitch: n[2] }, "n-ghost", null); });
+      L12.forEach(function (n, i) { note(svg, g, { start: n[0] - SB, len: n[1], pitch: n[2] }, "n-normal", null, i === 0 ? "n-sel" : null); });
+      var wy = g.sheetBottom + 8;
+      function active(b) { return L12.some(function (n) { return b >= n[0] - 1 && b <= n[0] + n[1] + 1; }); }
+      wave(svg, g, wy, 44, b0, b1, 1.3, active);
+      for (var b = b0; b < b1; b += 1) if (active(b)) el("rect", { x: g.X(b), y: wy + 44, width: g.bx + 0.5, height: 6, "class": "act-on" }, svg);
+      var xo = g.X(-SB), xn = g.X(0);
+      if (o.preview) {
+        el("line", { x1: xo, x2: xo, y1: 0, y2: 310, stroke: "var(--kw-sub)", "stroke-width": 1.2, "stroke-dasharray": "4 3" }, svg);
+        el("line", { x1: xn, x2: xn, y1: 0, y2: 310, "class": "anchor-line" }, svg);
+        el("rect", { x: xn, y: 2, width: 18, height: 14, rx: 2, "class": "anchor-flag" }, svg);
+        el("text", { x: xn + 4, y: 12.5, "class": "anchor-txt" }, svg, "G");
+        var ay = g.top + 14;
+        el("line", { x1: xo + 2, x2: xn - 6, y1: ay, y2: ay, stroke: "var(--accent)", "stroke-width": 1.6 }, svg);
+        el("path", { d: "M" + (xn - 7) + " " + (ay - 4) + " L" + (xn - 1) + " " + ay + " L" + (xn - 7) + " " + (ay + 4) + "Z", fill: "var(--accent)" }, svg);
+        el("text", { x: xn + 4, y: ay + 4, "class": "g-txt-strong", fill: "var(--accent)" }, svg, "+0.82 s");
+      } else {
+        el("line", { x1: xo, x2: xo, y1: 0, y2: 310, "class": "anchor-line", opacity: 0.45 }, svg);
+        el("rect", { x: xo, y: 2, width: 18, height: 14, rx: 2, "class": "anchor-flag", opacity: 0.45 }, svg);
+        el("text", { x: xo + 4, y: 12.5, "class": "anchor-txt" }, svg, "G");
+        var px = g.X(B(14.71));
+        el("line", { x1: px, x2: px, y1: 0, y2: 310, "class": "ph-line", "stroke-dasharray": "3 2" }, svg);
+        el("path", { d: "M" + (px - 5) + " 0 L" + (px + 5) + " 0 L" + px + " 7Z", "class": "ph-head" }, svg);
+      }
+    }
+
+    function rangeSheet(id) {
+      var svg = document.getElementById(id); if (!svg) return;
+      var t0 = 86.4, t1 = 94.4, b0 = B(t0), b1 = B(t1);
+      var g = sheet(svg, { w: 540, h: 310, b0: b0, b1: b1, pMin: 0, pMax: 11, waveH: 44, actH: 7, t0: t0, t1: t1, stepS: 1 });
+      var L22 = [[88.12,0.3,5,"don't"],[88.5,0.39,4,"wait"]];
+      var L23 = [[91.37,0.3,5,"O"],[91.75,0.3,7,"pen "],[92.1,0.35,7,"up "],[92.55,0.3,5,"your "],[92.95,0.42,4,"eyes"]];
+      var L24 = [[93.12 + 0.3,0.5,3,"Break"]];
+      var RB = 20; // whole beats
+      L22.forEach(function (n) { note(svg, g, { start: B(n[0]) - SB + RB, len: n[1] * 1000 / MSPB, pitch: n[2] }, "n-ghost", null); });
+      L22.forEach(function (n) { note(svg, g, { start: B(n[0]) - SB, len: n[1] * 1000 / MSPB, pitch: n[2] }, "n-normal", null); });
+      L23.concat(L24).forEach(function (n) { note(svg, g, { start: B(n[0]), len: n[1] * 1000 / MSPB, pitch: n[2] }, "n-normal n-dim", null); });
+      var wy = g.sheetBottom + 8;
+      function active(b) { var t = sec(b); return L22.concat(L23, L24).some(function (n) { return t >= n[0] - 0.05 && t <= n[0] + n[1] + 0.05; }); }
+      wave(svg, g, wy, 44, b0, b1, 2.4, active);
+      for (var b = b0; b < b1; b += 1) if (active(b)) el("rect", { x: g.X(b), y: wy + 44, width: g.bx + 0.5, height: 6, "class": "act-on" }, svg);
+      // range end: between line 22 (after the shift) and line 23
+      var xe = g.X(B(90.0));
+      el("rect", { x: g.L, y: g.top, width: xe - g.L, height: g.sheetBottom - g.top, "class": "sel-band" }, svg);
+      el("line", { x1: xe, x2: xe, y1: g.top, y2: 310, "class": "sel-edge" }, svg);
+      el("rect", { x: xe - 4, y: g.top + 90, width: 8, height: 36, rx: 3, "class": "handle" }, svg);
+      el("text", { x: xe - 6, y: g.top + 16, "text-anchor": "end", "class": "g-txt-strong" }, svg, "range end");
+      el("text", { x: xe + 6, y: g.top + 16, "class": "g-txt" }, svg, "stays");
+    }
+
+    strip("gs-strip-start", { from: 0, to: 46, fault: 46, flag: true, flagSet: false, flagT: GLINES[0][0] - SHIFT });
+    lines("gs-lines-start", 0, 12, { to: 46, fault: 46, sel: 0, flagSet: false });
+    firstSheet("gs-sheet-start", { preview: false });
+
+    strip("gs-strip-whole", { from: 0, to: 46, fault: 46, flag: true, flagSet: true, flagT: GLINES[0][0] });
+    lines("gs-lines-whole", 0, 12, { to: 46, fault: 46, sel: 0, flagSet: true });
+    firstSheet("gs-sheet-whole", { preview: true });
+
+    strip("gs-strip-range", { from: 0, to: 22, fault: 22, flag: true, flagSet: true, flagT: GLINES[0][0], pointerT: GLINES[21][0] - SHIFT + 0.4 });
+    lines("gs-lines-range", 16, 12, { to: 22, fault: 22, sel: 21, flagSet: true });
+    rangeSheet("gs-sheet-range");
   })();
 
   // tabs

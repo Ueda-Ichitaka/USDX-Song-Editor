@@ -12,7 +12,9 @@
 //! patch, the lyrics.txt lines the Factory-matching check needs, the
 //! click-track WAV writer the latency calibration plays, the UTC date
 //! of the export header comment, and the global-to-voice line mappings
-//! the current line pin, the block and the tap range need. The repair
+//! the current line pin, the block and the tap range need, and the shift
+//! #GAP mode's mode number and side panel state (round R-11, UI_SPEC
+//! 4.12). The repair
 //! session state itself lives in the plain-Rust `RepairController`
 //! (controller/repair.rs); the QObject impls route and mirror it into
 //! the properties.
@@ -30,6 +32,7 @@ use std::collections::BTreeSet;
 use usdx_edit::Patch;
 use usdx_edit::anchors_export::{AnchorEntry, ExportProblem, export_problems, render};
 use usdx_edit::block::Follow;
+use usdx_edit::gap_shift::ShiftKind;
 use usdx_edit::health::{Health, HealthConfig};
 use usdx_edit::patch::RowOp;
 use usdx_edit::retime::{Anchor, Lengths};
@@ -259,6 +262,174 @@ fn line_span_ms(doc: &Document, song: &Song, voice: u8, line: usize) -> (f64, f6
     (start_ms, end_ms)
 }
 
+/// ShiftState is the shift #GAP mode's state the side panel, the strip,
+/// the readout and the status bar show (UI_SPEC 4.12). Line numbers are
+/// the lines pane's global 0-based numbers (-1 when absent), times are
+/// audio milliseconds (-1 when absent).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ShiftState {
+    /// The range's first and last line.
+    pub first: i32,
+    pub last: i32,
+    /// The first and last line of the range's voice.
+    pub voice_first: i32,
+    pub voice_last: i32,
+    /// Whether Apply writes only #GAP (the whole voice of a one-voice
+    /// song).
+    pub whole_song: bool,
+    /// The text of the range's first line, the anchor card's text.
+    pub anchor_text: String,
+    /// The old start of the range's first note.
+    pub old_first_ms: f64,
+    /// The new start of the range's first note, -1 while unset.
+    pub target_ms: f64,
+    /// The distance the anchor asks for and the one Apply moves by.
+    pub wanted_ms: f64,
+    pub applied_ms: f64,
+    /// -1 without a plan, 0 a #GAP change, 1 a move by whole beats.
+    pub kind: i32,
+    pub old_gap_ms: f64,
+    pub new_gap_ms: f64,
+    pub beats: i64,
+    /// The nearest staying line and its distance to the moved range
+    /// (negative for an overlap).
+    pub neighbour_line: i32,
+    pub neighbour_gap_ms: f64,
+    /// The range's old note span.
+    pub range_start_ms: f64,
+    pub range_end_ms: f64,
+    /// The planner's refusal as the UI text, empty without one.
+    pub error: String,
+}
+
+impl Default for ShiftState {
+    fn default() -> Self {
+        ShiftState {
+            first: -1,
+            last: -1,
+            voice_first: -1,
+            voice_last: -1,
+            whole_song: false,
+            anchor_text: String::new(),
+            old_first_ms: -1.0,
+            target_ms: -1.0,
+            wanted_ms: 0.0,
+            applied_ms: 0.0,
+            kind: -1,
+            old_gap_ms: 0.0,
+            new_gap_ms: 0.0,
+            beats: 0,
+            neighbour_line: -1,
+            neighbour_gap_ms: 0.0,
+            range_start_ms: -1.0,
+            range_end_ms: -1.0,
+            error: String::new(),
+        }
+    }
+}
+
+/// shift_state reports the shift mode's state for the repair
+/// controller's range and first-note time against the document.
+pub fn shift_state(doc: &Document, song: &Song, repair: &RepairController) -> ShiftState {
+    let (Some(voice), Some(range)) = (repair.shift_voice(), repair.shift_range()) else {
+        return ShiftState::default();
+    };
+    let Some(voice_data) = song.voices.get(usize::from(voice)) else {
+        return ShiftState::default();
+    };
+    let offset: usize = song
+        .voices
+        .iter()
+        .take(usize::from(voice))
+        .map(|voice| voice.lines.len())
+        .sum();
+    let global = |line: usize| (offset + line) as i32;
+    let mut state = ShiftState {
+        first: global(range.start),
+        last: global(range.end - 1),
+        voice_first: global(0),
+        voice_last: global(voice_data.lines.len().saturating_sub(1)),
+        whole_song: song.voices.len() == 1
+            && range.start == 0
+            && range.end == voice_data.lines.len(),
+        anchor_text: voice_data
+            .lines
+            .get(range.start)
+            .map(|line| line.text(doc))
+            .unwrap_or_default(),
+        target_ms: repair.shift_target().unwrap_or(-1.0),
+        ..ShiftState::default()
+    };
+    if let Some(span) = block_span(doc, song, voice, range.start, range.end - 1) {
+        state.old_first_ms = span.start_ms;
+        state.range_start_ms = span.start_ms;
+        state.range_end_ms = span.end_ms;
+    }
+    match repair.shift_plan(doc, song) {
+        None => {}
+        Some(Err(error)) => state.error = shell::edit_failure_reason(&error),
+        Some(Ok(plan)) => {
+            state.old_first_ms = plan.old_first_ms;
+            state.wanted_ms = plan.wanted_ms;
+            state.applied_ms = plan.applied_ms;
+            match plan.kind {
+                ShiftKind::Gap {
+                    old_gap_ms,
+                    new_gap_ms,
+                } => {
+                    state.kind = 0;
+                    state.old_gap_ms = old_gap_ms;
+                    state.new_gap_ms = new_gap_ms;
+                }
+                ShiftKind::Notes { beats } => {
+                    state.kind = 1;
+                    state.beats = beats;
+                }
+            }
+            if let Some(neighbour) = plan.neighbour {
+                state.neighbour_line = global(neighbour.line);
+                state.neighbour_gap_ms = neighbour.gap_ms;
+            }
+        }
+    }
+    state
+}
+
+/// shift_state_variant writes the shift state as the shiftState
+/// property's hash.
+pub fn shift_state_variant(state: &ShiftState) -> QVariant {
+    let mut hash = QHash::<QHashPair_QString_QVariant>::default();
+    let mut put = |key: &str, value: QVariant| {
+        hash.insert(QString::from(key), value);
+    };
+    put("first", QVariant::from(&state.first));
+    put("last", QVariant::from(&state.last));
+    put("voiceFirst", QVariant::from(&state.voice_first));
+    put("voiceLast", QVariant::from(&state.voice_last));
+    put("wholeSong", QVariant::from(&state.whole_song));
+    put(
+        "anchorText",
+        QVariant::from(&QString::from(state.anchor_text.as_str())),
+    );
+    put("oldFirstMs", QVariant::from(&state.old_first_ms));
+    put("targetMs", QVariant::from(&state.target_ms));
+    put("wantedMs", QVariant::from(&state.wanted_ms));
+    put("appliedMs", QVariant::from(&state.applied_ms));
+    put("kind", QVariant::from(&state.kind));
+    put("oldGapMs", QVariant::from(&state.old_gap_ms));
+    put("newGapMs", QVariant::from(&state.new_gap_ms));
+    put("beats", QVariant::from(&state.beats));
+    put("neighbourLine", QVariant::from(&state.neighbour_line));
+    put("neighbourGapMs", QVariant::from(&state.neighbour_gap_ms));
+    put("rangeStartMs", QVariant::from(&state.range_start_ms));
+    put("rangeEndMs", QVariant::from(&state.range_end_ms));
+    put(
+        "error",
+        QVariant::from(&QString::from(state.error.as_str())),
+    );
+    QVariant::from(&hash)
+}
+
 /// BlockSpan is the block's state the UI shows: the span from the first
 /// note's start to the last note's end in audio milliseconds and the
 /// note count (the block bar's "Lines 15 - 22 - 57 notes", the
@@ -420,13 +591,16 @@ pub fn block_state(
 
 /// OverviewLine is one line block of the overview strip (UI_SPEC 4.6):
 /// the line's voice-local index, its note span in audio milliseconds and
-/// its health verdict (0 ok, 1 suspicious, 2 racing, the QML convention).
+/// its health verdict (0 ok, 1 suspicious, 2 racing, the QML convention)
+/// and its lyrics.
 #[derive(Clone, Debug, PartialEq)]
 pub struct OverviewLine {
     pub line: usize,
     pub start_ms: f64,
     pub end_ms: f64,
     pub health: i32,
+    /// The line's lyrics, the shift mode's strip readout (UI_SPEC 4.12).
+    pub text: String,
 }
 
 /// HealthBasis holds what the repair page's health analysis shares with the
@@ -488,6 +662,12 @@ pub fn overview_lines(
                 start_ms,
                 end_ms,
                 health: health_i32(report.health),
+                text: song
+                    .voices
+                    .get(usize::from(voice))
+                    .and_then(|voice| voice.lines.get(report.line))
+                    .map(|line| line.text(doc))
+                    .unwrap_or_default(),
             }
         })
         .collect()
@@ -744,9 +924,11 @@ pub fn preview_note_hash(note: &PreviewNote) -> QHash<QHashPair_QString_QVariant
 /// patch applies to a clone of the document (plan section 6.2: previews
 /// are computed, not committed), so the times include a #GAP change,
 /// and every note row the patch replaces with a moved or resized note
-/// lands in the list with its new start and end. An empty patch or an
-/// unfitting patch (the preview was built against another state) lists
-/// nothing.
+/// lands in the list with its new start and end. A patch that changes
+/// the timing (the shift #GAP mode's #GAP change, UI_SPEC 4.12) moves
+/// every note, so every note lands in the list, in row order. An empty
+/// patch or an unfitting patch (the preview was built against another
+/// state) lists nothing.
 pub fn preview_notes(doc: &Document, patch: &Patch) -> Vec<PreviewNote> {
     let mut clone = doc.clone();
     if patch.apply(&mut clone).is_err() {
@@ -755,6 +937,22 @@ pub fn preview_notes(doc: &Document, patch: &Patch) -> Vec<PreviewNote> {
     let Some(timing) = Song::from_document(&clone).timing else {
         return Vec::new();
     };
+    if Song::from_document(doc).timing != Some(timing) {
+        return clone
+            .rows
+            .iter()
+            .enumerate()
+            .filter_map(|(index, row)| match &row.kind {
+                RowKind::Note(note) => Some(PreviewNote {
+                    row_id: index as i64,
+                    start_ms: timing.beat_to_ms(note.start as f64),
+                    end_ms: timing.beat_to_ms((note.start + note.length) as f64),
+                    pitch: note.pitch as i32 + crate::controller::notes::PITCH_C4_MIDI,
+                }),
+                _ => None,
+            })
+            .collect();
+    }
     patch
         .ops
         .iter()
@@ -907,21 +1105,23 @@ pub fn export_preview(
 
 /// repair_mode_of maps the RepairModeKind qenum's i32 (the enum's
 /// declaration order) onto the controller's mode.
-fn repair_mode_of(mode: i32) -> Option<RepairMode> {
+pub fn repair_mode_of(mode: i32) -> Option<RepairMode> {
     match mode {
         0 => Some(RepairMode::Anchor),
         1 => Some(RepairMode::Block),
         2 => Some(RepairMode::Tap),
+        3 => Some(RepairMode::Shift),
         _ => None,
     }
 }
 
 /// repair_mode_i32 maps the controller's mode onto the qenum's i32.
-fn repair_mode_i32(mode: RepairMode) -> i32 {
+pub fn repair_mode_i32(mode: RepairMode) -> i32 {
     match mode {
         RepairMode::Anchor => 0,
         RepairMode::Block => 1,
         RepairMode::Tap => 2,
+        RepairMode::Shift => 3,
     }
 }
 
@@ -1128,6 +1328,10 @@ impl qobject::Repair {
                         row.insert(QString::from("startMs"), QVariant::from(&line.start_ms));
                         row.insert(QString::from("endMs"), QVariant::from(&line.end_ms));
                         row.insert(QString::from("health"), QVariant::from(&line.health));
+                        row.insert(
+                            QString::from("text"),
+                            QVariant::from(&QString::from(line.text.as_str())),
+                        );
                         overview_list.append(QVariant::from(&row));
                     }
                     for (first, last) in
@@ -1298,6 +1502,18 @@ impl qobject::Repair {
             self.as_mut().rust_mut().follow = block.8;
             self.as_mut().follow_changed();
         }
+        // The shift mode's state (UI_SPEC 4.12).
+        let shift = match self.song_document() {
+            Some(document) => {
+                let rust = document.rust();
+                match rust.editor().loaded() {
+                    Some(loaded) => shift_state(&loaded.document, &loaded.song, &rust.repair),
+                    None => ShiftState::default(),
+                }
+            }
+            None => ShiftState::default(),
+        };
+        self.as_mut().set_shift_state(shift_state_variant(&shift));
     }
 
     /// refresh_preview recomputes the pending preview after a change:
@@ -1358,6 +1574,42 @@ impl qobject::Repair {
             {
                 self.as_mut().set_block(first as i32, last as i32);
             }
+            // Entering the shift mode without a range seeds it with the
+            // current line's whole voice (UI_SPEC 4.12).
+            if mode == RepairMode::Shift
+                && rust.repair.shift_range().is_none()
+                && let Some(loaded) = rust.editor().loaded()
+                && let Some((voice, _)) = current_repair_target(rust.editor())
+                && let Some(voice_data) = loaded.song.voices.get(usize::from(voice))
+                && !voice_data.lines.is_empty()
+            {
+                let count = voice_data.lines.len();
+                rust.repair.set_shift_range(0, count - 1, voice);
+            }
+            self.as_mut().refresh_preview();
+        }
+    }
+
+    /// set_shift_range selects the shift mode's lines (the lines pane's
+    /// global numbering); both must belong to one voice.
+    pub fn set_shift_range(mut self: Pin<&mut Self>, first: i32, last: i32) {
+        let Some(rust) = self.as_mut().document_rust() else {
+            return;
+        };
+        let Some((voice, first, last)) =
+            line_range_target(rust.editor(), first.max(0) as usize, last.max(0) as usize)
+        else {
+            return;
+        };
+        rust.repair.set_shift_range(first, last, voice);
+        self.as_mut().refresh_preview();
+    }
+
+    /// set_shift_target sets the new start of the shift range's first
+    /// note; a negative value clears it.
+    pub fn set_shift_target(mut self: Pin<&mut Self>, ms: f64) {
+        if let Some(rust) = self.as_mut().document_rust() {
+            rust.repair.set_shift_target((ms >= 0.0).then_some(ms));
             self.as_mut().refresh_preview();
         }
     }
@@ -1486,6 +1738,11 @@ impl qobject::Repair {
     pub fn cancel(mut self: Pin<&mut Self>) {
         if let Some(rust) = self.as_mut().document_rust() {
             rust.repair.cancel();
+            // The shift mode's Cancel clears the first note's new time
+            // too; the range keeps (UI_SPEC 4.12).
+            if rust.repair.mode() == RepairMode::Shift {
+                rust.repair.set_shift_target(None);
+            }
             self.as_mut().set_preview_error(QString::default());
             self.as_mut().sync();
         }

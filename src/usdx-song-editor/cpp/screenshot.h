@@ -7,7 +7,8 @@
 // image-decoding crate, and two drive the waveform lane of the audio demo
 // states: one pins it at a loading fraction, one waits for its analysis and
 // describes what it shows; the rest set up the other demo states (the
-// editor, the line text editor, the repair page, tap-along, the export and
+// editor, the line text editor, the repair page with its shift #GAP mode,
+// tap-along, the export and
 // calibration dialogs, the Keyboard Shortcuts and the Settings page).
 
 #pragma once
@@ -83,6 +84,11 @@ QString usdx_open_demo_repair_fault(const QQmlApplicationEngine &engine, bool bl
 // starts (fed as positions, no playback). Returns the summary line the
 // harness prints ("tap demo: lines 15-22, taps 12 / 57, state recording"),
 // empty when a step failed.
+// Opens the repair page's shift #GAP mode on a #GAP fault of 817 ms
+// (UI_SPEC 4.12): variant 0 with the first note's time unset, 1 with the
+// whole song previewed back, 2 with the first lines as the range and its
+// end handle shown mid-drag. Returns a summary, empty on failure.
+QString usdx_open_demo_gap_shift(const QQmlApplicationEngine &engine, int variant);
 QString usdx_open_demo_tap_along(const QQmlApplicationEngine &engine);
 
 // Sets up the export-anchors demo state (UI_SPEC 8.1): the anchor demo on

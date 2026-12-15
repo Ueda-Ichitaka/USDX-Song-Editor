@@ -7,10 +7,15 @@
 // full height and the dotted playhead. The block move/scale mode (UI_SPEC
 // 4.7) hides the lyrics, waveform and activity lanes and uses the full
 // height for the notes, and the selection band with the 2 px edges and the
-// 8 x 32 px handles follows the block's new times. The column header shows
-// the section's line range, the timing health pill, the vocal coverage of
-// the section and the Preview toggle; under the sheet the caption explains
-// the solid notes, the dashed ghosts and the flags. The sheet mirrors the
+// 8 x 32 px handles follows the block's new times. The shift #GAP mode
+// (UI_SPEC 4.12) tints the range, marks its edges and the staying lines,
+// draws the old first note's dashed line, the arrow with the signed
+// distance and the G flag at the new first note; dragging the flag sets
+// that time. The column header shows the section's line range, the timing
+// health pill and the vocal coverage of the section (in the shift mode the
+// line, the shift pill and the first note's old and new time) and the
+// Preview toggle; under the sheet the caption explains the solid notes,
+// the dashed ghosts and the flags. Only the ghosts inside the view draw. The sheet mirrors the
 // document's shared view, so the overview strip and the lines pane move it.
 
 import QtQuick
@@ -113,9 +118,49 @@ Rectangle {
         return (beat - sheet.startBeat) * sheet.pxPerBeat;
     }
 
-    // The column header and the caption belong to the anchor mode; the
-    // block mode's sheet has neither (UI_SPEC 4.7 mockup).
+    // The column header and the caption belong to the anchor and the
+    // shift #GAP mode; the block mode's sheet has neither (UI_SPEC 4.7
+    // mockup).
+    // The track the waveform lane shows: the playing one, or the
+    // Waveform setting's fixed track (user decision 2026-12-15); filePath
+    // and the setting take part so a new song or choice re-reads it.
+    readonly property int laneTrack:
+        root.document !== null && root.document.filePath.length >= 0
+        && root.document.settingValues.waveform_track !== undefined
+        ? root.document.laneTrack(root.player ? root.player.track : 0) : 0
     readonly property bool anchorMode: !root.repair || root.repair.mode === 0
+    readonly property bool shiftMode: root.repair !== null && root.repair.mode === 3
+    readonly property bool headerMode: root.anchorMode || root.shiftMode
+
+    // The shift #GAP mode's state (UI_SPEC 4.12): the Repair bridge's
+    // shiftState hash, whether the first note's new time is set, and the
+    // G flag's drag position while it is dragged.
+    readonly property var shift: root.repair ? root.repair.shiftState : ({})
+    readonly property bool shiftSet: root.shiftMode && root.shift.targetMs >= 0
+    property bool shiftDragging: false
+    property real shiftDragMs: 0
+
+    // overviewEntry finds the overview strip's entry (startMs, endMs,
+    // text) of a global line, or null.
+    function overviewEntry(line) {
+        const lines = root.repair ? root.repair.overviewLines : [];
+        for (let index = 0; index < lines.length; index++) {
+            if (lines[index].line === line) {
+                return lines[index];
+            }
+        }
+        return null;
+    }
+
+    // signedSeconds writes a distance as "+0.82 s" or "-0.12 s".
+    function signedSeconds(ms) {
+        return (ms < 0 ? "-" : "+") + (Math.abs(ms) / 1000).toFixed(2) + " s";
+    }
+
+    // The bottom of the pitch rows: the sheet has no lyrics lane here, so
+    // the waveform and activity lanes sit right under the notes.
+    readonly property real notesBottom:
+        sheet.height - sheet.waveformHeight - sheet.activityHeight
 
     // The block mode's time view: the union of the block's old and new
     // spans with 10 % of it on both sides. It is fitted when the block's
@@ -167,7 +212,7 @@ Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         color: root.Kirigami.Theme.backgroundColor
-        visible: root.anchorMode
+        visible: root.headerMode
         height: visible ? headerRow.implicitHeight + 2 * metrics.columnPaddingVertical : 0
 
         RowLayout {
@@ -183,7 +228,9 @@ Rectangle {
             QQC2.Label {
                 objectName: "repairLinesLabel"
                 font.bold: true
-                text: root.repair
+                text: root.shiftMode && root.shift.first >= 0
+                    ? qsTr("Line %1").arg(root.shift.first + 1)
+                    : root.repair
                       && root.repair.sectionFirst >= 0
                     ? qsTr("Lines %1 - %2").arg(root.repair.sectionFirst + 1)
                                           .arg(root.repair.sectionLast + 1)
@@ -194,7 +241,7 @@ Rectangle {
 
             Rectangle {
                 objectName: "repairHealthPill"
-                visible: root.repair && root.repair.sectionHealth >= 0
+                visible: root.repair && root.repair.sectionHealth >= 0 && !root.shiftMode
                 radius: height / 2
                 implicitWidth: pillLabel.implicitWidth + 2 * Kirigami.Units.smallSpacing
                 implicitHeight: pillLabel.implicitHeight + 2
@@ -215,12 +262,44 @@ Rectangle {
 
             QQC2.Label {
                 objectName: "repairCoverage"
+                visible: !root.shiftMode
                 text: root.repair && root.repair.sectionCoverage >= 0
                       ? qsTr("vocals heard during %1 % of the note time")
                           .arg(Math.round(root.repair.sectionCoverage * 100))
                       : ""
                 font.pointSize: Kirigami.Theme.smallFont.pointSize
                 color: root.Kirigami.Theme.disabledTextColor
+            }
+
+            // The shift mode's distance pill and first-note times
+            // (UI_SPEC 4.12).
+            Rectangle {
+                objectName: "shiftPill"
+                visible: root.shiftSet && root.shift.kind >= 0
+                radius: height / 2
+                implicitWidth: shiftPillLabel.implicitWidth + 2 * Kirigami.Units.smallSpacing
+                implicitHeight: shiftPillLabel.implicitHeight + 2
+                color: root.Kirigami.Theme.positiveTextColor
+
+                QQC2.Label {
+                    id: shiftPillLabel
+
+                    anchors.centerIn: parent
+                    font.pointSize: Kirigami.Theme.smallFont.pointSize
+                    color: root.Kirigami.Theme.backgroundColor
+                    text: qsTr("shift %1").arg(root.signedSeconds(root.shift.wantedMs))
+                }
+            }
+
+            QQC2.Label {
+                objectName: "shiftFirstNoteLabel"
+                visible: root.shiftMode && root.shift.oldFirstMs >= 0
+                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                color: root.Kirigami.Theme.disabledTextColor
+                text: root.shiftSet
+                      ? qsTr("first note %1 \u2192 %2").arg(Time.longTime(root.shift.oldFirstMs))
+                                                     .arg(Time.longTime(root.shift.targetMs))
+                      : qsTr("first note %1").arg(Time.longTime(root.shift.oldFirstMs))
             }
 
             Item {
@@ -274,8 +353,7 @@ Rectangle {
             endMarkMs: root.document ? root.document.endMs : -1
             audioEndMs: root.player ? root.player.durationMs : 0
             audioPath: root.songOpen && root.document && root.document.filePath.length > 0
-                       && root.player
-                       ? root.document.audioPath(root.player.track) : ""
+                       ? root.document.audioPath(root.laneTrack) : ""
             vocalsPath: root.songOpen && root.document
                         && root.document.filePath.length > 0
                         ? root.document.audioPath(1) : ""
@@ -294,7 +372,7 @@ Rectangle {
             showLyricsLane: false
             // The block mode's sheet has no waveform lane, so no lane label.
             trackName: root.repair && root.repair.mode === 1 ? ""
-                       : [qsTr("Mix"), qsTr("Vocals"), qsTr("Instr.")][root.player ? root.player.track : 0]
+                       : [qsTr("Mix"), qsTr("Vocals"), qsTr("Instr.")][root.laneTrack]
             viewBackgroundColor: root.Kirigami.Theme.backgroundColor
             alternateColor: root.Kirigami.Theme.alternateBackgroundColor
             headerBackgroundColor: root.Kirigami.Theme.backgroundColor
@@ -388,7 +466,10 @@ Rectangle {
                     radius: 3
                     color: "transparent"
                     border.width: 1
-                    visible: sheet.pxPerBeat > 0
+                    // Only the ghosts inside the view draw: a #GAP change
+                    // ghosts every note of the song (UI_SPEC 4.12).
+                    visible: sheet.pxPerBeat > 0 && x + width >= 0 && x <= clipArea.width
+                             && y + height >= sheet.rulerHeight && y <= root.notesBottom
 
                     Shape {
                         anchors.fill: parent
@@ -745,7 +826,7 @@ Rectangle {
             // the full height.
             Repeater {
                 objectName: "repairAnchorRepeater"
-                model: root.repair ? root.repair.anchors : []
+                model: root.repair && root.anchorMode ? root.repair.anchors : []
 
                 Item {
                     id: anchorMark
@@ -783,6 +864,267 @@ Rectangle {
                             color: appPalette.anchorText
                             text: "A" + (anchorMark.modelData.badge + 1)
                         }
+                    }
+                }
+            }
+
+            // The shift #GAP mode's overlays (UI_SPEC 4.12): the range's
+            // boundaries inside the view with the range side tinted, the
+            // dashed line at the old first note, the arrow to the new one
+            // with the distance, and the draggable G flag.
+            Item {
+                id: shiftOverlay
+
+                objectName: "shiftOverlay"
+                anchors.fill: parent
+                visible: root.shiftMode && sheet.pxPerBeat > 0
+                z: 40
+
+                // The boundary between the range and a staying neighbour:
+                // midway between the range's moved edge and the
+                // neighbour's edge, -1 when the range reaches the voice
+                // end or the neighbour is unknown.
+                readonly property real moved:
+                    root.shift.kind === 1 ? root.shift.appliedMs : 0
+                readonly property real startEdgeMs: {
+                    if (!root.shiftMode || root.shift.first <= root.shift.voiceFirst) {
+                        return -1;
+                    }
+                    const before = root.overviewEntry(root.shift.first - 1);
+                    return before ? (before.endMs + root.shift.rangeStartMs + moved) / 2 : -1;
+                }
+                readonly property real endEdgeMs: {
+                    if (!root.shiftMode || root.shift.last >= root.shift.voiceLast) {
+                        return -1;
+                    }
+                    const after = root.overviewEntry(root.shift.last + 1);
+                    return after ? (root.shift.rangeEndMs + moved + after.startMs) / 2 : -1;
+                }
+                readonly property real startEdgeX:
+                    startEdgeMs >= 0 ? root.clipX(root.msToBeat(startEdgeMs)) : -1
+                readonly property real endEdgeX:
+                    endEdgeMs >= 0 ? root.clipX(root.msToBeat(endEdgeMs)) : -1
+                readonly property bool hasEdge: startEdgeX >= 0 || endEdgeX >= 0
+
+                Rectangle {
+                    objectName: "shiftRangeTint"
+                    visible: shiftOverlay.hasEdge
+                    x: Math.max(0, shiftOverlay.startEdgeX)
+                    y: sheet.rulerHeight
+                    width: Math.max(0, (shiftOverlay.endEdgeX >= 0 ? shiftOverlay.endEdgeX
+                                                                    : parent.width) - x)
+                    height: root.notesBottom - sheet.rulerHeight
+                    color: root.Kirigami.Theme.highlightColor
+                    opacity: 0.12
+                }
+
+                Repeater {
+                    model: [
+                        { x: shiftOverlay.startEdgeX, inside: qsTr("range start"), right: true },
+                        { x: shiftOverlay.endEdgeX, inside: qsTr("range end"), right: false }
+                    ]
+
+                    Item {
+                        required property var modelData
+
+                        visible: modelData.x >= 0 && modelData.x <= shiftOverlay.width
+                        x: modelData.x - 1
+                        y: sheet.rulerHeight
+                        width: 2
+                        height: shiftOverlay.height - sheet.rulerHeight
+
+                        Rectangle {
+                            anchors.fill: parent
+                            color: root.Kirigami.Theme.highlightColor
+                        }
+
+                        QQC2.Label {
+                            x: parent.modelData.right ? 8 : -implicitWidth - 6
+                            y: Kirigami.Units.smallSpacing
+                            font.weight: Font.DemiBold
+                            text: parent.modelData.inside
+                        }
+
+                        QQC2.Label {
+                            x: parent.modelData.right ? -implicitWidth - 6 : 8
+                            y: Kirigami.Units.smallSpacing
+                            color: root.Kirigami.Theme.disabledTextColor
+                            text: qsTr("stays")
+                        }
+                    }
+                }
+
+                // The old first note: a 1 px dashed line while the anchor
+                // is set.
+                Item {
+                    readonly property real lineX:
+                        root.clipX(root.msToBeat(root.shift.oldFirstMs))
+
+                    visible: root.shiftSet
+                    x: lineX
+                    y: 0
+                    width: 1
+                    height: parent.height
+
+                    Shape {
+                        anchors.fill: parent
+
+                        ShapePath {
+                            strokeColor: root.Kirigami.Theme.disabledTextColor
+                            strokeWidth: 1
+                            strokeStyle: ShapePath.DashLine
+                            dashPattern: [4, 3]
+                            fillColor: "transparent"
+                            startX: 0.5
+                            startY: 0
+                            PathLine { x: 0.5; y: shiftOverlay.height }
+                        }
+                    }
+                }
+
+                // The arrow from the old to the new first note, with the
+                // distance right of the flag.
+                Item {
+                    id: shiftArrow
+
+                    readonly property real fromX:
+                        root.clipX(root.msToBeat(root.shift.oldFirstMs))
+                    readonly property real toX: shiftFlag.x + 1
+
+                    objectName: "shiftArrow"
+                    visible: root.shiftSet && Math.abs(toX - fromX) >= 4
+                    x: Math.min(fromX, toX)
+                    y: sheet.rulerHeight + 14
+                    width: Math.abs(toX - fromX)
+                    height: 10
+
+                    Rectangle {
+                        y: (parent.height - height) / 2
+                        width: parent.width
+                        height: 1.6
+                        color: appPalette.anchor
+                    }
+
+                    Canvas {
+                        id: shiftArrowHead
+
+                        readonly property bool pointsRight: shiftArrow.toX >= shiftArrow.fromX
+                        readonly property color fill: appPalette.anchor
+
+                        x: pointsRight ? parent.width - width : 0
+                        width: 7
+                        height: parent.height
+                        onPointsRightChanged: requestPaint()
+                        onFillChanged: requestPaint()
+                        onPaint: {
+                            const context = getContext("2d");
+                            context.reset();
+                            context.fillStyle = shiftArrowHead.fill;
+                            context.beginPath();
+                            if (shiftArrowHead.pointsRight) {
+                                context.moveTo(0, 0);
+                                context.lineTo(width, height / 2);
+                                context.lineTo(0, height);
+                            } else {
+                                context.moveTo(width, 0);
+                                context.lineTo(0, height / 2);
+                                context.lineTo(width, height);
+                            }
+                            context.closePath();
+                            context.fill();
+                        }
+                    }
+                }
+
+                QQC2.Label {
+                    objectName: "shiftArrowLabel"
+                    visible: shiftArrow.visible
+                    x: shiftFlag.x + 8
+                    y: shiftArrow.y + (shiftArrow.height - height) / 2
+                    font.weight: Font.DemiBold
+                    color: appPalette.anchor
+                    text: root.signedSeconds(root.shiftDragging ? root.shiftDragMs
+                                                                - root.shift.oldFirstMs
+                                                                : root.shift.wantedMs)
+                }
+
+                // The G flag: 22 x 14 px with the 2 px anchor line through
+                // the full height, at the new first note (the old one at
+                // 45 % while unset); dragging its head sideways sets the
+                // time.
+                Item {
+                    id: shiftFlag
+
+                    readonly property real shownMs:
+                        root.shiftDragging ? root.shiftDragMs
+                        : root.shiftSet ? root.shift.targetMs : root.shift.oldFirstMs
+
+                    objectName: "shiftFlag"
+                    x: root.clipX(root.msToBeat(shownMs)) - 1
+                    y: 0
+                    width: 2
+                    height: parent.height
+                    opacity: root.shiftSet || root.shiftDragging ? 1 : 0.45
+
+                    Rectangle {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: 2
+                        height: parent.height
+                        color: appPalette.anchor
+                    }
+
+                    Rectangle {
+                        x: -11
+                        y: 0
+                        width: 22
+                        height: 14
+                        radius: 2
+                        color: appPalette.anchor
+
+                        QQC2.Label {
+                            anchors.centerIn: parent
+                            font.pointSize: Kirigami.Theme.smallFont.pointSize
+                            font.weight: Font.DemiBold
+                            color: appPalette.anchorText
+                            text: "G"
+                        }
+                    }
+
+                    MouseArea {
+                        id: shiftFlagDrag
+
+                        property real pressX: 0
+                        property real baseMs: 0
+
+                        // The flag head in the ruler: the notes under the
+                        // line keep their own presses.
+                        objectName: "shiftFlagDrag"
+                        x: -11
+                        y: 0
+                        width: 22
+                        height: 14
+                        cursorShape: Qt.SizeHorCursor
+                        enabled: root.songOpen && root.repair !== null
+                        onPressed: function(mouse) {
+                            pressX = mapToItem(shiftOverlay, mouse.x, 0).x;
+                            baseMs = shiftFlag.shownMs;
+                            root.shiftDragMs = baseMs;
+                            root.shiftDragging = true;
+                        }
+                        onPositionChanged: function(mouse) {
+                            if (!pressed) {
+                                return;
+                            }
+                            const dx = mapToItem(shiftOverlay, mouse.x, 0).x - pressX;
+                            root.shiftDragMs = Math.max(0, root.beatToMs(
+                                root.msToBeat(baseMs) + dx / sheet.pxPerBeat));
+                        }
+                        onReleased: {
+                            const ms = root.shiftDragMs;
+                            root.shiftDragging = false;
+                            root.repair.setShiftTarget(ms);
+                        }
+                        onCanceled: root.shiftDragging = false
                     }
                 }
             }
@@ -832,7 +1174,7 @@ Rectangle {
         id: caption
 
         objectName: "repairSheetCaption"
-        visible: root.anchorMode
+        visible: root.headerMode
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
@@ -841,6 +1183,10 @@ Rectangle {
         elide: Text.ElideRight
         font.pointSize: Kirigami.Theme.smallFont.pointSize
         color: root.Kirigami.Theme.disabledTextColor
-        text: qsTr("Solid red: the notes as they are now. Dashed: where they land after Apply. Flags: anchors.")
+        text: root.shiftMode
+              ? (root.shiftSet
+                 ? qsTr("Solid: the notes as they are now. Dashed: where they land after Apply. Flag G: the new first note.")
+                 : qsTr("Notes: as they are now. Flag G: the first note; set its true time with A or drag it."))
+              : qsTr("Solid red: the notes as they are now. Dashed: where they land after Apply. Flags: anchors.")
     }
 }

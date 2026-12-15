@@ -444,6 +444,34 @@ fn set_rate_forwards_to_the_player() {
 
 // --- the initial track choice and the song change ---
 
+/// The waveform lane shows the playing track unless a fixed track is
+/// chosen whose file the song has; a missing one falls back to the playing
+/// track (user decision 2026-12-15). Arguments: the choice, the playing
+/// track, then the mix, vocals and instrumental availability.
+#[test]
+fn the_lane_track_follows_the_choice_or_the_playback() {
+    use usdx_song_editor::bridge::player::lane_track;
+    use usdx_song_editor::controller::settings::WaveformTrack;
+
+    assert_eq!(lane_track(WaveformTrack::Playback, 2, true, true, true), 2);
+    assert_eq!(lane_track(WaveformTrack::Vocals, 0, true, true, false), 1);
+    assert_eq!(lane_track(WaveformTrack::Mix, 1, true, true, false), 0);
+    assert_eq!(
+        lane_track(WaveformTrack::Instrumental, 0, true, true, true),
+        2
+    );
+    assert_eq!(
+        lane_track(WaveformTrack::Vocals, 2, true, false, true),
+        2,
+        "without a vocals file the lane follows the playback"
+    );
+    assert_eq!(
+        lane_track(WaveformTrack::Mix, 1, false, true, false),
+        1,
+        "without a mix file the lane follows the playback"
+    );
+}
+
 /// The settings default and the track availability pick the track the
 /// player loads when a song opens (UI_SPEC 4.10).
 #[test]

@@ -69,7 +69,7 @@ const groups = [
         title: "Timing repair and tap-along",
         entries: [
             { keys: ["Ctrl+R"], action: "Repair timing", shortcut: true },
-            { keys: ["A"], action: "On the repair page: pin the current line's start at the playhead", shortcut: true },
+            { keys: ["A"], action: "On the repair page: pin the current line's start at the playhead; in Shift #GAP: set the first note at the playhead", shortcut: true },
             { keys: ["T"], action: "Tap-along for the racing section, else the current line", shortcut: true },
             { keys: ["Space"], action: "On the tap-along page: tap; hold it for the note length" },
             { keys: ["Backspace"], action: "On the tap-along page: take the last tap back" },

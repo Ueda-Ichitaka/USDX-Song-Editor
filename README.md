@@ -6,7 +6,7 @@ Deluxe sings, shows every lyric line with its notes, and lets you change pitch, 
 type and text with the mouse while listening at the exact spot.
 
 - Application id: `io.github.ueda_ichitaka.UsdxSongEditor`
-- Version: 0.9.0 (development)
+- Version: 0.9.2 (development)
 - Platform: Linux, built for KDE Plasma / Arch Linux
 - License: MIT
 
@@ -36,8 +36,10 @@ application works standalone, with no Factory, container or network needed.
 - Full editing of notes and headers (pitch, length, type, text, split, merge, insert,
   delete, BPM, GAP) with unlimited undo and redo.
 - Playback on the real audio files with mix, vocals and instrumental tracks, at 0.5x to
-  1x speed, synced to the note sheet.
-- Timing repair: anchor and stretch, block move and scale, tap-along, and a health
+  1x speed, synced to the note sheet; the waveform lane can show another track than the
+  one that plays (for example the vocals while the mix plays).
+- Timing repair: anchor and stretch, block move and scale, tap-along, shift #GAP (set the
+  first note's true time, the whole song or a chosen range of lines follows), and a health
   analysis that names every racing line.
 - Follow Playhead: the note sheet scrolls with the playback, the playhead a third into
   the view.
@@ -87,6 +89,14 @@ dragging its body or its edges.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="Docs/screenshots/repair-block-dark.png">
   <img alt="The repair page in block mode with the selection band over lines 15 to 22" src="Docs/screenshots/repair-block-light.png">
+</picture>
+
+**Timing repair, shift #GAP**: set the first note's true time; the whole song moves by
+changing `#GAP`, a chosen range of lines moves by whole beats.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="Docs/screenshots/gap-shift-dark.png">
+  <img alt="The repair page in shift #GAP mode with the whole song as the range and the first note moved 0.82 s later" src="Docs/screenshots/gap-shift-light.png">
 </picture>
 
 **Tap-along**: tap the syllables or line starts while the song plays at reduced speed.

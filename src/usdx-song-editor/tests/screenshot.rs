@@ -372,10 +372,43 @@ fn the_shortcuts_state_lists_every_group() {
 #[test]
 fn the_settings_state_shows_the_settings_page() {
     // UI_SPEC 4.10 (task P8-03): the Settings page with its four sections;
-    // it needs no song.
+    // it needs no song. The count is every value the settings publish,
+    // including the toolbar's waveform track.
     let (status, stdout, written) = audio_state_run("settings", None);
     assert!(status.success() && written, "the run failed:\n{stdout}");
-    assert!(stdout.contains("settings demo: 13 values"), "got: {stdout}");
+    assert!(stdout.contains("settings demo: 14 values"), "got: {stdout}");
+}
+
+#[test]
+fn the_gap_shift_states_show_the_shift_mode_on_a_gap_fault() {
+    // UI_SPEC 4.12 and 8.1: the shift #GAP mode on a #GAP fault of 817 ms
+    // (later on the fixture, whose first note sits at 0 ms): the start
+    // state leaves the first note's time unset, the whole state previews
+    // the #GAP back, the range state shifts the first lines by whole beats
+    // (on the two-line fixture the one line would fall below beat 0, so
+    // it previews nothing).
+    let (_dir, song) = audio_fixture(true);
+    for (state, expected) in [
+        (
+            "gap-shift-start",
+            "gap shift demo: start, lines 1-2, first note unset, preview no",
+        ),
+        (
+            "gap-shift",
+            "gap shift demo: whole, lines 1-2, #GAP 817 -> 0, preview yes",
+        ),
+        (
+            "gap-shift-range",
+            "gap shift demo: range, lines 1-1, beats -13, preview no",
+        ),
+    ] {
+        let (status, stdout, written) = audio_state_run(state, Some(&song));
+        assert!(
+            status.success() && written,
+            "the {state} run failed:\n{stdout}"
+        );
+        assert!(stdout.contains(expected), "{state} got: {stdout}");
+    }
 }
 
 #[test]

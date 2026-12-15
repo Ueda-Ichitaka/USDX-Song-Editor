@@ -1,7 +1,10 @@
 // About me: the editor page (UI_SPEC 4.3): the toolbar with the playback and
 // edit controls, the horizontal split of the lines pane and the editor
 // column with the banners, the line header, the note sheet area and the
-// note inspector, and the status bar in the page footer. Without a song the
+// note inspector, and the status bar in the page footer. The toolbar's
+// Track combo picks the track that plays, the Waveform combo the track the
+// waveform lane shows (the playing one by default, remembered in the
+// settings). Without a song the
 // page shows the start screen with the recent songs list (UI_SPEC 4.1). The
 // playback controls drive the Player bridge: Play and Play line run the
 // audio, Loop replays the current line, Add note lets the next press on the
@@ -310,6 +313,57 @@ Kirigami.Page {
                     highlighted: trackCombo.highlightedIndex === index
                     enabled: modelData.available
                     width: trackCombo.width
+                }
+            }
+
+            QQC2.Label {
+                objectName: "waveformLabel"
+                visible: root.songOpen
+                text: qsTr("Waveform")
+                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                color: Kirigami.Theme.disabledTextColor
+            }
+
+            QQC2.ComboBox {
+                id: waveformCombo
+
+                // The settings' text of each entry, in combo order.
+                readonly property var choices: ["playback", "mix", "vocals", "instrumental"]
+
+                objectName: "waveformCombo"
+                visible: root.songOpen
+                // The track the waveform lane shows, apart from the one that
+                // plays (user decision 2026-12-15); remembered in the
+                // settings. A fixed track whose file is missing is disabled.
+                textRole: "label"
+                model: [
+                    { label: qsTr("Same as playback"), available: true },
+                    { label: qsTr("Mix"), available: root.document ? root.document.audioPresent : false },
+                    { label: qsTr("Vocals"), available: root.document ? root.document.hasVocals : false },
+                    { label: qsTr("Instrumental"), available: root.document ? root.document.hasInstrumental : false }
+                ]
+                enabled: root.document && root.document.canTrack
+                currentIndex: root.document
+                              ? Math.max(0, choices.indexOf(root.document.settingValues.waveform_track))
+                              : 0
+                onActivated: function(index) {
+                    root.document.setSetting("waveform_track", choices[index]);
+                    waveformCombo.currentIndex = Qt.binding(function() {
+                        return root.document
+                            ? Math.max(0, waveformCombo.choices.indexOf(root.document.settingValues.waveform_track))
+                            : 0;
+                    });
+                }
+                QQC2.ToolTip.text: qsTr("The track the waveform lane under the notes shows")
+                QQC2.ToolTip.visible: hovered
+                delegate: QQC2.ItemDelegate {
+                    required property var modelData
+                    required property int index
+
+                    text: modelData.label
+                    highlighted: waveformCombo.highlightedIndex === index
+                    enabled: modelData.available
+                    width: waveformCombo.width
                 }
             }
 

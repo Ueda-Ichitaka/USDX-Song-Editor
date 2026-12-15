@@ -20,11 +20,13 @@ declare -A NAME=(
   [m-audio]=audio-states [m-readonly]=read-only [m-unsaved]=unsaved-changes
   [m-external]=changed-on-disk [m-export]=export-anchors [m-upgrade]=upgrade
   [m-settings]=settings [m-calib]=latency-calibration [m-messages]=errors-and-notifications
+  [m-gap-start]=gap-shift-start [m-gap]=gap-shift [m-gap-range]=gap-shift-range
 )
 panels=("$@")
 if [ ${#panels[@]} -eq 0 ]; then
   panels=(m-editor m-repair m-block m-tap m-text m-props m-start m-menu m-audio m-readonly
-          m-unsaved m-external m-export m-upgrade m-settings m-calib m-messages)
+          m-unsaved m-external m-export m-upgrade m-settings m-calib m-messages
+          m-gap-start m-gap m-gap-range)
 fi
 
 for p in "${panels[@]}"; do

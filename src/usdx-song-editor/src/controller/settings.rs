@@ -1,8 +1,9 @@
 //! The application settings.
 //!
 //! About me: this module holds the persisted user preferences (plan section
-//! 8.8): the recent songs, the playback and tap-along values, the timing
-//! health thresholds and the analysis thresholds, as a plain-Rust struct
+//! 8.8): the recent songs, the playback and tap-along values, the track the
+//! waveform lane shows, the timing health thresholds and the analysis
+//! thresholds, as a plain-Rust struct
 //! with a TOML file backend. It exists so the QML settings page and the
 //! controllers read one tested source of defaults: a missing or broken
 //! settings file loads the defaults with a log warning, changes are written
@@ -43,6 +44,19 @@ pub enum TrackDefault {
     Mix,
     /// Prefer an instrumental track, fall back to the mix.
     InstrumentalIfPresentElseMix,
+}
+
+/// The audio track the waveform lane shows (user decision 2026-12-15): the
+/// playing track, or a fixed one while the song has its file.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WaveformTrack {
+    /// The track that plays.
+    #[default]
+    Playback,
+    Mix,
+    Vocals,
+    Instrumental,
 }
 
 /// The timing health thresholds (plan section 6.10, UI_SPEC 4.10).
@@ -136,6 +150,9 @@ pub struct Settings {
     /// Whether the view scrolls with the playhead while the audio plays
     /// (UI_SPEC 3.4, user decision 2026-12-15).
     pub follow_playhead: bool,
+    /// The track the waveform lane shows (the editor toolbar's Waveform
+    /// combo, user decision 2026-12-15).
+    pub waveform_track: WaveformTrack,
     pub health: HealthThresholds,
     pub analysis: AnalysisThresholds,
     /// The last window size; `None` leaves the 1280 x 800 default
@@ -154,6 +171,7 @@ impl Default for Settings {
             default_track: TrackDefault::VocalsIfPresentElseMix,
             autoplay: false,
             follow_playhead: false,
+            waveform_track: WaveformTrack::Playback,
             health: HealthThresholds::default(),
             analysis: AnalysisThresholds::default(),
             window_size: None,
@@ -281,6 +299,16 @@ fn track_default_text(track: TrackDefault) -> &'static str {
     }
 }
 
+/// The text of a waveform track choice, as the toolbar and set_value use it.
+fn waveform_track_text(track: WaveformTrack) -> &'static str {
+    match track {
+        WaveformTrack::Playback => "playback",
+        WaveformTrack::Mix => "mix",
+        WaveformTrack::Vocals => "vocals",
+        WaveformTrack::Instrumental => "instrumental",
+    }
+}
+
 /// The playback speeds tap-along can start at.
 const TAP_SPEEDS: [f64; 3] = [0.5, 0.75, 1.0];
 
@@ -297,6 +325,10 @@ impl Settings {
             ("line_padding_s", Number(self.line_padding_s)),
             ("autoplay", Flag(self.autoplay)),
             ("follow_playhead", Flag(self.follow_playhead)),
+            (
+                "waveform_track",
+                Text(waveform_track_text(self.waveform_track).to_owned()),
+            ),
             ("latency_ms", Number(f64::from(self.latency_ms))),
             ("preroll_s", Number(self.preroll_s)),
             ("tap_speed", Number(self.tap_speed)),
@@ -349,6 +381,20 @@ impl Settings {
             "line_padding_s" => self.line_padding_s = number(&value, 0.0, 2.0)?,
             "autoplay" => self.autoplay = flag(&value)?,
             "follow_playhead" => self.follow_playhead = flag(&value)?,
+            "waveform_track" => {
+                let SettingValue::Text(text) = &value else {
+                    return Err(SettingError::WrongKind(key.to_owned()));
+                };
+                self.waveform_track = [
+                    WaveformTrack::Playback,
+                    WaveformTrack::Mix,
+                    WaveformTrack::Vocals,
+                    WaveformTrack::Instrumental,
+                ]
+                .into_iter()
+                .find(|track| waveform_track_text(*track) == text)
+                .ok_or_else(|| SettingError::UnknownChoice(text.clone()))?;
+            }
             "latency_ms" => {
                 let ms = number(&value, 0.0, 300.0)?;
                 if ms.fract() != 0.0 {

@@ -438,6 +438,9 @@ pub fn edit_failure_reason(error: &EditError) -> String {
         EditError::NeedsGapShift(_) => String::from(
             "The repair would move a note before the song start. Lower #GAP in Song properties first.",
         ),
+        EditError::ShiftOverlaps(_) => String::from(
+            "The shifted lines would overlap the lines that stay. Shorten the range or move the first note less.",
+        ),
         EditError::UnknownRow(_)
         | EditError::StalePatch(_)
         | EditError::PhraseEndBetween

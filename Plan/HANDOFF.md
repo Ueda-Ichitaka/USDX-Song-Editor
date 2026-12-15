@@ -33,7 +33,11 @@ songs only as copies; never write to the user's files.
   status.md. `scripts/tests/cmake_install_test.sh` checks the binary's `--version` and
   that the newest metainfo release names the same version; it needs `TMPDIR` set to an
   existing folder (its default is `/tmp/opencode`).
-- Last full `scripts/dev.sh check`: green, 834 passed, 0 failed, 10 ignored (2026-12-15).
+- R-11 (2026-12-15): the Shift #GAP repair mode is done (PROGRESS R-11, UI_SPEC 4.12,
+  manual 5.5). Version 0.9.1: the user's rule is +0.0.1 per completed item.
+- R-12 (2026-12-15): the toolbar's Waveform combo shows a track in the waveform lane apart
+  from the one that plays (PROGRESS R-12). Version 0.9.2.
+- Last full `scripts/dev.sh check`: green, 864 passed, 0 failed, 10 ignored (2026-12-15).
 - Last full corpus sweep: 133 of 136, the 3 failures fixed and re-run with 10 more songs
   (PROGRESS P7-08).
 - `cargo` is not on the shell PATH: use `~/.cargo/bin/cargo fmt --all`; everything else runs

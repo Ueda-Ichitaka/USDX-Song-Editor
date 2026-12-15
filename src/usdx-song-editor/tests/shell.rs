@@ -701,4 +701,9 @@ fn edit_failure_reasons_are_the_ui_spec_texts() {
         edit_failure_reason(&EditError::PhraseEndBetween),
         "This edit cannot be applied to the song."
     );
+    // The #GAP shift's overlap (round R-11, UI_SPEC 4.12).
+    assert_eq!(
+        edit_failure_reason(&EditError::ShiftOverlaps(22)),
+        "The shifted lines would overlap the lines that stay. Shorten the range or move the first note less."
+    );
 }

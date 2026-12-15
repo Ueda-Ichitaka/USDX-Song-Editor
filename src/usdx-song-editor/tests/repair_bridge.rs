@@ -10,7 +10,9 @@
 //! Factory-matching check needs, the click-track WAV writer the latency
 //! calibration plays, the UTC date of the export header comment, and
 //! the current line's repair target (the voice and voice-local line
-//! `pinCurrentLineAt` pins). The calibration WAV is 8 clicks at 1 s
+//! `pinCurrentLineAt` pins), and the shift #GAP mode's number (3), its
+//! ghosts for a #GAP change and the side panel's state (round R-11).
+//! The calibration WAV is 8 clicks at 1 s
 //! spacing: 16-bit mono PCM with a 44-byte header, no new dependency.
 
 use std::collections::BTreeSet;
@@ -24,16 +26,17 @@ use usdx_format::bytes::decode;
 use usdx_format::rows::{Document, RowKind, classify};
 use usdx_format::song::Song;
 use usdx_song_editor::bridge::repair::{
-    AnchorRow, BlockSpan, HealthBasis, OverviewLine, PreviewNote, anchor_rows, block_span,
-    click_track_wav, current_repair_target, default_anchors_path, export_anchors, export_preview,
-    follow_i32, follow_of, line_range_target, lyrics_lines, overview_anchor_marks, overview_lines,
-    preview_note_hash, preview_notes, racing_note_rows, racing_ranges, repair_section,
-    section_end_ms, selection_lines, shortened_notes, tap_lines, utc_date,
+    AnchorRow, BlockSpan, HealthBasis, OverviewLine, PreviewNote, ShiftState, anchor_rows,
+    block_span, click_track_wav, current_repair_target, default_anchors_path, export_anchors,
+    export_preview, follow_i32, follow_of, line_range_target, lyrics_lines, overview_anchor_marks,
+    overview_lines, preview_note_hash, preview_notes, racing_note_rows, racing_ranges,
+    repair_mode_i32, repair_mode_of, repair_section, section_end_ms, selection_lines, shift_state,
+    shortened_notes, tap_lines, utc_date,
 };
 use usdx_song_editor::controller::EditorController;
 use usdx_song_editor::controller::editor::LoadedSong;
 use usdx_song_editor::controller::fingerprint::FileFingerprint;
-use usdx_song_editor::controller::repair::RepairController;
+use usdx_song_editor::controller::repair::{RepairController, RepairMode};
 
 /// fixture writes a song text into a fresh temporary directory and
 /// returns the directory (kept alive for the test) and the file path.
@@ -518,6 +521,8 @@ fn overview_lines_reports_the_line_spans_and_health_verdicts() {
     let song = Song::from_document(&doc);
     // The spans follow the lines pane's rule: the first note's start to
     // the phrase end or the last note's end (BPM 240: one beat 62.5 ms).
+    // The text is the line's lyrics, the shift mode's strip readout
+    // (UI_SPEC 4.12).
     // The health maps onto the QML convention (0 ok, 1 suspicious,
     // 2 racing); the analysis runs without vocal activity, so the
     // coverage signal stays neutral and rate and factor decide.
@@ -528,19 +533,22 @@ fn overview_lines_reports_the_line_spans_and_health_verdicts() {
                 line: 0,
                 start_ms: 0.0,
                 end_ms: 750.0,
-                health: 0
+                health: 0,
+                text: "a b c".to_owned()
             },
             OverviewLine {
                 line: 1,
                 start_ms: 750.0,
                 end_ms: 1500.0,
-                health: 2
+                health: 2,
+                text: "d1 d2 d3 d4 d5 d6 d7 d8 d9 d10 d11 d12".to_owned()
             },
             OverviewLine {
                 line: 2,
                 start_ms: 1500.0,
                 end_ms: 2250.0,
-                health: 0
+                health: 0,
+                text: "g h i".to_owned()
             },
         ]
     );
@@ -906,5 +914,117 @@ fn the_default_export_target_is_anchors_txt_next_to_the_song() {
     assert_eq!(
         default_anchors_path(std::path::Path::new("song.txt")),
         std::path::PathBuf::from("anchors.txt")
+    );
+}
+
+// ---- The shift #GAP mode (round R-11, UI_SPEC 4.12) ----
+
+/// Three lines with gaps between them (BPM 240, one beat 62.5 ms, no
+/// #GAP): line 0 at beats 0-11, line 1 at 24-35, line 2 at 48-59.
+const SPACED: &str = concat!(
+    "#TITLE:T\n#BPM:240\n",
+    ": 0 4 0 a \n: 4 4 2 b \n: 8 4 4 c \n- 13\n",
+    ": 24 4 0 d \n: 28 4 2 e \n: 32 4 4 f \n- 37\n",
+    ": 48 4 0 g \n: 52 4 2 h \n: 56 4 4 i \nE\n",
+);
+
+/// spaced builds a document and song from the spaced fixture.
+fn spaced() -> (Document, Song) {
+    let doc = classify(decode(SPACED.as_bytes()).expect("the song decodes"));
+    let song = Song::from_document(&doc);
+    (doc, song)
+}
+
+#[test]
+fn the_shift_mode_is_mode_three() {
+    assert_eq!(repair_mode_of(3), Some(RepairMode::Shift));
+    assert_eq!(repair_mode_i32(RepairMode::Shift), 3);
+    assert_eq!(repair_mode_of(4), None);
+}
+
+#[test]
+fn a_gap_change_ghosts_every_note_at_its_new_time() {
+    let (_dir, doc, song) = loaded();
+    let patch =
+        usdx_edit::gap_shift::shift_patch(&doc, &song, 0, 0..3, 100.0).expect("the shift plans");
+    let ghosts = preview_notes(&doc, &patch);
+    assert_eq!(ghosts.len(), 9, "every note moves with #GAP");
+    assert_eq!(ghosts[0].start_ms, 100.0);
+    assert_eq!(ghosts[0].end_ms, 350.0);
+    assert_eq!(ghosts[8].start_ms, 100.0 + 32.0 * 62.5);
+}
+
+#[test]
+fn shift_state_without_a_range_is_empty() {
+    let (doc, song) = spaced();
+    let state = shift_state(&doc, &song, &RepairController::new());
+    assert_eq!(state, ShiftState::default());
+    assert_eq!(state.first, -1);
+    assert_eq!(state.kind, -1);
+}
+
+#[test]
+fn shift_state_with_an_unset_first_note_names_the_range_and_the_old_time() {
+    let (doc, song) = spaced();
+    let mut repair = RepairController::new();
+    repair.set_shift_range(1, 2, 0);
+    let state = shift_state(&doc, &song, &repair);
+    assert_eq!((state.first, state.last), (1, 2));
+    assert_eq!((state.voice_first, state.voice_last), (0, 2));
+    assert!(!state.whole_song);
+    assert_eq!(state.anchor_text, "d e f");
+    assert_eq!(state.old_first_ms, 24.0 * 62.5);
+    assert_eq!(state.target_ms, -1.0);
+    assert_eq!(state.kind, -1, "no plan without a first-note time");
+    assert_eq!(state.range_start_ms, 24.0 * 62.5);
+    assert_eq!(state.range_end_ms, 60.0 * 62.5);
+    assert_eq!(state.error, "");
+}
+
+#[test]
+fn shift_state_reports_the_whole_song_gap_change() {
+    let (doc, song) = spaced();
+    let mut repair = RepairController::new();
+    repair.set_shift_range(0, 2, 0);
+    repair.set_shift_target(Some(817.4));
+    let state = shift_state(&doc, &song, &repair);
+    assert!(state.whole_song);
+    assert_eq!(state.kind, 0);
+    assert_eq!(state.target_ms, 817.4);
+    assert_eq!(state.applied_ms, 817.0);
+    assert_eq!((state.old_gap_ms, state.new_gap_ms), (0.0, 817.0));
+    assert_eq!(state.neighbour_line, -1);
+}
+
+#[test]
+fn shift_state_reports_a_part_with_the_staying_neighbour_in_global_numbers() {
+    let (doc, song) = spaced();
+    let mut repair = RepairController::new();
+    repair.set_shift_range(0, 1, 0);
+    // 3.4 beats later: the notes move 3 beats, line 1 then ends at beat
+    // 39 and line 2 starts at 48.
+    repair.set_shift_target(Some(3.4 * 62.5));
+    let state = shift_state(&doc, &song, &repair);
+    assert!(!state.whole_song);
+    assert_eq!(state.kind, 1);
+    assert_eq!(state.beats, 3);
+    assert_eq!(state.applied_ms, 187.5);
+    assert_eq!(state.neighbour_line, 2);
+    assert_eq!(state.neighbour_gap_ms, 9.0 * 62.5);
+}
+
+#[test]
+fn shift_state_carries_the_planner_refusal() {
+    let text = "#TITLE:T\n#BPM:240\n#RELATIVE:yes\n: 0 4 0 a\n- 6 6\n: 2 4 0 b\nE\n";
+    let doc = classify(decode(text.as_bytes()).expect("the song decodes"));
+    let song = Song::from_document(&doc);
+    let mut repair = RepairController::new();
+    repair.set_shift_range(0, 1, 0);
+    repair.set_shift_target(Some(100.0));
+    let state = shift_state(&doc, &song, &repair);
+    assert_eq!(state.kind, -1);
+    assert_eq!(
+        state.error,
+        "Relative mode cannot be edited: convert the song to absolute beats first."
     );
 }

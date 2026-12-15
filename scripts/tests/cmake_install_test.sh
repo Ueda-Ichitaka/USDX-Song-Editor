@@ -46,7 +46,7 @@ ok "cmake install succeeds"
 # The binary is installed into bin and runs.
 bin="$prefix/bin/usdx-song-editor"
 [[ -x "$bin" ]] || fail "the binary is not installed at $bin"
-app_version="0.9.0"
+app_version="0.9.2"
 version="$(QT_QPA_PLATFORM=offscreen "$bin" --version)"
 [[ "$version" == "usdx-song-editor $app_version" ]] || fail "the installed binary prints: $version"
 ok "the installed binary runs and prints the version"

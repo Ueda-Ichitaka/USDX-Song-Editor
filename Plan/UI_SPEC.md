@@ -47,6 +47,9 @@ Version 1, 12 November 2026. Companion to `Plan/IMPLEMENTATION_PLAN.md` (the bui
 | `read-only` | Read-only song | 4.5 |
 | `line-text` | Line text editor in the lyrics lane | 5.4 |
 | `shortcuts` | Keyboard shortcuts page | 4.11 |
+| `gap-shift-start` | Repair: shift #GAP, first note not set yet | 4.12 |
+| `gap-shift` | Repair: shift #GAP, whole song | 4.12 |
+| `gap-shift-range` | Repair: shift #GAP, range end dragged | 4.12 |
 | `repair-anchor` | Repair: anchor + stretch | 4.6 |
 | `repair-block` | Repair: block move/scale | 4.7 |
 | `tap-along` | Tap-along | 4.8 |
@@ -418,7 +421,7 @@ Layout (top to bottom): toolbar, then a `QQC2.SplitView` (horizontal) with the l
 and the editor column, then the status bar.
 
 **Toolbar**:
-`[Main menu, icon only] [Open] [Save] | [Undo] [Redo] | [Go to song start (media-skip-backward), icon only] [Go to song end (media-skip-forward), icon only] [Play] [Play line] [Loop] [Add note] "Track" [ComboBox: Mix, Vocals, Instrumental] "Speed" [ComboBox: 0.5x, 0.75x, 1x] <-> [Repair timing] [Song properties]`
+`[Main menu, icon only] [Open] [Save] | [Undo] [Redo] | [Go to song start (media-skip-backward), icon only] [Go to song end (media-skip-forward), icon only] [Play] [Play line] [Loop] [Add note] "Track" [ComboBox: Mix, Vocals, Instrumental] "Waveform" [ComboBox: Same as playback, Mix, Vocals, Instrumental] "Speed" [ComboBox: 0.5x, 0.75x, 1x] <-> [Repair timing] [Song properties]`
 
 - Go to song start / Go to song end (user decision 2026-11-15; Home / End; tooltips "Go to
   song start (Home)" / "Go to song end (End)"): move the playhead and the view to 0:00 and to
@@ -434,8 +437,14 @@ and the editor column, then the status bar.
   labelled toolbar is wider than the window, Play line, Loop, Add note, Repair timing and
   Song properties show their icons only (tooltips name them); the labels return once the
   window is as wide as the labelled toolbar was.
-- "Track" and "Speed" are `QQC2.Label`s in `disabledTextColor`, `smallFont`. The track combo
-  lists only existing tracks enabled; missing ones are listed but disabled.
+- "Track", "Waveform" and "Speed" are `QQC2.Label`s in `disabledTextColor`, `smallFont`. The
+  track combo lists only existing tracks enabled; missing ones are listed but disabled.
+- The Waveform combo (user decision 2026-12-15) picks the track the waveform lane shows,
+  apart from the track that plays: "Same as playback" (default) follows the Track combo, a
+  fixed track shows that file (missing ones listed but disabled; a song without the file
+  shows the playing track). The choice is remembered in the settings (`waveform_track`) and
+  also drives the repair page's sheet and overview strip; the lane's gutter label names the
+  shown track. Tooltip: "The track the waveform lane under the notes shows".
 - Undo/Redo tooltips: "Undo <label>" / "Redo <label>" with the history label (for example
   "Undo Move 3 notes").
 
@@ -692,6 +701,99 @@ back button ("Editor", `go-previous`) closes it.
   entries with every `Shortcut` and `Kirigami.Action` shortcut of the window in both
   directions, so the page cannot drift from the code.
 
+### 4.12 Repair: shift #GAP (`gap-shift-start`, `gap-shift`, `gap-shift-range`)
+
+User request and decisions 2026-12-15 (round R-11): a fourth mode of the repair page for a
+song whose notes are all off by the same time. The user sets the true time of the first
+note of a range of lines (the anchor, badge "G"); the distance between the old and the new
+first note is the shift of every line in the range.
+
+- **Mode button**: "Shift #GAP", the fourth exclusive mode button after "Tap-along" (user
+  decision: entry point as mocked). Layout as 4.6: toolbar, overview strip, three columns
+  (lines pane 260 px, sheet, side panel 280 px), status bar.
+- **Toolbar**: `[Editor] | [mode buttons] | [Play] [Set first note here (pin)] "Track" [ComboBox]`.
+  The A key does what Set first note here does while the page is on top in this mode: it
+  sets the anchor at the playhead. The tooltip names the key.
+- **Range**: the lines that move, a range of whole lines of the current voice (user
+  decision: the handles snap to lines). It starts as the whole voice. The anchor is the
+  first note of the range's first line (user decision: a range that starts later carries
+  the anchor on its own first line). Changing the range's first line clears the anchor;
+  changing its last line keeps it.
+- **Overview strip**: as in 4.6, with the caption "Whole song: one block per line, the vocal
+  activity of the #VOCALS track below. Drag the handles to choose the lines that move." The
+  range is a band over the strip from 3 px before its first block to 3 px after its last
+  block, `highlightColor` at 12 % with a 1 px `highlightColor` border, radius 3, from y 2 to
+  y 46; two handles 8 x 36 px, radius 3, `textColor`, centred on the band's edges at y 6.
+  Line blocks keep their health colours; outside the range a `backgroundColor` overlay at
+  45 % opacity dims them. The G flag (anchor colour, 16 x 12 px, radius 2, white bold "G") with its
+  1.6 px line marks the new first note, or the old one at 45 % opacity while unset.
+  Dragging a handle snaps it to the line under the pointer: the start handle to that line's
+  first note, the end handle to that line's last note end; the start handle cannot pass the
+  end handle's line and the other way round. While a handle is dragged, a 1 px `textColor`
+  line at 70 % opacity marks the pointer. The release sets the range.
+- **Readout** under the strip (`alternateBackgroundColor`, radius 3, 4 / 8 px padding,
+  `defaultFont`): without pointer "Range" (`disabledTextColor`) + "Lines 1 - 46" (DemiBold)
+  + "whole song · 0:14.12 - 3:20.38" (`disabledTextColor`; "whole song · " only for the whole
+  voice) and, with a pending preview, " becomes 0:14.94 - 3:21.20". With the pointer over
+  the strip: "Pointer" + time `m:ss.ss` (`fixedWidthFont`, DemiBold) + "line 22" + the line's
+  text (DemiBold); while a handle is dragged, right-aligned "release here: lines 1 - 22 move,
+  lines 23 - 46 stay" (the part about staying lines only when some stay).
+- **Lines pane**: as in 4.6; the anchor line carries a "G" chip (anchor colour, 50 % opacity
+  while unset); the lines outside the range draw at 50 % opacity and the first line after
+  the range carries a "stays" chip (`disabledTextColor` background).
+- **Sheet column**: header "Line 1" (the anchor line) + pill "shift +0.82 s" (positive, while
+  the anchor is set) + "first note 0:14.12 → 0:14.94" (or "first note 0:14.12" while unset)
+  + `<->` + Preview toggle. Sheet as in 4.6 with the waveform and activity lanes: ghost notes
+  for the preview; the G flag (22 x 14 px) with its 2 px anchor line at the new first note,
+  draggable sideways by its head (the drag sets the anchor; the notes under its line keep
+  their own presses); while the anchor is set, a 1 px dashed `disabledTextColor` line at the old first
+  note and a 1.6 px anchor-colour arrow from the old to the new position with the label
+  "+0.82 s" (DemiBold, anchor colour) right of the flag; while unset, the flag sits on the
+  old first note at 45 % opacity. When the range does not reach a voice end, its boundary
+  inside the view is a 2 px `highlightColor` edge with the range side tinted
+  (`highlightColor` 12 %), the label "range end" (or "range start", DemiBold) on the range
+  side and "stays" (`disabledTextColor`) on the other. The sheet follows a dragged handle
+  (the dragged edge's line becomes current). Caption: "Solid: the notes as they are now.
+  Dashed: where they land after Apply. Flag G: the new first note." (unset: "Notes: as they
+  are now. Flag G: the first note; set its true time with A or drag it.")
+- **Side panel**:
+  1. While the anchor is unset, an information InlineMessage: "Play and press A when the
+     first note is sung, or drag flag G onto the singing in the waveform. Every
+     line in the range then moves by the same amount."
+  2. Section label "FIRST NOTE", one card as in 4.6: badge "G" (anchor colour; dashed card
+     border and `disabledTextColor` badge while unset), "Line 1 Look into the mirror",
+     second row `0:14.12 → 0:14.94 (+0.82 s)` or `0:14.12 → not set yet`.
+  3. Section label "SHIFT", a form (label column 96 px):
+     - "Range": "lines 1 - 46 (whole song)" or "lines 1 - 22".
+     - "Distance": the whole song "+817 ms (later)" / "-120 ms (earlier)"; a part of the song
+       "+20 beats = +813 ms", and under it (`disabledTextColor`) "rounded to whole beats
+       (wanted +817 ms)" when the two differ; "-" while unset.
+     - "Saved as": the whole song "#GAP 14120 → 14937" plus a row "Notes" "keep their beats";
+       a part "notes of lines 1 - 22 move, #GAP stays"; "-" while unset.
+     - For a part, "Lines before" "lines 1 - 9 stay" and "Lines after" "lines 23 - 46 stay"
+       (each only when such lines exist).
+     - "Collisions": pill "none" (positive) or "none · 2.48 s to line 23" (positive, the
+       smallest distance to a staying neighbour) or "overlaps line 23" (negative; Apply is
+       disabled).
+  4. `<->`, right-aligned "Cancel" (clears the anchor and the preview, the range keeps) and
+     "Apply shift" (default button, enabled while a preview is pending).
+- **Status bar**: unset "#GAP 14120 ms" + "Playhead 0:14.71"; the whole song "#GAP 14120
+  becomes 14937 ms"; a part "Lines 1 - 22 move +20 beats"; then "Apply is one undo step",
+  `<->`, pill "preview".
+
+**What Apply writes** (user decision: only the selected range moves):
+
+- The range is the whole voice of a song with one voice: only `#GAP` changes, to the old
+  value plus the distance rounded to a whole millisecond. The notes keep their beats, so no
+  rounding happens.
+- Otherwise (a part of the voice, or any voice of a duet): the notes and phrase ends of the
+  range move by the distance rounded to whole beats; `#GAP` and every other line stay. The
+  phrase end before the range and the range's last phrase end keep their place as a fraction
+  of their gap (the collision pass's rule). A moved line that would overlap a staying line,
+  or a first note that would go below beat 0, blocks Apply.
+- A relative-mode song refuses with the relative-mode text of section 6.
+- Apply is one undo step. The anchor then sits where it pins, so nothing is pending.
+
 ---
 
 ## 5. Dialogs
@@ -823,7 +925,7 @@ the lyrics lane's top; the notes stay visible above it.
 |---|---|---|
 | Save failed | Error `InlineMessage` at the top of the editor column, stays until a save succeeds; actions "Try again" (`document-save`) and "Save as…" (`document-save-as`) | `Could not save: <reason>. Your changes are still here.` with reasons such as `no permission to write "<file name>"`, `the disk is full`, `the folder no longer exists` |
 | Open failed | `PromptDialog` type Error, title "Cannot open song", button "OK"; the current song stays open | `"<file name>" is not an UltraStar song: it has no #BPM header.` / `"<file name>" could not be read: <reason>.` |
-| Editing action refused | Passive notification (`showPassiveNotification`, 4000 ms) | `Notes cannot move before the song start. Lower #GAP in Song properties first.` / `A note needs a length of at least 1 beat.` / `Notes in different lines cannot be merged.` / `Phrase ends must stay between two notes.` |
+| Editing action refused | Passive notification (`showPassiveNotification`, 4000 ms) | `Notes cannot move before the song start. Lower #GAP in Song properties first.` / `A note needs a length of at least 1 beat.` / `Notes in different lines cannot be merged.` / `Phrase ends must stay between two notes.` / `The shifted lines would overlap the lines that stay. Shorten the range or move the first note less.` |
 | Saved | Passive notification, 2000 ms | `Saved` (first save of a session: `Saved. Backup written to "<file name>.bak".`) |
 | Anchors exported | Passive notification, 2000 ms | `Anchors exported` |
 | Reloaded after external change | Passive notification, 4000 ms | `Reloaded: the file changed on disk.` |

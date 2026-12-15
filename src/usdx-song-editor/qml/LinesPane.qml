@@ -4,7 +4,10 @@
 // start time, the optional type chip, the text and the health dot with the
 // health reason as its tooltip, and a racing line carries a 3 px bar on its
 // left edge (the health analysis, task P7-09). The current line is
-// highlighted and the view follows it.
+// highlighted and the view follows it. On the repair page's shift #GAP
+// mode (UI_SPEC 4.12) the range's first line carries a "G" chip, the lines
+// outside the range draw at half opacity and the first line after it
+// carries a "stays" chip.
 
 import QtQuick
 import QtQuick.Controls
@@ -20,6 +23,13 @@ ColumnLayout {
     // The document and its lines model; set by the editor page.
     property Usdx.SongDocument document
     property Usdx.LinesModel linesModel
+
+    // The shift #GAP mode's range in global 0-based lines (-1 outside the
+    // mode) and whether its first note's new time is set; RepairPage binds
+    // them.
+    property int shiftFirst: -1
+    property int shiftLast: -1
+    property bool shiftSet: false
 
     spacing: 0
 
@@ -88,6 +98,13 @@ ColumnLayout {
             width: ListView.view.width
             height: metrics.lineRowHeight
 
+            // The shift mode's marks (UI_SPEC 4.12), by the 0-based line.
+            readonly property int shiftLine: row.lineNumber - 1
+            readonly property bool outsideShift:
+                root.shiftFirst >= 0
+                && (shiftLine < root.shiftFirst || shiftLine > root.shiftLast)
+            opacity: outsideShift ? 0.5 : 1
+
             background: Rectangle {
                 color: row.isCurrent
                        ? Kirigami.Theme.highlightColor
@@ -154,6 +171,30 @@ ColumnLayout {
                         font.pointSize: Kirigami.Theme.smallFont.pointSize
                         font.bold: true
                         color: appPalette.chipText
+                    }
+                }
+
+                Rectangle {
+                    objectName: "shiftLineChip"
+                    visible: root.shiftFirst >= 0 && (row.shiftLine === root.shiftFirst
+                                                      || row.shiftLine === root.shiftLast + 1)
+                    Layout.alignment: Qt.AlignVCenter
+                    Layout.leftMargin: metrics.lineColumnGap
+                    radius: metrics.chipRadius
+                    color: row.shiftLine === root.shiftFirst ? appPalette.anchor
+                                                             : Kirigami.Theme.disabledTextColor
+                    opacity: row.shiftLine === root.shiftFirst && !root.shiftSet ? 0.5 : 1
+                    implicitWidth: shiftChipLabel.implicitWidth + 2 * metrics.chipPaddingHorizontal
+                    implicitHeight: shiftChipLabel.implicitHeight + 2 * metrics.chipPaddingVertical
+
+                    QQC2.Label {
+                        id: shiftChipLabel
+
+                        anchors.centerIn: parent
+                        text: row.shiftLine === root.shiftFirst ? "G" : qsTr("stays")
+                        font.pointSize: Kirigami.Theme.smallFont.pointSize
+                        font.bold: true
+                        color: appPalette.anchorText
                     }
                 }
 

@@ -5,7 +5,7 @@ part of the current development build yet (see `Docs/status.md` for the exact li
 Everything described here follows the binding specification in `Plan/UI_SPEC.md`.
 
 - Application: USDX Song Editor (`io.github.ueda_ichitaka.UsdxSongEditor`)
-- Version this manual describes: 0.9.0
+- Version this manual describes: 0.9.2
 
 ## Contents
 
@@ -95,6 +95,7 @@ Left to right:
 | Loop | repeats the current line or selection (L) |
 | Add note | the next click or drag on the note sheet places one new note (Esc cancels) |
 | Track | picks Mix, Vocals or Instrumental; missing tracks are greyed out (V). A newly opened song starts on the track the settings choose (Vocals when the song has a vocals file) |
+| Waveform | the track the waveform lane under the notes shows: **Same as playback** (default) or a fixed Mix, Vocals or Instrumental, for example the vocals while the mix plays. Remembered; a song without that file shows the playing track |
 | Speed | 0.5x, 0.75x or 1x ([ and ]) |
 | Repair timing | opens the repair page (Ctrl+R, section 5) |
 | Song properties | opens the song properties page |
@@ -216,8 +217,9 @@ go. The choice is remembered; it is off by default.
 
 The waveform lanes at the bottom of the sheet show:
 
-- the waveform of the selected track (the gutter names it: Mix, Vocals or Instr.), scaled so
-  the loudest moment of the song fills the lane;
+- the waveform of the playing track, or of the track the toolbar's **Waveform** combo fixes
+  (the gutter names it: Mix, Vocals or Instr.), scaled so the loudest moment of the song
+  fills the lane; the repair page's sheet and overview strip show the same track;
 - below it a thin green lane where the `#VOCALS` track is singing.
 
 While a song's audio is read the first time, the lane shows "Reading the waveform... N %";
@@ -239,8 +241,9 @@ pills:
 
 **Repair timing** in the toolbar (or Ctrl+R) opens the repair page for the open song. It
 fixes lines whose notes run too fast or sit at the wrong time, typically after an automatic
-transcription. The **Editor** button returns to the editor. The toolbar's three exclusive
-mode buttons switch between **Anchor + stretch**, **Block move/scale** and **Tap-along**.
+transcription. The **Editor** button returns to the editor. The toolbar's four exclusive
+mode buttons switch between **Anchor + stretch**, **Block move/scale**, **Tap-along** and
+**Shift #GAP**.
 Every Apply (or Use taps) is one undo step.
 
 ### 5.1 Timing health
@@ -308,7 +311,33 @@ the current line, else for the current line.
   tap. **Calibrate...** opens **Measure tap latency**: eight clicks play, press Space on
   each; **Use N ms** stores the median. The same dialog is on the Settings page.
 
-### 5.5 Export anchors for the Factory
+### 5.5 Shift #GAP
+
+For a song whose notes are all early or late by the same amount, typically a wrong `#GAP`:
+you set the true time of the first note, and every line of the chosen range moves by the
+distance between the old and the new first note.
+
+- The overview strip shows the range as a band with a handle on each edge. Drag a handle to
+  choose the lines that move; it snaps to whole lines. Under the strip, the readout names
+  the line under the pointer with its time and lyrics, and while you drag it says which
+  lines move and which stay. The range starts as the whole voice.
+- To set the first note: play the song and press **A** (or **Set first note here**) when
+  the range's first note is sung, or drag the **G** flag on the sheet onto the singing in
+  the waveform. The first note of the range is the anchor, also when the range starts
+  later in the song.
+- The side panel shows the first note's old and new time, the distance and what Apply
+  writes. The lines pane marks the range's first line with **G**, dims the lines outside
+  the range and marks the first line after it with **stays**.
+- What **Apply shift** changes:
+  - The whole song of a song with one voice: only `#GAP`, by the exact distance (rounded to
+    1 ms). The notes keep their beats.
+  - A part of the song, or one voice of a duet: the notes of the range move by whole beats
+    (the distance rounded to the nearest beat); `#GAP` stays.
+  - Apply stays disabled when the moved lines would overlap a line that stays, or when a
+    note would fall before beat 0. Songs in relative mode cannot be shifted.
+- **Cancel** clears the first note's new time and keeps the range.
+
+### 5.6 Export anchors for the Factory
 
 **Export anchors.txt...** on the repair page (or **Export Anchors for the Factory...** in the
 main menu) opens a dialog with the exact `anchors.txt` text before anything is written: the
@@ -455,7 +484,7 @@ dialog, leaves a pushed page, ends Add note, stops playback, or clears the selec
 | Enter / Ctrl+E | edit syllable / edit line text |
 | Shift+A | autoplay each line reached (the same remembered setting as "Play each line you move to") |
 | T | tap-along for the racing section, else the current line |
-| A | on the repair page (Anchor + stretch): pin the current line's start at the playhead |
+| A | on the repair page: pin the current line's start at the playhead (Anchor + stretch), set the first note at the playhead (Shift #GAP) |
 | F1 / Ctrl+? | the Keyboard Shortcuts page |
 | Ctrl+Z / Ctrl+Shift+Z | undo / redo |
 

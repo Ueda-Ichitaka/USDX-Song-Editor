@@ -1,17 +1,18 @@
 //! The repair controller (plan section 8.2, task P7-07).
 //!
 //! About me: the controller holds the state of the repair mode the
-//! Repair QObject mirrors: the mode (anchor, block, tap), the anchors
-//! pinned in this session with their target times, the end pin, the
-//! block range and times with the follow behaviour, and the tap session
-//! of the tap mode. `preview` computes the patch the UI ghosts;
+//! Repair QObject mirrors: the mode (anchor, block, tap, shift #GAP),
+//! the anchors pinned in this session with their target times, the end
+//! pin, the block range and times with the follow behaviour, the tap
+//! session of the tap mode, and the shift mode's line range with the new
+//! time of its first note (round R-11, UI_SPEC 4.12). `preview` computes the patch the UI ghosts;
 //! `apply` commits exactly that computation to the loaded song as one
 //! history step (so preview equals what apply commits) and rebuilds the
 //! song view; `cancel` clears the pending preview and leaves the
 //! document unchanged; `export_entries` builds the anchors.txt content
 //! (decision D-12) from the applied changes, the pinned anchors and the
 //! end pin. The planning itself lives in `usdx-edit` (anchor stretch,
-//! block transform, tap mapping, anchors export); the controller only
+//! block transform, tap mapping, #GAP shift, anchors export); the controller only
 //! holds the state and forwards. It is a plain struct: its methods take
 //! the `LoadedSong` (or the document and song) as parameters, the
 //! bridge forwards from the QObject invokables.
@@ -20,6 +21,7 @@ use std::ops::Range;
 
 use usdx_edit::anchors_export::{AnchorEntry, PinnedAnchor, build_entries};
 use usdx_edit::block::{Follow, block_transform};
+use usdx_edit::gap_shift::{ShiftPlan, plan_shift, shift_patch};
 use usdx_edit::patch::{EditError, Patch};
 use usdx_edit::retime::{Anchor, Lengths, Outside, Pin, StretchOptions, anchor_stretch};
 use usdx_format::rows::Document;
@@ -38,6 +40,8 @@ pub enum RepairMode {
     Block,
     /// Tap-along (plan 6.9, UI_SPEC 4.8).
     Tap,
+    /// Shift #GAP (round R-11, UI_SPEC 4.12).
+    Shift,
 }
 
 /// RepairController holds the repair mode's pending state.
@@ -66,6 +70,12 @@ pub struct RepairController {
     follow: Follow,
     /// The tap session of the tap mode.
     tap: Option<TapSession>,
+    /// The shift mode's line range (half open) and the voice its lines
+    /// belong to.
+    shift_range: Option<(u8, Range<usize>)>,
+    /// The new start of the range's first note in audio milliseconds,
+    /// `None` while unset.
+    shift_target_ms: Option<f64>,
     /// The previewed patch the UI ghosts, until apply or cancel.
     preview: Option<Patch>,
 }
@@ -90,6 +100,8 @@ impl RepairController {
             block_times: (0.0, 0.0),
             follow: Follow::MoveAlong,
             tap: None,
+            shift_range: None,
+            shift_target_ms: None,
             preview: None,
         }
     }
@@ -251,6 +263,59 @@ impl RepairController {
         self.tap.as_mut()
     }
 
+    /// set_shift_range sets the shift mode's lines (first and last line
+    /// of `voice`, inclusive). A new first line, or another voice, clears
+    /// the first note's new time: it belonged to another note.
+    pub fn set_shift_range(&mut self, first: usize, last: usize, voice: u8) {
+        let same_anchor = self
+            .shift_range
+            .as_ref()
+            .is_some_and(|(old_voice, range)| *old_voice == voice && range.start == first);
+        if !same_anchor {
+            self.shift_target_ms = None;
+        }
+        self.shift_range = Some((voice, first..last.max(first) + 1));
+        self.preview = None;
+    }
+
+    /// shift_range returns the shift mode's line range (half open).
+    pub fn shift_range(&self) -> Option<&Range<usize>> {
+        self.shift_range.as_ref().map(|(_, range)| range)
+    }
+
+    /// shift_voice returns the voice the shift range's lines belong to.
+    pub fn shift_voice(&self) -> Option<u8> {
+        self.shift_range.as_ref().map(|(voice, _)| *voice)
+    }
+
+    /// set_shift_target sets or clears the new start of the range's first
+    /// note in audio milliseconds.
+    pub fn set_shift_target(&mut self, ms: Option<f64>) {
+        self.shift_target_ms = ms;
+        self.preview = None;
+    }
+
+    /// shift_target returns the new start of the range's first note.
+    pub fn shift_target(&self) -> Option<f64> {
+        self.shift_target_ms
+    }
+
+    /// forget_shift drops the shift range and the first note's new time;
+    /// a newly opened song starts the shift mode over with its own lines.
+    pub fn forget_shift(&mut self) {
+        self.shift_range = None;
+        self.shift_target_ms = None;
+        self.preview = None;
+    }
+
+    /// shift_plan reports what Apply would write in the shift mode; `None`
+    /// while the range or the first note's new time is unset.
+    pub fn shift_plan(&self, doc: &Document, song: &Song) -> Option<Result<ShiftPlan, EditError>> {
+        let (voice, range) = self.shift_range.as_ref()?;
+        let target = self.shift_target_ms?;
+        Some(plan_shift(doc, song, *voice, range.clone(), target))
+    }
+
     /// preview_patch returns the patch the UI ghosts, until apply or
     /// cancel; a plan that changes nothing is no preview.
     pub fn preview_patch(&self) -> Option<&Patch> {
@@ -284,6 +349,19 @@ impl RepairController {
                     .as_ref()
                     .ok_or(EditError::StalePatch("the tap mode has no session"))?;
                 session.use_taps(doc, song, voice)
+            }
+            RepairMode::Shift => {
+                let (shift_voice, range) = self
+                    .shift_range
+                    .clone()
+                    .ok_or(EditError::StalePatch("the shift has no lines yet"))?;
+                match self.shift_target_ms {
+                    Some(target) => shift_patch(doc, song, shift_voice, range, target),
+                    None => Ok(Patch {
+                        label: "Shift #GAP".to_owned(),
+                        ops: Vec::new(),
+                    }),
+                }
             }
         }
     }

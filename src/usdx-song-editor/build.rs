@@ -31,6 +31,7 @@ fn main() {
         "qml/KeyboardShortcutsPage.qml",
         "qml/SettingsPage.qml",
         "qml/SettingSpinBox.qml",
+        "qml/ShiftPanel.qml",
         "qml/TapAlongPage.qml",
         "qml/ExportAnchorsDialog.qml",
         "qml/CalibrationDialog.qml",

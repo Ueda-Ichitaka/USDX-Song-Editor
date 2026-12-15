@@ -8,8 +8,10 @@
 //! pick the track for each newly opened song (`followDocument`) and run the
 //! blocking track switch on a worker thread (`impl Threading`), so the UI
 //! never stalls and Vocals and Instrumental resume where Mix stood.
+//! `lane_track` picks the track the waveform lane shows (the playing one,
+//! or the Waveform setting's fixed track while the song has its file).
 
-use crate::controller::settings::TrackDefault;
+use crate::controller::settings::{TrackDefault, WaveformTrack};
 use crate::controller::shell::{self, TrackKind};
 use usdx_audio::{AudioError, PlayState, Player as AudioPlayer, PlayerEvent, Track};
 
@@ -428,6 +430,24 @@ pub fn initial_track(default_track: TrackDefault, has_vocals: bool, has_instrume
     match prefer_stem {
         Some((true, repr)) => repr,
         _ => 0,
+    }
+}
+
+/// The track the waveform lane shows: the playing track, or the fixed
+/// choice while the song has its file (user decision 2026-12-15); the
+/// result is the property representation.
+pub fn lane_track(
+    choice: WaveformTrack,
+    playing: i32,
+    has_mix: bool,
+    has_vocals: bool,
+    has_instrumental: bool,
+) -> i32 {
+    match choice {
+        WaveformTrack::Mix if has_mix => 0,
+        WaveformTrack::Vocals if has_vocals => 1,
+        WaveformTrack::Instrumental if has_instrumental => 2,
+        _ => playing,
     }
 }
 

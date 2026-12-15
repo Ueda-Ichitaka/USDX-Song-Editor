@@ -1,7 +1,8 @@
 //! About me: tests for the repair controller of task P7-07 (plan
 //! sections 8.2, 6.7, 6.8, 6.11). The controller holds the repair mode
-//! (anchor, block, tap), the anchors with their pinned times, the end
-//! pin, the block range and times, and the tap session of the tap mode;
+//! (anchor, block, tap, shift #GAP), the anchors with their pinned times, the end
+//! pin, the block range and times, the tap session of the tap mode and
+//! the shift #GAP range and first-note time (round R-11);
 //! `preview` computes the patch the UI ghosts, `apply` commits exactly
 //! that patch as one history step (so preview equals what apply
 //! commits), `cancel` clears the pending preview and leaves the document
@@ -14,6 +15,7 @@ use tempfile::TempDir;
 use usdx_edit::EditError;
 use usdx_edit::anchors_export::{AnchorEntry, render};
 use usdx_edit::block::{Follow, block_transform};
+use usdx_edit::gap_shift::{plan_shift, shift_patch};
 use usdx_edit::patch::{Patch, RowOp};
 use usdx_edit::retime::{Anchor, Lengths, Outside, Pin, StretchOptions, anchor_stretch};
 use usdx_format::bytes::decode;
@@ -449,4 +451,112 @@ fn applying_a_plan_that_changes_nothing_adds_no_undo_step() {
         .expect("the empty plan is no error");
     assert!(!loaded.history.is_dirty());
     assert_eq!(loaded.history.undo_label(), None);
+}
+
+// ---- The shift #GAP mode (round R-11, UI_SPEC 4.12) ----
+
+#[test]
+fn shift_mode_previews_the_gap_shift() {
+    let (_dir, doc, song) = loaded();
+    let mut repair = RepairController::new();
+    repair.set_mode(RepairMode::Shift);
+    repair.set_shift_range(0, 2, 0);
+    repair.set_shift_target(Some(100.0));
+    let patch = shift_patch(&doc, &song, 0, 0..3, 100.0).expect("the shift plans");
+    assert_eq!(
+        repair.preview(&doc, &song, 0).expect("the preview plans"),
+        &patch,
+        "the shift mode's preview is the shift's patch"
+    );
+    assert!(repair.has_preview());
+}
+
+#[test]
+fn shift_mode_without_a_first_note_time_has_no_preview() {
+    let (_dir, doc, song) = loaded();
+    let mut repair = RepairController::new();
+    repair.set_mode(RepairMode::Shift);
+    repair.set_shift_range(0, 2, 0);
+    repair
+        .preview(&doc, &song, 0)
+        .expect("an unset anchor is no error");
+    assert!(!repair.has_preview());
+    assert_eq!(repair.shift_plan(&doc, &song), None);
+}
+
+#[test]
+fn shift_mode_without_a_range_is_refused() {
+    let (_dir, doc, song) = loaded();
+    let mut repair = RepairController::new();
+    repair.set_mode(RepairMode::Shift);
+    repair.set_shift_target(Some(100.0));
+    assert!(matches!(
+        repair.preview(&doc, &song, 0),
+        Err(EditError::StalePatch(_))
+    ));
+}
+
+#[test]
+fn a_new_first_line_clears_the_shift_anchor_and_a_new_last_line_keeps_it() {
+    let mut repair = RepairController::new();
+    repair.set_shift_range(0, 2, 0);
+    repair.set_shift_target(Some(100.0));
+    repair.set_shift_range(0, 1, 0);
+    assert_eq!(repair.shift_target(), Some(100.0), "the anchor line stays");
+    assert_eq!(repair.shift_range(), Some(&(0..2)));
+    assert_eq!(repair.shift_voice(), Some(0));
+    repair.set_shift_range(1, 1, 0);
+    assert_eq!(repair.shift_target(), None, "the anchor line changed");
+    repair.set_shift_target(Some(900.0));
+    repair.set_shift_range(1, 2, 1);
+    assert_eq!(repair.shift_target(), None, "another voice is another line");
+}
+
+#[test]
+fn shift_plan_reports_the_planned_shift() {
+    let (_dir, doc, song) = loaded();
+    let mut repair = RepairController::new();
+    repair.set_shift_range(0, 2, 0);
+    repair.set_shift_target(Some(100.0));
+    let expected = plan_shift(&doc, &song, 0, 0..3, 100.0).expect("the shift plans");
+    assert_eq!(repair.shift_plan(&doc, &song), Some(Ok(expected)));
+}
+
+#[test]
+fn shift_apply_commits_the_gap_as_one_undo_step() {
+    let (_dir, mut loaded) = loaded_song();
+    let mut repair = RepairController::new();
+    repair.set_mode(RepairMode::Shift);
+    repair.set_shift_range(0, 2, 0);
+    repair.set_shift_target(Some(125.0));
+    repair.apply(&mut loaded, 0).expect("the apply commits");
+    assert_eq!(loaded.song.timing.expect("timed").gap_ms, 125.0);
+    assert_eq!(
+        note_starts(&loaded.document),
+        vec![0, 4, 8, 12, 16, 20, 24, 28, 32]
+    );
+    assert_eq!(loaded.history.undo_label(), Some("Shift #GAP"));
+}
+
+#[test]
+fn clearing_the_shift_anchor_clears_the_preview() {
+    let (_dir, doc, song) = loaded();
+    let mut repair = RepairController::new();
+    repair.set_mode(RepairMode::Shift);
+    repair.set_shift_range(0, 2, 0);
+    repair.set_shift_target(Some(100.0));
+    repair.preview(&doc, &song, 0).expect("the preview plans");
+    repair.set_shift_target(None);
+    assert!(!repair.has_preview());
+    assert_eq!(repair.shift_target(), None);
+}
+
+#[test]
+fn forget_shift_drops_the_range_and_the_first_note_time() {
+    let mut repair = RepairController::new();
+    repair.set_shift_range(0, 2, 0);
+    repair.set_shift_target(Some(100.0));
+    repair.forget_shift();
+    assert_eq!(repair.shift_range(), None);
+    assert_eq!(repair.shift_target(), None);
 }

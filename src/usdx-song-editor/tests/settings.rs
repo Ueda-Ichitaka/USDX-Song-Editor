@@ -7,13 +7,15 @@
 //! the recent songs and the window size, that the real settings path
 //! lives in the application's config folder, and that the Settings page's
 //! one way to change a value by its key (`set_value`) validates the type
-//! and the range and lists every page value (`values`, task P8-03).
+//! and the range and lists every page value (`values`, task P8-03),
+//! including the waveform lane's own track (`waveform_track`, which follows
+//! the playback by default).
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use usdx_song_editor::controller::settings::{
     AnalysisThresholds, HealthThresholds, RecentFile, SettingError, SettingValue, Settings,
-    TrackDefault,
+    TrackDefault, WaveformTrack,
 };
 
 /// a settings value with every field off its default.
@@ -26,6 +28,7 @@ fn non_default() -> Settings {
         default_track: TrackDefault::Mix,
         autoplay: true,
         follow_playhead: true,
+        waveform_track: WaveformTrack::Vocals,
         health: HealthThresholds {
             rate_warn: 8.0,
             rate_bad: 11.0,
@@ -58,6 +61,11 @@ fn the_defaults_match_the_ui_spec() {
     assert!(
         !settings.follow_playhead,
         "Follow Playhead is off by default"
+    );
+    assert_eq!(
+        settings.waveform_track,
+        WaveformTrack::Playback,
+        "the waveform lane follows the playback by default"
     );
     assert_eq!(
         settings.health,
@@ -284,6 +292,7 @@ fn set_value_changes_every_page_value() {
         ("line_padding_s", SettingValue::Number(0.8)),
         ("autoplay", SettingValue::Flag(true)),
         ("follow_playhead", SettingValue::Flag(true)),
+        ("waveform_track", SettingValue::Text("vocals".into())),
         ("latency_ms", SettingValue::Number(120.0)),
         ("preroll_s", SettingValue::Number(4.5)),
         ("tap_speed", SettingValue::Number(0.75)),
@@ -301,6 +310,7 @@ fn set_value_changes_every_page_value() {
     assert_eq!(settings.line_padding_s, 0.8);
     assert!(settings.autoplay);
     assert!(settings.follow_playhead);
+    assert_eq!(settings.waveform_track, WaveformTrack::Vocals);
     assert_eq!(settings.latency_ms, 120);
     assert_eq!(settings.preroll_s, 4.5);
     assert_eq!(settings.tap_speed, 0.75);
@@ -384,6 +394,7 @@ fn values_lists_every_page_value_and_round_trips() {
             "line_padding_s",
             "autoplay",
             "follow_playhead",
+            "waveform_track",
             "latency_ms",
             "preroll_s",
             "tap_speed",
@@ -398,6 +409,7 @@ fn values_lists_every_page_value_and_round_trips() {
     assert!(values.contains(&("default_track", SettingValue::Text("mix".into()))));
     assert!(values.contains(&("latency_ms", SettingValue::Number(120.0))));
     assert!(values.contains(&("follow_playhead", SettingValue::Flag(true))));
+    assert!(values.contains(&("waveform_track", SettingValue::Text("vocals".into()))));
     // The values outside the page come over as they are.
     let mut copy = Settings {
         recent_files: settings.recent_files.clone(),
@@ -417,4 +429,46 @@ fn restore_defaults_turns_follow_playhead_off() {
     let mut settings = non_default();
     settings.restore_defaults();
     assert!(!settings.follow_playhead);
+}
+
+/// The waveform lane's track takes the four choices by their text and
+/// refuses others; restoring the defaults makes it follow the playback
+/// again (user decision 2026-12-15).
+#[test]
+fn the_waveform_track_takes_its_four_choices() {
+    let mut settings = Settings::default();
+    for (text, track) in [
+        ("mix", WaveformTrack::Mix),
+        ("vocals", WaveformTrack::Vocals),
+        ("instrumental", WaveformTrack::Instrumental),
+        ("playback", WaveformTrack::Playback),
+    ] {
+        assert_eq!(
+            settings.set_value("waveform_track", SettingValue::Text(text.into())),
+            Ok(())
+        );
+        assert_eq!(settings.waveform_track, track, "{text}");
+    }
+    assert_eq!(
+        settings.set_value("waveform_track", SettingValue::Text("drums".into())),
+        Err(SettingError::UnknownChoice("drums".into()))
+    );
+    assert_eq!(
+        settings.set_value("waveform_track", SettingValue::Flag(true)),
+        Err(SettingError::WrongKind("waveform_track".into()))
+    );
+    settings.waveform_track = WaveformTrack::Vocals;
+    settings.restore_defaults();
+    assert_eq!(settings.waveform_track, WaveformTrack::Playback);
+}
+
+/// A stored waveform track survives the save and load round trip.
+#[test]
+fn the_waveform_track_round_trips_through_toml() {
+    let settings = Settings {
+        waveform_track: WaveformTrack::Instrumental,
+        ..Settings::default()
+    };
+    let loaded = Settings::from_toml(&settings.to_toml()).expect("the text parses");
+    assert_eq!(loaded.waveform_track, WaveformTrack::Instrumental);
 }

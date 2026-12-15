@@ -336,6 +336,79 @@ QString usdx_open_demo_repair_fault(const QQmlApplicationEngine &engine, bool bl
     return summary;
 }
 
+QString usdx_open_demo_gap_shift(const QQmlApplicationEngine &engine, int variant) {
+    const auto roots = engine.rootObjects();
+    if (roots.isEmpty()) {
+        return {};
+    }
+    QObject *const root = roots.first();
+    QObject *const document = root->property("songDocument").value<QObject *>();
+    QObject *const repair = root->property("repair").value<QObject *>();
+    QObject *const player = root->property("player").value<QObject *>();
+    if (document == nullptr || repair == nullptr || player == nullptr) {
+        return {};
+    }
+    const int lines = document->property("lineCount").toInt();
+    if (lines < 2) {
+        return {};
+    }
+    QMetaObject::invokeMethod(document, "goToLine", Q_ARG(int, 0));
+    if (!QMetaObject::invokeMethod(root, "showRepairPage")) {
+        return {};
+    }
+    QMetaObject::invokeMethod(repair, "setMode", Q_ARG(int, 3));
+    auto state = [&]() { return repair->property("shiftState").toMap(); };
+    const int voiceLast = state().value(QStringLiteral("voiceLast")).toInt();
+    const double original = state().value(QStringLiteral("oldFirstMs")).toDouble();
+    // The fault: #GAP 817 ms off, earlier when the first note leaves room,
+    // later otherwise.
+    const double fault = original >= 817.0 ? -817.0 : 817.0;
+    QMetaObject::invokeMethod(repair, "setShiftTarget", Q_ARG(double, original + fault));
+    bool applied = false;
+    QMetaObject::invokeMethod(repair, "apply", Q_RETURN_ARG(bool, applied));
+    if (!applied) {
+        return {};
+    }
+    QString summary;
+    if (variant == 0) {
+        QMetaObject::invokeMethod(repair, "setShiftTarget", Q_ARG(double, -1.0));
+        QMetaObject::invokeMethod(player, "seekMs", Q_ARG(double, original + fault + 590.0));
+        summary = QStringLiteral("gap shift demo: start, lines 1-%1, first note unset")
+                      .arg(voiceLast + 1);
+    } else if (variant == 1) {
+        QMetaObject::invokeMethod(repair, "setShiftTarget", Q_ARG(double, original));
+        const QVariantMap shift = state();
+        summary = QStringLiteral("gap shift demo: whole, lines 1-%1, #GAP %2 -> %3")
+                      .arg(voiceLast + 1)
+                      .arg(shift.value(QStringLiteral("oldGapMs")).toDouble())
+                      .arg(shift.value(QStringLiteral("newGapMs")).toDouble());
+    } else {
+        // The range ends at line 22 on a long song, before the last line
+        // otherwise; the end handle is shown mid-drag over its last line.
+        const int last = lines >= 24 ? 21 : std::max(0, lines - 2);
+        QMetaObject::invokeMethod(repair, "setShiftRange", Q_ARG(int, 0), Q_ARG(int, last));
+        QMetaObject::invokeMethod(repair, "setShiftTarget", Q_ARG(double, original));
+        QMetaObject::invokeMethod(document, "goToLine", Q_ARG(int, last));
+        QObject *const page = root->findChild<QObject *>(QStringLiteral("repairPage"));
+        const QVariantList overview = repair->property("overviewLines").toList();
+        if (page != nullptr && last < overview.size()) {
+            const QVariantMap entry = overview[last].toMap();
+            const double start = entry.value(QStringLiteral("startMs")).toDouble();
+            const double end = entry.value(QStringLiteral("endMs")).toDouble();
+            page->setProperty("dragHandle", 2);
+            page->setProperty("dragLine", last);
+            page->setProperty("pointerMs", start + (end - start) * 0.5);
+        }
+        const QVariantMap shift = state();
+        summary = QStringLiteral("gap shift demo: range, lines 1-%1, beats %2")
+                      .arg(shift.value(QStringLiteral("last")).toInt() + 1)
+                      .arg(shift.value(QStringLiteral("beats")).toLongLong());
+    }
+    summary += repair->property("hasPreview").toBool() ? QStringLiteral(", preview yes")
+                                                       : QStringLiteral(", preview no");
+    return summary;
+}
+
 QString usdx_open_demo_tap_along(const QQmlApplicationEngine &engine) {
     if (usdx_open_demo_repair_fault(engine, false).isEmpty()) {
         return {};

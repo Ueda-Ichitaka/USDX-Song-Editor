@@ -114,6 +114,14 @@ Rectangle {
 
     // Whether Follow Playhead is on (the remembered setting, task P8-03)
     // and the sheet follows now: the audio plays and no seek press holds it.
+    // The track the waveform lane shows: the playing one, or the
+    // Waveform setting's fixed track (user decision 2026-12-15); filePath
+    // and the setting take part so a new song or choice re-reads it.
+    readonly property int laneTrack:
+        root.document !== null && root.document.filePath.length >= 0
+        && root.document.settingValues.waveform_track !== undefined
+        ? root.document.laneTrack(root.player ? root.player.track : 0) : 0
+
     readonly property bool followPlayhead: root.document !== null
                                            && root.document.settingValues.follow_playhead === true
     readonly property bool following: root.followPlayhead && root.player !== null
@@ -206,11 +214,12 @@ Rectangle {
         songEndBeat: root.document ? root.document.songEndBeat : 0
         endMarkMs: root.document ? root.document.endMs : -1
         audioEndMs: root.player ? root.player.durationMs : 0
-        // The selected track draws the waveform, the vocals track the
-        // activity (UI_SPEC 3.7). filePath takes part so a new song re-reads
-        // the paths.
+        // The lane's track draws the waveform (the playing one, or the
+        // Waveform setting's fixed track), the vocals track the activity
+        // (UI_SPEC 3.7). filePath and the setting take part so a new song or
+        // a new choice re-reads the paths.
         audioPath: root.songOpen && root.document.filePath.length > 0
-                   ? root.document.audioPath(root.player ? root.player.track : 0) : ""
+                   ? root.document.audioPath(root.laneTrack) : ""
         vocalsPath: root.songOpen && root.document.filePath.length > 0
                     ? root.document.audioPath(1) : ""
         // The settings' margin above the noise floor for the activity
@@ -227,7 +236,7 @@ Rectangle {
         activityHeight: metrics.activityLaneHeight
         showLyricsLane: true
         lyricsLabel: !lyricsEditButton.visible
-        trackName: [qsTr("Mix"), qsTr("Vocals"), qsTr("Instr.")][root.player ? root.player.track : 0]
+        trackName: [qsTr("Mix"), qsTr("Vocals"), qsTr("Instr.")][root.laneTrack]
         // The theme colours (UI_SPEC 2.3); the grid lines interpolate
         // between the view background and text.
         viewBackgroundColor: root.Kirigami.Theme.backgroundColor

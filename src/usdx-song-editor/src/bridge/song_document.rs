@@ -973,6 +973,13 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "audioPath"]
         fn audio_path(self: &SongDocument, track: i32) -> QString;
+
+        /// Return the track the waveform lane shows while `playing` plays:
+        /// the Waveform setting's fixed track while the song has its file,
+        /// else the playing track (user decision 2026-12-15).
+        #[qinvokable]
+        #[cxx_name = "laneTrack"]
+        fn lane_track(self: &SongDocument, playing: i32) -> i32;
     }
 
     extern "RustQt" {
@@ -1143,6 +1150,13 @@ pub mod qobject {
         #[qproperty(f64, block_new_start_ms, cxx_name = "blockNewStartMs")]
         #[qproperty(f64, block_new_end_ms, cxx_name = "blockNewEndMs")]
         #[qproperty(i32, follow, READ, WRITE = set_follow, NOTIFY)]
+        // The shift #GAP mode's state (UI_SPEC 4.12) as one hash: first,
+        // last, voiceFirst, voiceLast (global 0-based lines, -1 absent),
+        // wholeSong, anchorText, oldFirstMs, targetMs (-1 unset),
+        // wantedMs, appliedMs, kind (-1 no plan, 0 #GAP, 1 beats),
+        // oldGapMs, newGapMs, beats, neighbourLine, neighbourGapMs,
+        // rangeStartMs, rangeEndMs and error.
+        #[qproperty(QVariant, shift_state, cxx_name = "shiftState")]
         type Repair = super::RepairRust;
     }
 
@@ -1156,6 +1170,8 @@ pub mod qobject {
         Block,
         /// Tap-along.
         Tap,
+        /// Shift #GAP.
+        Shift,
     }
 
     extern "RustQt" {
@@ -1165,7 +1181,22 @@ pub mod qobject {
         #[cxx_name = "pinCurrentLineAt"]
         fn pin_current_line_at(self: Pin<&mut Repair>, ms: f64);
 
-        /// Switch the repair mode (0 anchor, 1 block, 2 tap); doubles
+        /// Select the shift mode's lines (the lines pane's global
+        /// numbering); both must belong to the same voice, otherwise the
+        /// call is a silent no-op. A new first line clears the first
+        /// note's new time.
+        #[qinvokable]
+        #[cxx_name = "setShiftRange"]
+        fn set_shift_range(self: Pin<&mut Repair>, first: i32, last: i32);
+
+        /// Set the new start of the shift range's first note in audio
+        /// milliseconds (the A key, the pin button, the flag drag); a
+        /// negative value clears it.
+        #[qinvokable]
+        #[cxx_name = "setShiftTarget"]
+        fn set_shift_target(self: Pin<&mut Repair>, ms: f64);
+
+        /// Switch the repair mode (0 anchor, 1 block, 2 tap, 3 shift); doubles
         /// as the WRITE setter of the mode property. The pending state
         /// of the other mode keeps, the preview recomputes.
         #[qinvokable]
@@ -1526,6 +1557,7 @@ pub struct RepairRust {
     pub(crate) block_new_start_ms: f64,
     pub(crate) block_new_end_ms: f64,
     pub(crate) follow: i32,
+    pub(crate) shift_state: QVariant,
 }
 
 impl Default for RepairRust {
@@ -1565,6 +1597,9 @@ impl Default for RepairRust {
             block_new_start_ms: -1.0,
             block_new_end_ms: -1.0,
             follow: 1,
+            shift_state: crate::bridge::repair::shift_state_variant(
+                &crate::bridge::repair::ShiftState::default(),
+            ),
         }
     }
 }
@@ -3264,6 +3299,20 @@ impl qobject::SongDocument {
             .unwrap_or_default()
     }
 
+    /// lane_track picks the waveform lane's track from the setting and the
+    /// song's audio files.
+    pub fn lane_track(&self, playing: i32) -> i32 {
+        let rust = self.rust();
+        let has = |kind| shell::track_path(&rust.controller, kind).is_some();
+        crate::bridge::player::lane_track(
+            rust.editor_settings().waveform_track,
+            playing,
+            has(shell::TrackKind::Mix),
+            has(shell::TrackKind::Vocals),
+            has(shell::TrackKind::Instrumental),
+        )
+    }
+
     /// open_path loads the song at the path and reports the outcome.
     fn open_path(mut self: Pin<&mut Self>, path: &Path) -> bool {
         let result = self.as_mut().rust_mut().get_mut().controller.open(path);
@@ -3280,6 +3329,8 @@ impl qobject::SongDocument {
                     rust.recents_stale = true;
                     rust.vocal_activity = cached_vocal_activity(&rust.controller, &rust.settings);
                     rust.audio_end_ms = probed_audio_end(&rust.controller);
+                    // The shift mode's range named the old song's lines.
+                    rust.repair.forget_shift();
                 }
                 self.as_mut().refresh();
                 self.as_mut().song_loaded();

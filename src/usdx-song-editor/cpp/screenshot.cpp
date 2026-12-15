@@ -470,3 +470,21 @@ QString usdx_open_demo_shortcuts(const QQmlApplicationEngine &engine) {
         .arg(page->property("groupCount").toInt())
         .arg(page->property("entryCount").toInt());
 }
+
+QString usdx_open_demo_settings(const QQmlApplicationEngine &engine) {
+    const auto roots = engine.rootObjects();
+    if (roots.isEmpty()) {
+        return {};
+    }
+    QObject *const root = roots.first();
+    if (!QMetaObject::invokeMethod(root, "showSettingsPage")) {
+        return {};
+    }
+    QObject *const page = root->property("settingsPageItem").value<QObject *>();
+    QObject *const document = root->property("songDocument").value<QObject *>();
+    if (page == nullptr || document == nullptr) {
+        return {};
+    }
+    return QStringLiteral("settings demo: %1 values")
+        .arg(document->property("settingValues").toMap().size());
+}

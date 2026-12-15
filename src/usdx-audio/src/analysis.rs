@@ -3,8 +3,9 @@
 //! file once through GStreamer into 22050 Hz mono samples, folds them into
 //! min/max/rms peak buckets for the waveform view, and derives a vocal
 //! activity curve (RMS dBFS per window, noise floor at the 10th percentile,
-//! active above floor + 12 dB, gaps shorter than 100 ms closed) for the
-//! sheet background. Results go through the versioned cache in cache.rs, so
+//! active above floor + 12 dB by default, gaps shorter than 100 ms closed)
+//! for the sheet background; activity_from_peaks recomputes it from the
+//! levels at another margin. Results go through the versioned cache in cache.rs, so
 //! a song is decoded only once per file version.
 
 use std::path::Path;
@@ -22,8 +23,9 @@ const ANALYSIS_RATE: i32 = 22050;
 /// Levels below this dBFS count as digital silence (0.0 rms).
 const SILENCE_DB: f32 = -140.0;
 /// A window is active when its dBFS level is above the noise floor plus
-/// this many dB.
-const ACTIVE_OVER_FLOOR_DB: f32 = 12.0;
+/// this many dB, unless the caller asks for another margin
+/// (activity_from_peaks, the Settings page of the editor).
+pub const DEFAULT_ACTIVE_OVER_FLOOR_DB: f32 = 12.0;
 
 /// The waveform peaks of one audio file: min, max and rms level per bucket.
 #[derive(Debug, Clone, PartialEq)]
@@ -146,11 +148,18 @@ fn rms_to_db(rms: f32) -> f32 {
     }
 }
 
+/// activity_from_peaks derives the vocal activity from the levels of an
+/// analysis with a margin of `over_floor_db` above the noise floor; the
+/// levels are cached, so a changed margin needs no new decoding.
+pub fn activity_from_peaks(peaks: &Peaks, over_floor_db: f32) -> Activity {
+    compute_activity(&peaks.rms, peaks.bucket_ms, over_floor_db)
+}
+
 /// Derives the vocal activity from the per-bucket rms levels: one window per
 /// two buckets, the noise floor at the 10th percentile, active above the
-/// floor plus 12 dB, and gaps shorter than 100 ms between active passages
-/// closed.
-fn compute_activity(rms: &[f32], bucket_ms: f64) -> Activity {
+/// floor plus `over_floor_db`, and gaps shorter than 100 ms between active
+/// passages closed.
+fn compute_activity(rms: &[f32], bucket_ms: f64, over_floor_db: f32) -> Activity {
     let window_ms = 2.0 * bucket_ms;
     let mut window_db = Vec::with_capacity(rms.len().div_ceil(2));
     for window in rms.chunks(2) {
@@ -170,7 +179,7 @@ fn compute_activity(rms: &[f32], bucket_ms: f64) -> Activity {
     };
     let mut active: Vec<bool> = window_db
         .iter()
-        .map(|db| *db > floor_db + ACTIVE_OVER_FLOOR_DB)
+        .map(|db| *db > floor_db + over_floor_db)
         .collect();
     // Close inactive runs shorter than 100 ms that sit between two active
     // passages; leading and trailing silence stays inactive.
@@ -357,7 +366,7 @@ pub fn analyze(
         return Err(AudioError::Cancelled);
     }
     let peaks = fold.finish();
-    let activity = compute_activity(&peaks.rms, bucket_ms);
+    let activity = compute_activity(&peaks.rms, bucket_ms, DEFAULT_ACTIVE_OVER_FLOOR_DB);
     cache::store(path, bucket_ms, &peaks, &activity);
     Ok((peaks, activity))
 }
@@ -488,6 +497,57 @@ mod tests {
                 "the noise floor is a finite dBFS value"
             );
         }
+    }
+
+    /// The activity recomputed from the analysis' levels at the default
+    /// margin equals the activity the analysis returned (task P8-03).
+    #[test]
+    fn activity_from_peaks_at_the_default_margin_equals_the_analysis() {
+        for (path, _dir) in tone_in_both_formats() {
+            let cancel = AtomicBool::new(false);
+            let (peaks, activity) =
+                analyze(&path, 10.0, &cancel, &|_| {}).expect("the analysis succeeds");
+            assert_eq!(
+                activity_from_peaks(&peaks, DEFAULT_ACTIVE_OVER_FLOOR_DB),
+                activity
+            );
+        }
+    }
+
+    /// A larger margin above the noise floor marks a quieter passage
+    /// inactive and keeps a loud one active (the Settings page's "Vocals
+    /// count as heard above the noise floor by", task P8-03).
+    #[test]
+    fn a_larger_margin_marks_a_quiet_passage_inactive() {
+        // 40 buckets of 10 ms: 20 at the floor (-60 dBFS), 10 quiet
+        // (about -45 dBFS, 15 dB over the floor), 10 loud (-20 dBFS).
+        let mut rms = vec![0.001_f32; 20];
+        rms.extend(vec![0.0056_f32; 10]);
+        rms.extend(vec![0.1_f32; 10]);
+        let peaks = Peaks {
+            bucket_ms: 10.0,
+            min: vec![0.0; rms.len()],
+            max: vec![0.0; rms.len()],
+            rms,
+        };
+        let quiet = 12; // window index of the quiet passage (2 buckets each)
+        let loud = 17;
+        let at_12 = activity_from_peaks(&peaks, 12.0);
+        assert!(
+            at_12.active[quiet],
+            "15 dB over the floor counts at a 12 dB margin"
+        );
+        assert!(at_12.active[loud]);
+        let at_20 = activity_from_peaks(&peaks, 20.0);
+        assert!(
+            !at_20.active[quiet],
+            "15 dB over the floor does not count at 20 dB"
+        );
+        assert!(at_20.active[loud], "40 dB over the floor counts at 20 dB");
+        assert_eq!(
+            at_12.floor_db, at_20.floor_db,
+            "the floor itself does not move"
+        );
     }
 
     /// Plan test 3: cancel stops within 200 ms - once before the analysis

@@ -18,9 +18,11 @@
 // middle drag pans, and a visible horizontal scrollbar (recorded spec
 // deviation, user decision 2026-11-15) spans the scroll bounds: 0:00 to the
 // song or audio end plus 2 s (user decision 2026-11-15). The area after
-// #END is shaded with a button that removes #END, the playhead carries the
-// "End song here" button in the ruler while paused, and showMs scrolls a
-// time into view for the song start and end jumps. Shift+drag on empty
+// #END is shaded with a button that removes #END (the song is ended at the
+// playhead from the main menu, user decision 2026-12-14), and showMs
+// scrolls a time into view for the song start and end jumps. While Follow
+// Playhead is on and the audio plays, followPlayheadMs keeps the playhead a
+// third into the view at an unchanged zoom; a seek press holds it. Shift+drag on empty
 // space of the pitch rows draws a new note, and while the toolbar's Add note
 // is checked a press anywhere on the pitch rows places one (round R-07);
 // both commit through insertNoteAt. The sheet
@@ -110,6 +112,21 @@ Rectangle {
     // does not move under the pointer.
     readonly property bool seeking: rulerSeek.pressed || waveformSeek.pressed
 
+    // Whether Follow Playhead is on (the remembered setting, task P8-03)
+    // and the sheet follows now: the audio plays and no seek press holds it.
+    readonly property bool followPlayhead: root.document !== null
+                                           && root.document.settingValues.follow_playhead === true
+    readonly property bool following: root.followPlayhead && root.player !== null
+                                      && root.player.playing && !root.seeking
+
+    // followPlayheadMs scrolls the playback position a third into the
+    // view while the sheet follows (EditorPage's playback frames call it).
+    function followPlayheadMs(ms: real) {
+        if (root.following) {
+            sheet.followPlayheadMs(ms);
+        }
+    }
+
     // seekTo moves the playback to the time under a sheet x (the ruler and
     // the waveform lanes, UI_SPEC 3.4 and user decision 2026-11-15).
     function seekTo(sheetX: real) {
@@ -196,6 +213,11 @@ Rectangle {
                    ? root.document.audioPath(root.player ? root.player.track : 0) : ""
         vocalsPath: root.songOpen && root.document.filePath.length > 0
                     ? root.document.audioPath(1) : ""
+        // The settings' margin above the noise floor for the activity
+        // lane, and the zoom held while the sheet follows the playhead.
+        activityMarginDb: root.document && root.document.settingValues["analysis.activity_floor_db"] !== undefined
+                          ? root.document.settingValues["analysis.activity_floor_db"] : 0
+        holdZoom: root.following
         // The lane stack and the gutter (UI_SPEC 3.1).
         gutterWidth: metrics.sheetGutterWidth
         rulerHeight: metrics.sheetRulerHeight
@@ -934,29 +956,6 @@ Rectangle {
                         y: playhead.height
                     }
                 }
-            }
-
-            // "End song here" (user decision 2026-11-15) rides the playhead
-            // in the ruler, right of the triangle: it writes #END at the
-            // playhead and removes the notes after it (one undo step).
-            QQC2.ToolButton {
-                objectName: "endSongButton"
-                x: 8
-                y: 0
-                width: sheet.rulerHeight
-                height: sheet.rulerHeight
-                padding: 2
-                icon.name: "edit-cut"
-                icon.width: Kirigami.Units.iconSizes.small
-                icon.height: Kirigami.Units.iconSizes.small
-                text: qsTr("End song here")
-                display: QQC2.AbstractButton.IconOnly
-                visible: root.document !== null && !root.document.readOnly
-                         && root.player !== null && !root.player.playing
-                         && root.player.positionMs > 0
-                onClicked: root.document.endSongAt(root.player.positionMs)
-                QQC2.ToolTip.text: qsTr("End the song here: sets #END at the playhead and deletes the notes after it")
-                QQC2.ToolTip.visible: hovered
             }
 
             Canvas {

@@ -8,6 +8,8 @@
 // remembers the window size, checks the file on disk when the window becomes
 // active again, and accepts .txt drops on the window. The About, Repair and
 // Tap-along pages are created once and pushed onto the page stack as items.
+// The Export anchors dialog (UI_SPEC 5.5) belongs to the window, so the main
+// menu opens it over any page and the repair page's button uses the same one.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -215,6 +217,7 @@ Kirigami.ApplicationWindow {
     // ready for the next push.
     property Item aboutPageItem: null
     property Item shortcutsPageItem: null
+    property Item settingsPageItem: null
     property Item repairPageItem: null
     property Item tapAlongPageItem: null
 
@@ -242,6 +245,17 @@ Kirigami.ApplicationWindow {
             });
         }
         root.pushPageItem(root.shortcutsPageItem);
+    }
+
+    // showSettingsPage opens the Settings page (UI_SPEC 4.10), created once.
+    function showSettingsPage() {
+        if (!root.settingsPageItem) {
+            root.settingsPageItem = settingsPageComponent.createObject(root.contentItem, {
+                visible: false,
+                document: root.songDocument
+            });
+        }
+        root.pushPageItem(root.settingsPageItem);
     }
 
     // Ctrl+? opens the Keyboard Shortcuts page; F1 is the main menu
@@ -358,6 +372,24 @@ Kirigami.ApplicationWindow {
         }
         function onEditRefused(message) {
             root.showPassiveNotification(message, 4000);
+        }
+    }
+
+    // The Export anchors dialog (UI_SPEC 5.5), opened by the main menu and
+    // the repair page's Export anchors.txt button.
+    Usdx.ExportAnchorsDialog {
+        id: exportAnchorsDialog
+
+        objectName: "exportAnchorsDialog"
+        repair: root.repair
+        shell: root
+    }
+
+    // showExportAnchorsDialog opens the Export anchors dialog over the
+    // page on top.
+    function showExportAnchorsDialog() {
+        if (root.songDocument.canExportAnchors) {
+            exportAnchorsDialog.openDialog();
         }
     }
 
@@ -508,6 +540,12 @@ Kirigami.ApplicationWindow {
         id: shortcutsPageComponent
 
         Usdx.KeyboardShortcutsPage {}
+    }
+
+    Component {
+        id: settingsPageComponent
+
+        Usdx.SettingsPage {}
     }
 
     Component {

@@ -3,8 +3,9 @@
 //! under the user's cache directory, keyed by a hash of the canonical file
 //! path, size and mtime, in a simple versioned binary layout. A corrupt or
 //! old-version cache file is ignored and rewritten, so an analysis only ever
-//! has to run once per file version. `cached_activity` hands the stored vocal
-//! activity to the editor's line health.
+//! has to run once per file version. `cached_activity` hands the vocal
+//! activity to the editor's line health, recomputed from the cached levels
+//! when the margin above the noise floor differs from the default.
 
 use std::fs;
 use std::io::Read;
@@ -102,10 +103,17 @@ fn read_f32_array(cursor: &mut impl Read, count: u64) -> Option<Vec<f32>> {
 
 /// cached_activity returns the vocal activity of an audio file from the
 /// cache, when a valid current-version cache file with the bucket length
-/// exists; the editor's line health reads it for the #VOCALS track (task
-/// P7-09) without running the analysis again.
-pub fn cached_activity(path: &Path, bucket_ms: f64) -> Option<Activity> {
-    load(path, bucket_ms).map(|(_, activity)| activity)
+/// exists, at a margin of `over_floor_db` above the noise floor (computed
+/// from the cached levels); the editor's line health reads it for the
+/// #VOCALS track (task P7-09) without running the analysis again.
+pub fn cached_activity(path: &Path, bucket_ms: f64, over_floor_db: f32) -> Option<Activity> {
+    load(path, bucket_ms).map(|(peaks, activity)| {
+        if over_floor_db == crate::analysis::DEFAULT_ACTIVE_OVER_FLOOR_DB {
+            activity
+        } else {
+            crate::analysis::activity_from_peaks(&peaks, over_floor_db)
+        }
+    })
 }
 
 /// Loads the cached analysis of an audio file, when a valid current-version
@@ -229,11 +237,24 @@ mod tests {
         let dir = tempfile::tempdir().expect("the temporary directory is created");
         let path = dir.path().join("tone.opus");
         testmedia::tone_opus(&path).expect("the test tone is generated");
-        assert_eq!(cached_activity(&path, 10.0), None, "nothing analysed yet");
-        let (_, activity) =
+        assert_eq!(
+            cached_activity(&path, 10.0, 12.0),
+            None,
+            "nothing analysed yet"
+        );
+        let (peaks, activity) =
             analyze(&path, 10.0, &no_cancel(), &|_| {}).expect("the analysis succeeds");
-        assert_eq!(cached_activity(&path, 10.0), Some(activity));
-        assert_eq!(cached_activity(&path, 20.0), None, "another bucket length");
+        assert_eq!(cached_activity(&path, 10.0, 12.0), Some(activity));
+        assert_eq!(
+            cached_activity(&path, 20.0, 12.0),
+            None,
+            "another bucket length"
+        );
+        // Another margin recomputes the activity from the cached levels.
+        assert_eq!(
+            cached_activity(&path, 10.0, 30.0),
+            Some(crate::analysis::activity_from_peaks(&peaks, 30.0))
+        );
     }
 
     /// Plan test 5: a changed mtime invalidates the cache - the analysis

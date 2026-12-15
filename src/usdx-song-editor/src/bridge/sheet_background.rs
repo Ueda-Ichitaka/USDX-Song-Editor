@@ -29,7 +29,10 @@
 //! analysis on worker threads (`impl Threading`, cancelled when no longer
 //! needed) and reports the lane status, the progress and whether the
 //! activity lane has data, so the QML overlays show "Reading the
-//! waveform…", "No audio" and the no-vocals note. The theme colours, fonts
+//! waveform…", "No audio" and the no-vocals note. The activity follows the
+//! margin above the noise floor of the settings (activityMarginDb, task
+//! P8-03), and Follow Playhead scrolls through followPlayheadMs while
+//! holdZoom keeps the zoom against the line refits. The theme colours, fonts
 //! and lane heights come from QML (Palette.qml, Metrics.qml, the theme), so
 //! the item follows the theme.
 
@@ -284,6 +287,14 @@ pub mod qobject {
         #[qproperty(f64, analysis_progress, cxx_name = "analysisProgress")]
         #[qproperty(bool, show_activity, cxx_name = "showActivity")]
         #[qproperty(QString, analysis_error, cxx_name = "analysisError")]
+        // The margin above the noise floor at which the vocals count as
+        // heard (the Settings page, task P8-03); 0 keeps the analysis'
+        // default. A change recomputes the activity from the levels.
+        #[qproperty(f64, activity_margin_db, cxx_name = "activityMarginDb")]
+        // While true (Follow Playhead during playback, task P8-03) a new
+        // view range moves nothing and keeps the zoom; followPlayheadMs
+        // does the scrolling.
+        #[qproperty(bool, hold_zoom, cxx_name = "holdZoom")]
         type SheetBackground = super::SheetBackgroundRust;
 
         /// Paint the lanes; QQuickPaintedItem calls it on every update().
@@ -334,6 +345,12 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "scrollToBeat"]
         fn scroll_to_beat(self: Pin<&mut Self>, beat: f64);
+
+        /// Scroll so the playback position in ms stands a third of the
+        /// visible width right of the gutter (Follow Playhead).
+        #[qinvokable]
+        #[cxx_name = "followPlayheadMs"]
+        fn follow_playhead_ms(self: Pin<&mut Self>, ms: f64);
 
         /// Recompute the time scroll bounds from the song and audio ends
         /// (user decision 2026-11-15); the end properties call it on change.
@@ -487,6 +504,8 @@ pub struct SheetBackgroundRust {
     analysis_progress: f64,
     show_activity: bool,
     analysis_error: QString,
+    activity_margin_db: f64,
+    hold_zoom: bool,
     lanes: LaneAnalysis,
     cancels: HashMap<u64, Arc<AtomicBool>>,
 }
@@ -634,6 +653,9 @@ impl cxx_qt::Initialize for qobject::SheetBackground {
             .release();
         self.as_mut()
             .on_start_ms_changed(|item| item.sync_view())
+            .release();
+        self.as_mut()
+            .on_activity_margin_db_changed(|item| item.sync_activity_margin())
             .release();
         self.as_mut()
             .on_end_ms_changed(|item| item.sync_view())
@@ -915,6 +937,7 @@ impl qobject::SheetBackground {
         // ms maps to beats with bpm / 15000.
         let start_beat = (*self.start_ms() - *self.gap_ms()) * bpm / 15000.0;
         let end_beat = (*self.end_ms() - *self.gap_ms()) * bpm / 15000.0;
+        let hold_zoom = *self.hold_zoom();
         let mut rust = self.as_mut().rust_mut();
         rust.viewport.set_size(content_width, size.height());
         if rust
@@ -922,7 +945,11 @@ impl qobject::SheetBackground {
             .stale((start_beat, end_beat), (content_width, size.height()))
         {
             rust.fit_key = FitKey::new((start_beat, end_beat), (content_width, size.height()));
-            rust.viewport.fit_range(start_beat, end_beat);
+            // While Follow Playhead scrolls, a new line's range keeps the
+            // zoom and the scroll position.
+            if !hold_zoom {
+                rust.viewport.fit_range(start_beat, end_beat);
+            }
         }
         let (start, px_per_beat) = (rust.viewport.start_beat, rust.viewport.px_per_beat);
         self.as_mut().set_start_beat(start);
@@ -974,6 +1001,18 @@ impl qobject::SheetBackground {
     /// since the last call.
     pub fn pan_time(mut self: Pin<&mut Self>, dx_px: f64) {
         self.as_mut().rust_mut().viewport.pan_time(dx_px);
+        self.as_mut().publish_viewport();
+    }
+
+    /// follow_playhead_ms scrolls the playback position a third into the
+    /// visible width (Follow Playhead, task P8-03).
+    pub fn follow_playhead_ms(mut self: Pin<&mut Self>, ms: f64) {
+        let bpm = *self.bpm();
+        if bpm <= 0.0 {
+            return;
+        }
+        let beat = (ms - *self.gap_ms()) * bpm / 15000.0;
+        self.as_mut().rust_mut().viewport.follow_playhead(beat);
         self.as_mut().publish_viewport();
     }
 
@@ -1142,6 +1181,19 @@ impl qobject::SheetBackground {
     }
 
     /// job_finished takes a worker's result.
+    /// sync_activity_margin hands the margin to the lane analysis, which
+    /// recomputes the stored activity, and repaints.
+    fn sync_activity_margin(mut self: Pin<&mut Self>) {
+        let margin = *self.activity_margin_db();
+        if margin > 0.0 {
+            self.as_mut()
+                .rust_mut()
+                .lanes
+                .set_activity_margin(margin as f32);
+            self.as_mut().publish();
+        }
+    }
+
     fn job_finished(mut self: Pin<&mut Self>, id: u64, result: Result<(Peaks, Activity), String>) {
         self.as_mut().rust_mut().cancels.remove(&id);
         self.as_mut().rust_mut().lanes.job_finished(id, result);

@@ -6,8 +6,9 @@
 // from a PNG so the tests can assert what was rendered without adding an
 // image-decoding crate, and two drive the waveform lane of the audio demo
 // states: one pins it at a loading fraction, one waits for its analysis and
-// describes what it shows; the rest set up the editor and line-text demo
-// states.
+// describes what it shows; the rest set up the other demo states (the
+// editor, the line text editor, the repair page, tap-along, the export and
+// calibration dialogs, the Keyboard Shortcuts and the Settings page).
 
 #pragma once
 
@@ -101,3 +102,7 @@ QString usdx_open_demo_latency_calibration(const QQmlApplicationEngine &engine);
 // and returns "shortcuts demo: N groups, M entries", or an empty string
 // when the page could not be opened.
 QString usdx_open_demo_shortcuts(const QQmlApplicationEngine &engine);
+
+// Opens the Settings page (UI_SPEC 4.10) and describes it: the number of
+// values it shows. Empty when the page does not open.
+QString usdx_open_demo_settings(const QQmlApplicationEngine &engine);

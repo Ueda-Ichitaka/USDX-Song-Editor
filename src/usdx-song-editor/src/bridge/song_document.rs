@@ -47,7 +47,7 @@ use crate::controller::notes::{
 };
 use crate::controller::repair::{RepairController, RepairMode};
 use crate::controller::save::SaveError;
-use crate::controller::settings::{Settings, settings_path};
+use crate::controller::settings::{SettingValue, Settings, settings_path};
 use crate::controller::sheet::{LineNotes, line_notes};
 use crate::controller::shell;
 use crate::controller::tap::TapMode;
@@ -553,6 +553,15 @@ pub mod qobject {
         // Whether the selection is exactly every note of the current line;
         // the header says "Whole line selected" then (UI_SPEC 4.3).
         #[qproperty(bool, whole_line_selected, cxx_name = "wholeLineSelected")]
+        // Whether notes are selected, and the selection's span from the
+        // earliest start to the latest end in ms (the Shift+P key, plan
+        // 8.6); the span is 0 to 0 without a selection.
+        // The Settings page's values under their keys (task P8-03,
+        // Settings::values), e.g. settingValues["latency_ms"].
+        #[qproperty(QVariant, setting_values, cxx_name = "settingValues")]
+        #[qproperty(bool, can_play_selection, cxx_name = "canPlaySelection")]
+        #[qproperty(f64, selection_start_ms, cxx_name = "selectionStartMs")]
+        #[qproperty(f64, selection_end_ms, cxx_name = "selectionEndMs")]
         type SongDocument = super::SongDocumentRust;
     }
 
@@ -865,6 +874,19 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "toggleAutoplay"]
         fn toggle_autoplay(self: Pin<&mut SongDocument>);
+
+        /// Change one Settings page value by its key (task P8-03); false
+        /// when the key, the kind or the range is refused. The change is
+        /// saved at once and applied to the editor.
+        #[qinvokable]
+        #[cxx_name = "setSetting"]
+        fn set_setting(self: Pin<&mut SongDocument>, key: &QString, value: &QVariant) -> bool;
+
+        /// Restore every setting to its default, keeping the recent songs
+        /// and the window size (UI_SPEC 4.10).
+        #[qinvokable]
+        #[cxx_name = "restoreDefaultSettings"]
+        fn restore_default_settings(self: Pin<&mut SongDocument>);
 
         /// Jump to the global line index, clamped into range.
         #[qinvokable]
@@ -1872,6 +1894,13 @@ pub struct SongDocumentRust {
     /// Whether the selection is exactly the current line's notes (the
     /// header says "Whole line selected" then, task P5-06).
     whole_line_selected: bool,
+    /// The Settings page's values under their keys.
+    setting_values: QVariant,
+    /// Whether notes are selected (the Shift+P key).
+    can_play_selection: bool,
+    /// The selection's span in ms, 0 to 0 without a selection.
+    selection_start_ms: f64,
+    selection_end_ms: f64,
 }
 
 impl Default for SongDocumentRust {
@@ -1880,9 +1909,11 @@ impl Default for SongDocumentRust {
     /// every enablement binding are correct before the first state change.
     fn default() -> Self {
         let settings = load_settings();
-        let controller = EditorController::default();
+        let mut controller = EditorController::default();
+        apply_settings_to_controller(&mut controller, &settings);
         let saves = SaveService::new();
         let snapshot = build_snapshot(&controller, &settings, None, None);
+        let setting_values = setting_values_variant(&settings);
         let [width, height] = settings.window_size.unwrap_or([1280, 800]);
         SongDocumentRust {
             controller,
@@ -1928,6 +1959,9 @@ impl Default for SongDocumentRust {
             can_export_anchors: snapshot.can_export_anchors,
             autoplay: snapshot.autoplay,
             whole_line_selected: snapshot.whole_line_selected,
+            can_play_selection: snapshot.can_play_selection,
+            selection_start_ms: snapshot.selection_start_ms,
+            selection_end_ms: snapshot.selection_end_ms,
             current_line_start_ms: snapshot.current_line_start_ms,
             current_line_end_ms: snapshot.current_line_end_ms,
             view_start_ms: 0.0,
@@ -1955,6 +1989,7 @@ impl Default for SongDocumentRust {
             notes_model: std::ptr::null_mut(),
             phrase_ends_model: std::ptr::null_mut(),
             inspector: QVariant::default(),
+            setting_values,
         }
     }
 }
@@ -2669,7 +2704,7 @@ impl qobject::SongDocument {
     /// refresh_health re-reads the cached vocal activity and refreshes the
     /// line health.
     pub fn refresh_health(mut self: Pin<&mut Self>) {
-        let activity = cached_vocal_activity(&self.controller);
+        let activity = cached_vocal_activity(&self.controller, &self.settings);
         self.as_mut().rust_mut().get_mut().vocal_activity = activity;
         self.as_mut().refresh();
     }
@@ -2859,8 +2894,73 @@ impl qobject::SongDocument {
     pub fn toggle_autoplay(mut self: Pin<&mut Self>) {
         let on = !self.rust().controller.autoplay();
         self.as_mut().rust_mut().controller.set_autoplay(on);
+        // Shift+A and the Settings page share the remembered value.
+        self.as_mut().rust_mut().get_mut().settings.autoplay = on;
+        persist_settings(&self.settings);
+        self.as_mut().publish_setting_values();
         self.as_mut().emit_pending_play_range();
         self.as_mut().refresh();
+    }
+
+    /// set_setting changes one Settings page value, saves the settings
+    /// and applies the change: autoplay and the line padding to the
+    /// controller, a threshold or the noise-floor margin to the line
+    /// health (the vocal activity is recomputed from the cached levels).
+    pub fn set_setting(mut self: Pin<&mut Self>, key: &QString, value: &QVariant) -> bool {
+        let key = key.to_string();
+        let Some(value) = setting_value_of(value) else {
+            return false;
+        };
+        let result = self
+            .as_mut()
+            .rust_mut()
+            .get_mut()
+            .settings
+            .set_value(&key, value);
+        if let Err(error) = result {
+            log::warn!("The setting was refused: {error}");
+            return false;
+        }
+        self.as_mut().settings_changed();
+        true
+    }
+
+    /// restore_default_settings restores the defaults (keeping the recent
+    /// songs and the window size), saves and applies them.
+    pub fn restore_default_settings(mut self: Pin<&mut Self>) {
+        self.as_mut()
+            .rust_mut()
+            .get_mut()
+            .settings
+            .restore_defaults();
+        self.as_mut().settings_changed();
+    }
+
+    /// settings_changed saves the settings and applies them to the
+    /// controller, the line health and the settingValues property.
+    fn settings_changed(mut self: Pin<&mut Self>) {
+        persist_settings(&self.settings);
+        {
+            let rust = self.as_mut().rust_mut().get_mut();
+            apply_settings_to_controller(&mut rust.controller, &rust.settings);
+            rust.vocal_activity = cached_vocal_activity(&rust.controller, &rust.settings);
+        }
+        self.as_mut().publish_setting_values();
+        self.as_mut().refresh();
+    }
+
+    /// store_latency_ms stores the tap latency (the calibration's Use
+    /// button), saves the settings and shows it on the Settings page.
+    pub(crate) fn store_latency_ms(mut self: Pin<&mut Self>, ms: u32) {
+        self.as_mut().rust_mut().get_mut().settings.latency_ms = ms;
+        self.as_mut().settings_changed();
+    }
+
+    /// publish_setting_values mirrors the Settings page's values into the
+    /// settingValues property.
+    fn publish_setting_values(mut self: Pin<&mut Self>) {
+        let values = setting_values_variant(&self.settings);
+        self.as_mut().set_setting_values(values);
     }
 
     /// emit_pending_play_range takes the controller's pending play range
@@ -3178,7 +3278,7 @@ impl qobject::SongDocument {
                     rust.settings.remember_recent_file(path, opened);
                     persist_settings(&rust.settings);
                     rust.recents_stale = true;
-                    rust.vocal_activity = cached_vocal_activity(&rust.controller);
+                    rust.vocal_activity = cached_vocal_activity(&rust.controller, &rust.settings);
                     rust.audio_end_ms = probed_audio_end(&rust.controller);
                 }
                 self.as_mut().refresh();
@@ -3329,6 +3429,12 @@ impl qobject::SongDocument {
         self.as_mut().set_autoplay(snapshot.autoplay);
         self.as_mut()
             .set_whole_line_selected(snapshot.whole_line_selected);
+        self.as_mut()
+            .set_can_play_selection(snapshot.can_play_selection);
+        self.as_mut()
+            .set_selection_start_ms(snapshot.selection_start_ms);
+        self.as_mut()
+            .set_selection_end_ms(snapshot.selection_end_ms);
         self.as_mut()
             .set_current_line_start_ms(snapshot.current_line_start_ms);
         self.as_mut()
@@ -3494,6 +3600,9 @@ struct Snapshot {
     can_export_anchors: bool,
     autoplay: bool,
     whole_line_selected: bool,
+    can_play_selection: bool,
+    selection_start_ms: f64,
+    selection_end_ms: f64,
     current_line_start_ms: f64,
     current_line_end_ms: f64,
     current_line_note_count: i32,
@@ -3548,6 +3657,11 @@ fn build_snapshot(
     };
     snapshot.autoplay = controller.autoplay();
     snapshot.whole_line_selected = controller.whole_line_selected();
+    if let Some((start, end)) = controller.selection_span_ms() {
+        snapshot.can_play_selection = true;
+        snapshot.selection_start_ms = start;
+        snapshot.selection_end_ms = end;
+    }
     let headers = Headers::from_document(&loaded.document);
     let history = &loaded.history;
     snapshot.file_path = QString::from(loaded.path.to_string_lossy().into_owned());
@@ -3709,21 +3823,58 @@ fn load_settings() -> Settings {
     settings
 }
 
-impl SongDocumentRust {
-    /// set_latency_ms stores the tap latency in the settings and writes
-    /// them (the calibration's Use button).
-    pub(crate) fn set_latency_ms(&mut self, ms: u32) {
-        self.settings.latency_ms = ms;
-        persist_settings(&self.settings);
+/// apply_settings_to_controller hands the controller the settings it
+/// follows: the remembered autoplay (without playing at once) and the line
+/// padding of the autoplay range.
+fn apply_settings_to_controller(controller: &mut EditorController, settings: &Settings) {
+    controller.restore_autoplay(settings.autoplay);
+    controller.set_play_padding_ms(settings.line_padding_s * 1000.0);
+}
+
+/// setting_values_variant renders the Settings page's values as a hash
+/// from key to value for QML.
+fn setting_values_variant(settings: &Settings) -> QVariant {
+    let mut hash = QHash::<QHashPair_QString_QVariant>::default();
+    for (key, value) in settings.values() {
+        let value = match value {
+            SettingValue::Number(number) => QVariant::from(&number),
+            SettingValue::Flag(on) => QVariant::from(&on),
+            SettingValue::Text(text) => QVariant::from(&QString::from(text.as_str())),
+        };
+        hash.insert(QString::from(key), value);
+    }
+    QVariant::from(&hash)
+}
+
+/// setting_value_of reads a QML value as a Settings page value by its
+/// stored type: a bool is a flag, a string a choice, a number a number.
+fn setting_value_of(value: &QVariant) -> Option<SettingValue> {
+    use cxx_qt_lib::QMetaTypeType;
+    match value.type_id() {
+        QMetaTypeType::Bool => value.value::<bool>().map(SettingValue::Flag),
+        QMetaTypeType::QString => value
+            .value::<QString>()
+            .map(|text| SettingValue::Text(text.to_string())),
+        QMetaTypeType::Int
+        | QMetaTypeType::UInt
+        | QMetaTypeType::LongLong
+        | QMetaTypeType::ULongLong
+        | QMetaTypeType::Float
+        | QMetaTypeType::Double => value.value::<f64>().map(SettingValue::Number),
+        _ => None,
     }
 }
 
 /// cached_vocal_activity reads the vocal activity of the song's #VOCALS
 /// track from the analysis cache (the sheet's analysis writes it with 10 ms
-/// buckets); none without the track or before the analysis ran.
-fn cached_vocal_activity(controller: &EditorController) -> Option<usdx_audio::Activity> {
+/// buckets) at the settings' margin above the noise floor; none without the
+/// track or before the analysis ran.
+fn cached_vocal_activity(
+    controller: &EditorController,
+    settings: &Settings,
+) -> Option<usdx_audio::Activity> {
     let path = shell::track_path(controller, shell::TrackKind::Vocals)?;
-    usdx_audio::cache::cached_activity(&path, 10.0)
+    usdx_audio::cache::cached_activity(&path, 10.0, settings.analysis.activity_floor_db as f32)
 }
 
 /// probed_audio_end reads the length of the song's main audio (#AUDIO,

@@ -5,8 +5,10 @@
 //! progress of the waveform job, accepts results only from jobs it still
 //! wants, keeps the finished results of the current song so switching tracks
 //! back needs no new analysis, and reports the lane status the QML overlays
-//! show. It holds no Qt or GStreamer types, so the bridge's worker threads
-//! are the only untested part; the bridge runs the jobs it hands out.
+//! show. The margin above the noise floor (the Settings page, task P8-03)
+//! recomputes the activity of the stored results from their levels. It
+//! holds no Qt or GStreamer types, so the bridge's worker threads are the
+//! only untested part; the bridge runs the jobs it hands out.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -50,6 +52,9 @@ pub struct LaneAnalysis {
     next_id: u64,
     /// The progress the screenshot harness pins the lane at, if any.
     held: Option<f32>,
+    /// The margin above the noise floor the activity uses; `None` keeps
+    /// the analysis' default.
+    margin_db: Option<f32>,
 }
 
 impl LaneAnalysis {
@@ -117,12 +122,28 @@ impl LaneAnalysis {
             return;
         }
         match result {
-            Ok(data) => {
-                self.results.insert(job.path, data);
+            Ok((peaks, activity)) => {
+                let activity = match self.margin_db {
+                    Some(margin) => usdx_audio::activity_from_peaks(&peaks, margin),
+                    None => activity,
+                };
+                self.results.insert(job.path, (peaks, activity));
             }
             Err(reason) => {
                 self.failures.insert(job.path, reason);
             }
+        }
+    }
+
+    /// set_activity_margin sets the margin above the noise floor and
+    /// recomputes the activity of every stored result from its levels.
+    pub fn set_activity_margin(&mut self, margin_db: f32) {
+        if self.margin_db == Some(margin_db) {
+            return;
+        }
+        self.margin_db = Some(margin_db);
+        for (peaks, activity) in self.results.values_mut() {
+            *activity = usdx_audio::activity_from_peaks(peaks, margin_db);
         }
     }
 

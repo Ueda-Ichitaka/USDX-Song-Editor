@@ -270,9 +270,20 @@ lyrics lane is left out.
   pitch rows.
 - A click or drag in the ruler moves the playhead (seek). The same press and drag works in
   the waveform and activity lanes right of the gutter (user decision 2026-11-15).
+- The playhead stops at the audio end: a seek past it lands on the end (the length probed
+  when the song opened, then the loaded audio's). Play with the playhead at the audio end
+  starts again from the song start (0:00). User decision 2026-12-14.
+- The song is ended at the playhead only from the main menu (End Song at Playhead); the
+  ruler carries no button for it (user decision 2026-12-14).
 - While the whole song plays (no Play line, Loop or autoplay range), the current line
   follows the playback: it becomes the last line of the current voice whose first note has
   started (user decision 2026-11-15, "Follow line").
+- Follow Playhead (user decision 2026-12-15): while it is on and the audio plays, the view
+  scrolls continuously so the playhead stands a third of the visible width right of the
+  gutter (the scroll bounds of 3.2 still apply, so near the song start and end the playhead
+  moves across the view). A press in the ruler or the waveform lanes holds the scroll until
+  it is released. It is switched in the main menu (4.2) and on the Settings page (4.10) and
+  remembered in the settings file; off by default.
 
 ### 3.5 Notes and markers
 
@@ -288,7 +299,6 @@ lyrics lane is left out.
 | Playhead | 2 px dotted line (2 px dots, 4 px gaps) in `negativeTextColor` from the top of the ruler to the bottom of the activity lane, clipped at the gutter's right edge; a downward triangle 12 px wide, 8 px high at the top of the ruler (dotted: user decision 2026-11-15) |
 | Drag guides | While a note is dragged: 1 px dashed lines (dash 4 / gap 3) in `highlightColor` from the ghost's lower corners down to the bottom of the activity lane; a move shows both, a resize only the dragged edge (user decision 2026-11-15) |
 | Song end (`#END`) | The area after `#END` shaded in `neutralTextColor` at 12 %, a 2 px `neutralTextColor` line at `#END`, and at its top (4 px below the ruler) the label "Song end (#END)" (`smallFont`, `neutralTextColor`) with an icon button "Remove song end" (`edit-delete-remove`) (user decision 2026-11-15) |
-| End song here | While paused with the playhead after 0:00 in a writable song: a 22 x 22 px icon button (`edit-cut`, 16 px icon) in the ruler 8 px right of the playhead line, tooltip "End the song here: sets #END at the playhead and deletes the notes after it" (user decision 2026-11-15) |
 | Rubber band | `highlightColor` at 15 % opacity fill, 1 px `highlightColor` border |
 | New note (while adding) | Ghost outline (2.3) from the snapped start to the snapped end at the pressed pitch row, drawn above the notes |
 | Ghost note (preview) | Ghost outline (2.3) at the preview position, drawn above the notes |
@@ -388,12 +398,14 @@ their checked state natively.
 | Save As… | Ctrl+Shift+S | song open, not read-only |
 | Reload from Disk | | song open |
 | separator | | |
+| Follow Playhead (checkable, `media-seek-forward`; scrolls the view with the playhead, 3.4, user decision 2026-12-15) | | always |
+| separator | | |
 | End Song at Playhead (`edit-cut`; writes `#END` at the playhead and removes the notes after it, user decision 2026-11-15) | | song open, not read-only, playhead after 0:00 |
 | Remove Song End (`edit-undo`; removes `#END`) | | song open, not read-only, `#END` set |
 | separator | | |
 | Song Properties | | song open |
 | Repair Timing | Ctrl+R | song open, not read-only |
-| Export Anchors for the Factory… | | song open |
+| Export Anchors for the Factory… (opens 5.5 over the page on top) | | song open |
 | separator | | |
 | Settings | Ctrl+, | always |
 | Keyboard Shortcuts (`help-keybord-shortcuts`, the Breeze icon name; opens 4.11) | F1, Ctrl+? | always |
@@ -517,6 +529,9 @@ A page pushed from the editor (Ctrl+R). Layout: toolbar, overview strip, three c
 
 **Toolbar**: `[Editor (go-previous)] | [mode buttons: "Anchor + stretch" "Block move/scale" "Tap-along", exclusive checkable] | [Play] [Pin line start here (pin)] "Track" [ComboBox] <-> [Export anchors.txt… (document-export)]`
 
+The A key does what Pin line start here does (plan 8.6), while this page is on top in the
+anchor mode; the button's tooltip names it.
+
 **Overview strip** (view background, 8 / 10 px padding, 1 px border below): caption
 "Whole song: one block per line, the vocal activity of the #VOCALS track below"
 (`smallFont`, `disabledTextColor`), then a 64 px drawing over the whole song duration:
@@ -624,30 +639,36 @@ checks panel (380 px, view background, 1 px border left).
 
 ### 4.10 Settings (`settings`)
 
-`Kirigami.ScrollablePage` pushed onto the stack. Toolbar:
-`[Back (go-previous)] <-> [Restore defaults (view-refresh)]`. A `Kirigami.FormLayout` with
-sections (labels right aligned, field column left aligned, units as labels right of the
-field, spin boxes 90 px wide, combo 230 px):
+`Kirigami.ScrollablePage` pushed onto the stack like the About page (created once, pushed as
+an item), opened by the main menu's Settings and Ctrl+,. Header toolbar:
+`[Editor (go-previous)] Settings <-> [Restore defaults (view-refresh)]`; Esc returns to the
+editor while the page is on top. A `Kirigami.FormLayout` with sections
+(`Kirigami.FormData.isSection`; labels right aligned, field column left aligned, units as
+labels right of the field, spin boxes 90 px wide, combo 230 px):
 
 | Section | Label | Control | Default |
 |---|---|---|---|
 | Playback | Track when a song opens | ComboBox: "Vocals if present, else Mix", "Mix", "Instrumental if present, else Mix" | first |
 | | Time added before and after a played line | SpinBox, step 0.1, 0.0-2.0, unit "s" | 0.3 |
-| | Play each line you move to | Switch | off |
-| Tap-along | Tap latency | SpinBox 0-300, unit "ms", button "Calibrate…" | 35 |
+| | Play each line you move to | Switch (the same value Shift+A toggles) | off |
+| | Follow the playhead while playing | Switch (the same value as the main menu's Follow Playhead) | off |
+| Tap-along | Tap latency | SpinBox 0-300, unit "ms", button "Calibrate…" (opens 5.7) | 35 |
 | | Pre-roll before the first line | SpinBox 0.0-10.0 step 0.5, unit "s" | 2.0 |
-| | Speed when tap-along starts | [0.5x 0.75x 1x] | 0.5x |
-| Timing health | Suspicious above | SpinBox, unit "syllables per second" | 7.0 |
-| | Racing above | SpinBox, unit "syllables per second" | 10.0 |
-| | Suspicious when faster than neighbours by | SpinBox, unit "times" | 2.5 |
-| | Suspicious when vocals are heard less than | SpinBox, unit "% of the note time" | 40 |
-| | Racing when vocals are heard less than | SpinBox, unit "% of the note time" | 20 |
-| | Vocals count as heard above the noise floor by | SpinBox, unit "dB" | 12 |
+| | Speed when tap-along starts | [0.5x 0.75x 1x] (exclusive buttons) | 0.5x |
+| Timing health | Suspicious above | SpinBox 1.0-30.0 step 0.5, unit "syllables per second" | 7.0 |
+| | Racing above | SpinBox 1.0-30.0 step 0.5, unit "syllables per second" | 10.0 |
+| | Suspicious when faster than neighbours by | SpinBox 1.0-10.0 step 0.1, unit "times" | 2.0 |
+| | Suspicious when vocals are heard less than | SpinBox 0-100, unit "% of the note time" | 40 |
+| | Racing when vocals are heard less than | SpinBox 0-100, unit "% of the note time (0 turns it off)" | 0 |
+| | Vocals count as heard above the noise floor by | SpinBox 1-40, unit "dB" | 12 |
 | Saving | Backup | Label: "The first save of each session copies the song to "<song>.txt.bak" first." | |
 
-Changes apply and are saved at once. Restore defaults asks with a PromptDialog
-"Restore all settings to their defaults?" (buttons "Restore", "Cancel"); recent songs and
-the window size are kept.
+The timing health defaults are the values tuned in task P7-10 (user decision 2026-11-18).
+Changes apply and are saved at once: the line health, the lines pane and the repair page
+follow a changed threshold; a changed noise-floor margin recomputes the vocal activity from
+the cached levels (no new decoding; user decision 2026-12-15) for the activity lane and the
+line health. Restore defaults asks with a PromptDialog "Restore all settings to their
+defaults?" (buttons "Restore", "Cancel"); recent songs and the window size are kept.
 
 ### 4.11 Keyboard shortcuts (`shortcuts`)
 
@@ -755,7 +776,9 @@ the lyrics lane's top; the notes stay visible above it.
 
 ### 5.5 Export anchors for the Factory (`export-anchors`)
 
-- `Kirigami.Dialog`, title "Export anchors for the Factory", preferred width 640 px.
+- `Kirigami.Dialog`, title "Export anchors for the Factory", preferred width 640 px. The
+  window owns it (user decision 2026-11-20, round R-09): the main menu's Export Anchors opens
+  it over the page on top, the repair page's Export anchors.txt button opens the same one.
 - Contents: an Information InlineMessage "9 lines: 7 whose timing you changed, 2 pinned
   anchors. No end pin." (counts from the export content, decision D-12); the exact file text
   in a read-only `QQC2.TextArea` with `fixedWidthFont` 9 pt, comment lines in

@@ -5,15 +5,15 @@
 // page shows the start screen with the recent songs list (UI_SPEC 4.1). The
 // playback controls drive the Player bridge: Play and Play line run the
 // audio, Loop replays the current line, Add note lets the next press on the
-// sheet place one note (Esc cancels, round R-07), and the shortcuts Space, P, L, V,
-// [ and ] follow the plan's key table (8.6) as Shortcut elements (they move
+// sheet place one note (Esc cancels, round R-07), and the shortcuts Space, P,
+// Shift+P (the selected notes), L, V, [ and ] follow the plan's key table (8.6) as Shortcut elements (they move
 // into the Kirigami.Actions of the menus when those arrive). The note
 // editing shortcuts N, G, F, R, Shift+R, S, M, Delete, Insert and B (task
 // P5-05) act on the selection; Enter edits the selected note's syllable in
 // place and Ctrl+E opens the line text editor in the lyrics lane for the
 // current line (task P6-02, round R-06); Home and End and the
-// toolbar's skip buttons jump to the song start and end, and "End song here"
-// cuts the song at the playhead (user decisions 2026-11-15); the navigation
+// toolbar's skip buttons jump to the song start and end (user decisions
+// 2026-11-15); the navigation
 // shortcuts Up, Down, Left,
 // Right, the Ctrl/Alt arrows and the autoplay Shift+A (task P5-06) step
 // through lines, notes, moves, pitches and lengths - the arrows stand back
@@ -63,9 +63,10 @@ Kirigami.Page {
     // The playback speed choices of the toolbar combo.
     readonly property var speedRates: [0.5, 0.75, 1.0]
 
-    // The line padding of the settings (0.3 s), hard-coded until the
-    // Settings bridge arrives with P8-03.
-    readonly property int linePaddingMs: 300
+    // The line padding of the settings ("Time added before and after a
+    // played line", UI_SPEC 4.10) in ms.
+    readonly property real linePaddingMs: root.document && root.document.settingValues.line_padding_s !== undefined
+                                          ? root.document.settingValues.line_padding_s * 1000 : 300
 
     // True while a text input holds the keyboard focus (the inspector's
     // Text field, a spin box's editor): the arrow keys then move the text
@@ -208,6 +209,7 @@ Kirigami.Page {
             QQC2.ToolButton {
                 id: playButton
 
+                objectName: "playButton"
                 icon.name: root.player && root.player.playing
                            ? "media-playback-pause" : "media-playback-start"
                 text: root.player && root.player.playing ? qsTr("Pause") : qsTr("Play")
@@ -382,6 +384,9 @@ Kirigami.Page {
                     && !noteSheet.seeking && root.document) {
                 root.document.followPlayback(root.player.positionMs);
             }
+            // Follow Playhead scrolls after the line follow, in the same
+            // frame, so a line change does not flicker.
+            noteSheet.followPlayheadMs(root.player.positionMs);
         }
     }
 
@@ -417,6 +422,15 @@ Kirigami.Page {
         sequence: "P"
         enabled: root.document && root.document.canPlayLine
         onActivated: root.playCurrentLine()
+    }
+
+    // Shift+P plays the selected notes with the line padding; without a
+    // selection it does nothing (user decision 2026-11-20).
+    Shortcut {
+        sequence: "Shift+P"
+        enabled: root.document && root.document.canPlay
+                 && root.document.canPlaySelection
+        onActivated: root.playSelection()
     }
 
     Shortcut {
@@ -608,14 +622,6 @@ Kirigami.Page {
         noteSheet.showMs(ms, true);
     }
 
-    // endSongHere ends the song at the playhead (#END plus the removal of
-    // everything after it, one undo step).
-    function endSongHere() {
-        if (root.canEditNotes && root.player) {
-            root.document.endSongAt(root.player.positionMs);
-        }
-    }
-
     // editLineText opens the line text editor in the lyrics lane for the
     // current line (UI_SPEC 5.4).
     function editLineText() {
@@ -726,6 +732,15 @@ Kirigami.Page {
         }
         root.player.playRange(root.document.currentLineStartMs - root.linePaddingMs,
                               root.document.currentLineEndMs + root.linePaddingMs);
+    }
+
+    // playSelection plays the padded span of the selected notes.
+    function playSelection() {
+        if (!root.document || !root.player || !root.document.canPlaySelection) {
+            return;
+        }
+        root.player.playRange(root.document.selectionStartMs - root.linePaddingMs,
+                              root.document.selectionEndMs + root.linePaddingMs);
     }
 
     // nextTrack moves to the following track, skipping the missing ones

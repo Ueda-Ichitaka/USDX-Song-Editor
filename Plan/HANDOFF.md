@@ -27,7 +27,8 @@ songs only as copies; never write to the user's files.
   (factor 2.0, coverage racing off), the past-end check with the audio length probed at
   open (`usdx_audio::duration_ms`, new dependency gstreamer-pbutils), the user's labels in
   `src/usdx-edit/tests/health_labels.tsv` with an opt-in report (PROGRESS P7-10).
-- Last full `scripts/dev.sh check`: green, 803 passed, 0 failed, 10 ignored (2026-11-19).
+- P8-03 (2026-12-15): the Settings page and Follow Playhead are done (PROGRESS P8-03).
+- Last full `scripts/dev.sh check`: green, 834 passed, 0 failed, 10 ignored (2026-12-15).
 - Last full corpus sweep: 133 of 136, the 3 failures fixed and re-run with 10 more songs
   (PROGRESS P7-08).
 - `cargo` is not on the shell PATH: use `~/.cargo/bin/cargo fmt --all`; everything else runs
@@ -52,10 +53,17 @@ tests, PROGRESS and this file.
 
 ## 3. Open items, in order
 
+- **R-10** done (2026-12-14): the first Play after opening a song plays (it only loaded
+  the audio), the playhead stops at the audio end and Play there starts from 0:00, the
+  ruler's End song here button is gone (main menu only), a seek after a range playback
+  no longer keeps the range's stop, the self-test ignores the one Kirigami 6.33 PageRow
+  warning.
+- **R-09** done (2026-11-20): Shift+P plays the selected notes (nothing without a
+  selection), A on the repair page pins the current line's start, the main menu's Export
+  Anchors opens the window-owned export dialog over any page (`check_play_pin_export`).
 - **R-08** done (2026-11-19): Keyboard Shortcuts page (F1, Ctrl+?, main menu) from
   `qml/shortcuts.js`; the self-test keeps the list equal to the code and catches ambiguous
-  keys. Open gaps: Shift+P and A of plan 8.6 are not implemented; the menu's Export Anchors
-  shows a notice.
+  keys. Ctrl+? is not verified on a real desktop.
 - **R-07** done (2026-11-18): Shift+drag / Shift+click / the toolbar's Add note place new
   notes (`insert_note_at`); the toolbar turns five buttons icon-only when narrow.
 - **R-06** done (2026-11-18): the inspector's type buttons commit again, notes show their

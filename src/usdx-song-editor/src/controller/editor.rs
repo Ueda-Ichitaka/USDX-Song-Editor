@@ -25,8 +25,9 @@ use usdx_format::song::{Line, Song};
 
 use crate::controller::fingerprint::FileFingerprint;
 
-/// The line padding of the autoplay play range in ms (plan 8.6: 0.3 s,
-/// the same padding the Play line button uses).
+/// The default line padding of the autoplay play range in ms (plan 8.6:
+/// 0.3 s, the same padding the Play line button uses); the settings'
+/// "Time added before and after a played line" replaces it.
 pub const PLAY_PADDING_MS: f64 = 300.0;
 
 /// The song a session has loaded: the document, its views, the undo history
@@ -65,6 +66,9 @@ pub struct EditorController {
     /// when autoplay is switched on and whenever the line changes while it
     /// is on. Taken once.
     pending_play_range: Option<(f64, f64)>,
+    /// The padding in ms before and after an autoplay range (the
+    /// settings' line padding).
+    play_padding_ms: f64,
 }
 
 impl Default for EditorController {
@@ -83,6 +87,7 @@ impl EditorController {
             anchor: None,
             autoplay: false,
             pending_play_range: None,
+            play_padding_ms: PLAY_PADDING_MS,
         }
     }
 
@@ -132,7 +137,8 @@ impl EditorController {
         self.current_line = 0;
         self.selection.clear();
         self.anchor = None;
-        self.autoplay = false;
+        // Autoplay is one remembered value (task P8-03); a new song only
+        // plays once a line is reached.
         self.pending_play_range = None;
         Ok(())
     }
@@ -290,6 +296,19 @@ impl EditorController {
         }
     }
 
+    /// restore_autoplay sets autoplay from the settings without playing
+    /// the current line at once.
+    pub fn restore_autoplay(&mut self, on: bool) {
+        self.autoplay = on;
+        self.pending_play_range = None;
+    }
+
+    /// set_play_padding_ms sets the padding before and after an autoplay
+    /// range (the settings' line padding).
+    pub fn set_play_padding_ms(&mut self, ms: f64) {
+        self.play_padding_ms = ms;
+    }
+
     /// take_pending_play_range takes the play range a line change (or the
     /// autoplay switch itself) handed out, or `None`; the bridge emits it
     /// as the autoPlayRange signal for the player.
@@ -307,7 +326,7 @@ impl EditorController {
 
     /// line_play_range computes the padded play range of the current line:
     /// the first note's start to the phrase end (or the last note's end),
-    /// each widened by the 0.3 s line padding.
+    /// each widened by the line padding of the settings.
     fn line_play_range(&self) -> Option<(f64, f64)> {
         let loaded = self.loaded.as_ref()?;
         let to_ms = |beat: f64| {
@@ -324,8 +343,8 @@ impl EditorController {
             .and_then(|id| loaded.song.phrase_end_beat(&loaded.document, id))
             .unwrap_or(first.start + first.length as f64);
         Some((
-            to_ms(first.start) - PLAY_PADDING_MS,
-            to_ms(end_beat) + PLAY_PADDING_MS,
+            to_ms(first.start) - self.play_padding_ms,
+            to_ms(end_beat) + self.play_padding_ms,
         ))
     }
 

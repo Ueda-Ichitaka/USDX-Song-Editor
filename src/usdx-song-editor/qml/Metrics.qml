@@ -85,6 +85,10 @@ QtObject {
     property real shortcutsRowSpacing: 6
     property real shortcutsGroupSpacing: 18
 
+    // The Settings page (UI_SPEC 4.10): the spin boxes and the track combo.
+    property real settingsSpinBoxWidth: 90
+    property real settingsComboWidth: 230
+
     // The Measure tap latency dialog (UI_SPEC 5.7): its preferred width and
     // the eight 18 px click circles 10 px apart.
     property real calibrationDialogWidth: 470

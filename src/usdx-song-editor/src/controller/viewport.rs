@@ -8,7 +8,8 @@
 //! fit was computed from so the bridge refits on either change. It holds
 //! The time scroll stays inside optional beat bounds (user decision
 //! 2026-11-15: 0:00 to the song or audio end plus a margin) for every
-//! gesture and fit. It holds no Qt types; the bridge forwards
+//! gesture and fit; Follow Playhead (task P8-03) keeps the playhead a third
+//! of the visible width from the left edge. It holds no Qt types; the bridge forwards
 //! the QML gestures and feeds the fitted range through. Defaults chosen per
 //! user decision 2026-11-13: 20 px per beat for a fresh view; C4 (60) on top
 //! with the spec's minimum 14 px row height until the pitch rule (P5-02)
@@ -127,6 +128,13 @@ impl SheetViewport {
         } else {
             self.start_beat.clamp(min, latest)
         };
+    }
+
+    /// follow_playhead scrolls so the playhead beat stands a third of the
+    /// visible width from the left edge (Follow Playhead, task P8-03); the
+    /// bounds still apply, so near the ends the playhead moves instead.
+    pub fn follow_playhead(&mut self, beat: f64) {
+        self.scroll_to(beat - self.visible_beats() / 3.0);
     }
 
     /// beat_to_x maps a beat to its sheet x position.

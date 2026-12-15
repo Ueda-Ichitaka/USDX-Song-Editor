@@ -4,13 +4,16 @@
 //! partial file fills the rest with defaults, that a save and load round
 //! trip preserves every field, that recent files are deduplicated and
 //! capped at ten with the newest first, that restoring the defaults keeps
-//! the recent songs and the window size, and that the real settings path
-//! lives in the application's config folder.
+//! the recent songs and the window size, that the real settings path
+//! lives in the application's config folder, and that the Settings page's
+//! one way to change a value by its key (`set_value`) validates the type
+//! and the range and lists every page value (`values`, task P8-03).
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use usdx_song_editor::controller::settings::{
-    AnalysisThresholds, HealthThresholds, RecentFile, Settings, TrackDefault,
+    AnalysisThresholds, HealthThresholds, RecentFile, SettingError, SettingValue, Settings,
+    TrackDefault,
 };
 
 /// a settings value with every field off its default.
@@ -22,6 +25,7 @@ fn non_default() -> Settings {
         line_padding_s: 0.8,
         default_track: TrackDefault::Mix,
         autoplay: true,
+        follow_playhead: true,
         health: HealthThresholds {
             rate_warn: 8.0,
             rate_bad: 11.0,
@@ -51,6 +55,10 @@ fn the_defaults_match_the_ui_spec() {
     assert_eq!(settings.line_padding_s, 0.3);
     assert_eq!(settings.default_track, TrackDefault::VocalsIfPresentElseMix);
     assert!(!settings.autoplay);
+    assert!(
+        !settings.follow_playhead,
+        "Follow Playhead is off by default"
+    );
     assert_eq!(
         settings.health,
         HealthThresholds {
@@ -262,4 +270,151 @@ fn the_settings_path_lives_in_the_app_config_folder() {
             .any(|segment| segment == "io.github.ueda_ichitaka.UsdxSongEditor"),
         "the path is {path:?}"
     );
+}
+
+// --- the Settings page's values (task P8-03) ---
+
+/// Every key the Settings page changes, with a valid value off its
+/// default, and the field it lands in.
+#[test]
+fn set_value_changes_every_page_value() {
+    let mut settings = Settings::default();
+    let changes = [
+        ("default_track", SettingValue::Text("mix".into())),
+        ("line_padding_s", SettingValue::Number(0.8)),
+        ("autoplay", SettingValue::Flag(true)),
+        ("follow_playhead", SettingValue::Flag(true)),
+        ("latency_ms", SettingValue::Number(120.0)),
+        ("preroll_s", SettingValue::Number(4.5)),
+        ("tap_speed", SettingValue::Number(0.75)),
+        ("health.rate_warn", SettingValue::Number(8.0)),
+        ("health.rate_bad", SettingValue::Number(12.5)),
+        ("health.neighbour_factor_warn", SettingValue::Number(2.4)),
+        ("health.coverage_warn", SettingValue::Number(0.5)),
+        ("health.coverage_bad", SettingValue::Number(0.2)),
+        ("analysis.activity_floor_db", SettingValue::Number(18.0)),
+    ];
+    for (key, value) in changes {
+        assert_eq!(settings.set_value(key, value), Ok(()), "{key} is accepted");
+    }
+    assert_eq!(settings.default_track, TrackDefault::Mix);
+    assert_eq!(settings.line_padding_s, 0.8);
+    assert!(settings.autoplay);
+    assert!(settings.follow_playhead);
+    assert_eq!(settings.latency_ms, 120);
+    assert_eq!(settings.preroll_s, 4.5);
+    assert_eq!(settings.tap_speed, 0.75);
+    assert_eq!(settings.health.rate_warn, 8.0);
+    assert_eq!(settings.health.rate_bad, 12.5);
+    assert_eq!(settings.health.neighbour_factor_warn, 2.4);
+    assert_eq!(settings.health.coverage_warn, 0.5);
+    assert_eq!(settings.health.coverage_bad, 0.2);
+    assert_eq!(settings.analysis.activity_floor_db, 18.0);
+}
+
+/// Values outside the page's ranges are refused and change nothing.
+#[test]
+fn set_value_refuses_values_out_of_range() {
+    let refused = [
+        ("line_padding_s", 2.5),
+        ("line_padding_s", -0.1),
+        ("latency_ms", 301.0),
+        ("latency_ms", 12.5),
+        ("preroll_s", 10.5),
+        ("tap_speed", 0.6),
+        ("health.rate_warn", 0.5),
+        ("health.rate_bad", 31.0),
+        ("health.neighbour_factor_warn", 0.9),
+        ("health.coverage_warn", 1.1),
+        ("health.coverage_bad", -0.1),
+        ("analysis.activity_floor_db", 0.5),
+        ("analysis.activity_floor_db", 41.0),
+        ("line_padding_s", f64::NAN),
+    ];
+    for (key, number) in refused {
+        let mut settings = Settings::default();
+        let result = settings.set_value(key, SettingValue::Number(number));
+        assert!(
+            matches!(result, Err(SettingError::OutOfRange { .. })),
+            "{key} = {number} is refused, got {result:?}"
+        );
+        assert_eq!(
+            settings,
+            Settings::default(),
+            "{key} = {number} changes nothing"
+        );
+    }
+}
+
+/// An unknown key, a value of the wrong kind and an unknown track choice
+/// are refused.
+#[test]
+fn set_value_refuses_unknown_keys_and_wrong_kinds() {
+    let mut settings = Settings::default();
+    assert_eq!(
+        settings.set_value("window_size", SettingValue::Number(1.0)),
+        Err(SettingError::UnknownKey("window_size".into()))
+    );
+    assert_eq!(
+        settings.set_value("autoplay", SettingValue::Number(1.0)),
+        Err(SettingError::WrongKind("autoplay".into()))
+    );
+    assert_eq!(
+        settings.set_value("latency_ms", SettingValue::Flag(true)),
+        Err(SettingError::WrongKind("latency_ms".into()))
+    );
+    assert_eq!(
+        settings.set_value("default_track", SettingValue::Text("drums".into())),
+        Err(SettingError::UnknownChoice("drums".into()))
+    );
+    assert_eq!(settings, Settings::default());
+}
+
+/// values lists every page value under its key, and each listed value is
+/// accepted back by set_value unchanged, so the page and the store agree.
+#[test]
+fn values_lists_every_page_value_and_round_trips() {
+    let settings = non_default();
+    let values = settings.values();
+    let keys: Vec<&str> = values.iter().map(|(key, _)| *key).collect();
+    assert_eq!(
+        keys,
+        vec![
+            "default_track",
+            "line_padding_s",
+            "autoplay",
+            "follow_playhead",
+            "latency_ms",
+            "preroll_s",
+            "tap_speed",
+            "health.rate_warn",
+            "health.rate_bad",
+            "health.neighbour_factor_warn",
+            "health.coverage_warn",
+            "health.coverage_bad",
+            "analysis.activity_floor_db",
+        ]
+    );
+    assert!(values.contains(&("default_track", SettingValue::Text("mix".into()))));
+    assert!(values.contains(&("latency_ms", SettingValue::Number(120.0))));
+    assert!(values.contains(&("follow_playhead", SettingValue::Flag(true))));
+    // The values outside the page come over as they are.
+    let mut copy = Settings {
+        recent_files: settings.recent_files.clone(),
+        window_size: settings.window_size,
+        ..Settings::default()
+    };
+    copy.health.neighbourhood = settings.health.neighbourhood;
+    for (key, value) in values {
+        assert_eq!(copy.set_value(key, value), Ok(()), "{key} round trips");
+    }
+    assert_eq!(copy, settings);
+}
+
+/// Restoring the defaults also turns Follow Playhead off.
+#[test]
+fn restore_defaults_turns_follow_playhead_off() {
+    let mut settings = non_default();
+    settings.restore_defaults();
+    assert!(!settings.follow_playhead);
 }

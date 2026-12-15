@@ -3,7 +3,8 @@
 // the way back to the editor, the exclusive mode buttons (anchor + stretch,
 // block move/scale, tap-along) and the items of the mode (UI_SPEC 4.6,
 // 4.7): in the anchor mode Play, the pin button (pins the current line's
-// start at the playhead), the track combo and the export button; in the
+// start at the playhead, also the A key while the page is on top), the
+// track combo and the export button; in the
 // block mode Play selection (the block's old span, user decision
 // 2026-11-17) and the Snap toggle (Beat by default, user decision
 // 2026-11-17). The overview strip (anchor mode only) is the
@@ -83,6 +84,28 @@ Kirigami.Page {
         sequence: "T"
         enabled: applicationWindow().pageStack.currentItem === root && root.songOpen
         onActivated: root.openTapAlong()
+    }
+
+    // canPin tells whether the current line's start can be pinned at the
+    // playhead: anchor mode with a song, the player and the repair bridge.
+    readonly property bool canPin: root.songOpen && root.player !== null
+                                   && root.repair !== null && root.repair.mode === 0
+
+    // pinLineStart pins the current line's start at the playhead (the pin
+    // button and the A key, plan 8.6).
+    function pinLineStart() {
+        if (root.canPin) {
+            root.repair.pinCurrentLineAt(root.player.positionMs);
+        }
+    }
+
+    // A pins the current line's start at the playhead (plan 8.6, UI_SPEC
+    // 4.6 "Play, then press A at a line start"); only while this page is on
+    // top in the anchor mode.
+    Shortcut {
+        sequence: "A"
+        enabled: applicationWindow().pageStack.currentItem === root && root.canPin
+        onActivated: root.pinLineStart()
     }
 
     function setMode(mode) {
@@ -185,10 +208,9 @@ Kirigami.Page {
                 icon.name: "pin"
                 text: qsTr("Pin line start here")
                 display: QQC2.AbstractButton.TextBesideIcon
-                enabled: root.songOpen && root.player && root.repair
-                         && root.repair.mode === 0
-                onClicked: root.repair.pinCurrentLineAt(root.player.positionMs)
-                QQC2.ToolTip.text: qsTr("Pin the current line's start at the playhead")
+                enabled: root.canPin
+                onClicked: root.pinLineStart()
+                QQC2.ToolTip.text: qsTr("Pin the current line's start at the playhead (A)")
                 QQC2.ToolTip.visible: hovered
             }
 
@@ -292,7 +314,8 @@ Kirigami.Page {
                 text: qsTr("Export anchors.txt…")
                 display: QQC2.AbstractButton.TextBesideIcon
                 enabled: root.songOpen && root.repair
-                onClicked: exportDialog.openDialog()
+                // The window's Export anchors dialog (UI_SPEC 5.5).
+                onClicked: root.shell.showExportAnchorsDialog()
             }
         }
 
@@ -505,14 +528,5 @@ Kirigami.Page {
                 }
             }
         }
-    }
-
-    // The Export anchors dialog (UI_SPEC 5.5).
-    Usdx.ExportAnchorsDialog {
-        id: exportDialog
-
-        objectName: "exportAnchorsDialog"
-        repair: root.repair
-        shell: root.shell
     }
 }

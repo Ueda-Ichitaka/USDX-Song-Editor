@@ -15,6 +15,6 @@ pub mod cache;
 pub mod duration;
 pub mod player;
 
-pub use analysis::{Activity, Peaks, analyze};
+pub use analysis::{Activity, DEFAULT_ACTIVE_OVER_FLOOR_DB, Peaks, activity_from_peaks, analyze};
 pub use duration::duration_ms;
 pub use player::{AudioError, PlayState, Player, PlayerEvent, Track};

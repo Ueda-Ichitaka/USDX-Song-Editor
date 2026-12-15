@@ -5,8 +5,10 @@
 //! USDX_AUDIO_SINK seam of P4-02), so the same behaviours the UI relies on -
 //! play with the playhead property following, seek, play range with the
 //! RangeDone pause, the track-switch round trip that keeps position and
-//! playing state, and the rate - are pinned before the QObject wiring
-//! exists. Only Opus runs here: the codec-specific behaviours (mp3 duration
+//! playing state, the rate, and Play after a drag of the playhead (while
+//! paused, while playing, past the audio end and back), the audio end (a
+//! seek stops there, Play there starts from the song start) - are pinned
+//! before the QObject wiring exists. Only Opus runs here: the codec-specific behaviours (mp3 duration
 //! slack, seek accuracy) are covered by the usdx-audio tests.
 
 use std::time::{Duration, Instant};
@@ -502,4 +504,194 @@ impl SetUpRange for Vec<CoreSignal> {
             "the range setup reports no signals, got {self:?}"
         );
     }
+}
+
+/// Scrubs like a drag in the waveform lane: many seeks in a row, one per
+/// pointer move, without ticks in between.
+fn scrub(core: &mut PlayerCore, from_ms: f64, to_ms: f64) {
+    for step in 0..=20 {
+        core.seek_ms(from_ms + (to_ms - from_ms) * step as f64 / 20.0);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// Plays and checks that the playback keeps running for a while: the
+/// playing state holds and the playhead moves on.
+fn assert_play_runs(core: &mut PlayerCore) {
+    core.play();
+    tick_until(core, |core| core.playing());
+    let start = core.position_ms();
+    let deadline = Instant::now() + Duration::from_millis(600);
+    while Instant::now() < deadline {
+        core.tick();
+        assert!(
+            core.playing(),
+            "the playback stopped after play, at {} ms",
+            core.position_ms()
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(
+        core.position_ms() > start + 200.0,
+        "the playhead did not move on: {start} ms to {} ms",
+        core.position_ms()
+    );
+}
+
+/// A drag in the waveform lane while paused, then Play: the playback runs.
+#[test]
+fn play_runs_after_scrubbing_while_paused() {
+    let (mut core, _path_a, _path_b, _dir) = attached_core();
+    core.tick();
+    scrub(&mut core, 500.0, 2500.0);
+    assert_play_runs(&mut core);
+}
+
+/// A drag in the waveform lane while playing, then Pause and Play: both
+/// keep working.
+#[test]
+fn pause_and_play_work_after_scrubbing_while_playing() {
+    let (mut core, _path_a, _path_b, _dir) = attached_core();
+    core.play();
+    tick_until(&mut core, |core| core.playing());
+    scrub(&mut core, 500.0, 2500.0);
+    core.pause();
+    tick_until(&mut core, |core| !core.playing());
+    assert_play_runs(&mut core);
+}
+
+/// A drag past the audio end and back, then Play: the playback runs from
+/// where the drag let go (the sheet reaches past the audio end, so a drag
+/// in the waveform lane can seek there).
+#[test]
+fn play_runs_after_scrubbing_past_the_end_and_back() {
+    let (mut core, _path_a, _path_b, _dir) = attached_core();
+    core.tick();
+    scrub(&mut core, 1000.0, 9000.0);
+    std::thread::sleep(Duration::from_millis(200));
+    core.tick();
+    scrub(&mut core, 4800.0, 1000.0);
+    assert_play_runs(&mut core);
+}
+
+/// A drag past the audio end while playing (the playback reaches the end
+/// of the stream there), back into the audio, then Pause and Play: the
+/// playback runs again.
+#[test]
+fn play_runs_after_a_playing_drag_past_the_end() {
+    let (mut core, _path_a, _path_b, _dir) = attached_core();
+    core.play();
+    tick_until(&mut core, |core| core.playing());
+    scrub(&mut core, 1000.0, 9000.0);
+    std::thread::sleep(Duration::from_millis(300));
+    core.tick();
+    scrub(&mut core, 4800.0, 1000.0);
+    core.tick();
+    if core.playing() {
+        core.pause();
+        tick_until(&mut core, |core| !core.playing());
+    }
+    assert_play_runs(&mut core);
+}
+
+/// The playback runs to the end of the audio, the playhead is dragged
+/// back, then Play: the playback runs again.
+#[test]
+fn play_runs_after_the_end_was_reached_and_the_playhead_moved_back() {
+    let (mut core, _path_a, _path_b, _dir) = attached_core();
+    core.seek_ms(4500.0);
+    core.play();
+    tick_until(&mut core, |core| core.playing());
+    tick_until(&mut core, |core| !core.playing());
+    scrub(&mut core, 4000.0, 1000.0);
+    assert_play_runs(&mut core);
+}
+
+// --- the audio end (user decision 2026-12-14) ---
+
+/// The tone is 5 s long.
+const TONE_MS: f64 = 5000.0;
+
+/// The core knows the audio length as soon as the player attaches, so the
+/// first seek already stops at the end.
+#[test]
+fn the_audio_length_is_known_once_the_player_attaches() {
+    let (core, _path_a, _path_b, _dir) = attached_core();
+    assert!(
+        (core.duration_ms() - TONE_MS).abs() < 100.0,
+        "the length is the tone's, got {} ms",
+        core.duration_ms()
+    );
+}
+
+/// A seek past the audio end stops the playhead at the end.
+#[test]
+fn a_seek_past_the_audio_end_stops_at_the_end() {
+    let (mut core, _path_a, _path_b, _dir) = attached_core();
+    core.seek_ms(9000.0);
+    assert_eq!(core.position_ms(), core.duration_ms());
+    assert!(core.duration_ms() > 0.0);
+}
+
+/// Before the audio is loaded, the length probed when the song opened
+/// stops a seek at the end.
+#[test]
+fn a_known_audio_length_stops_a_seek_before_the_load() {
+    let mut core = PlayerCore::new();
+    core.set_known_duration_ms(TONE_MS);
+    core.seek_ms(9000.0);
+    assert_eq!(core.position_ms(), TONE_MS);
+}
+
+/// Checks that the playback runs from near the song start.
+fn assert_play_runs_from_the_start(core: &mut PlayerCore) {
+    core.play();
+    tick_until(core, |core| core.playing());
+    assert!(
+        core.position_ms() < 500.0,
+        "the playback starts at the song start, at {} ms",
+        core.position_ms()
+    );
+    tick_until(core, |core| {
+        core.position_ms() > 200.0 && core.position_ms() < 1500.0
+    });
+    assert!(core.playing());
+}
+
+/// Play with the playhead at the audio end starts from the song start.
+#[test]
+fn play_at_the_audio_end_starts_from_the_song_start() {
+    let (mut core, _path_a, _path_b, _dir) = attached_core();
+    core.seek_ms(9000.0);
+    assert_play_runs_from_the_start(&mut core);
+}
+
+/// Play after the playback ran to the audio end starts from the song
+/// start.
+#[test]
+fn play_after_the_playback_reached_the_end_starts_from_the_song_start() {
+    let (mut core, _path_a, _path_b, _dir) = attached_core();
+    core.seek_ms(4500.0);
+    core.play();
+    tick_until(&mut core, |core| core.playing());
+    tick_until(&mut core, |core| !core.playing());
+    assert_play_runs_from_the_start(&mut core);
+}
+
+/// After a range playback (Play line) the playhead is dragged past the
+/// range end, then Play: the playback runs from there (a seek once kept
+/// the range's stop position, so the seek past it failed).
+#[test]
+fn play_runs_after_a_range_and_a_seek_past_its_end() {
+    let (mut core, _path_a, _path_b, _dir) = attached_core();
+    core.play_range(1000.0, 1500.0);
+    tick_until(&mut core, |core| core.playing());
+    tick_until(&mut core, |core| !core.playing());
+    scrub(&mut core, 1600.0, 3000.0);
+    assert_play_runs(&mut core);
+    assert!(
+        core.position_ms() > 3000.0,
+        "the playback runs on from the seek, at {} ms",
+        core.position_ms()
+    );
 }

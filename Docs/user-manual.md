@@ -160,9 +160,9 @@ note right after the selected one instead.
 **Song start, song end and endcards.** The sheet scrolls from 0:00 to 2 s after the end of
 the audio or the last note, whichever is later. **Go to song start** and **Go to song end**
 in the toolbar (or Home and End) move the playhead and the view to 0:00 and to the song's
-end. To cut off what follows the singing, for example a video endcard, pause with the
-playhead where the song should end and click the scissors next to the playhead in the ruler
-(or **End Song at Playhead** in the main menu): the editor writes `#END` there, which makes
+end. To cut off what follows the singing, for example a video endcard, move the playhead
+to where the song should end and choose **End Song at Playhead** in the main menu: the
+editor writes `#END` there, which makes
 UltraStar stop the song at that time, and deletes the notes after it, in one undo step. The
 audio file stays untouched. The area after `#END` is shaded; its **Remove song end** button
 (or **Remove Song End** in the main menu) takes `#END` out again, and the song end jump
@@ -202,8 +202,16 @@ position. It runs from the ruler through the notes and the lyrics down to the wa
 you can line up a note's start with what you hear and see. To move it, press anywhere in the
 ruler or in the waveform lanes; keep the button down and drag to scrub. This works before the
 first Play, while playing and while paused; Play then starts where the playhead stands.
+The playhead stops at the end of the audio; Play pressed there starts again from 0:00.
 While the whole song plays, the current line follows the playback: the lines pane and the
 sheet move on to the line being sung. Play line, Loop and autoplay keep the current line.
+
+**Follow Playhead.** With **Follow Playhead** checked in the main menu (or "Follow the
+playhead while playing" on the Settings page), the sheet scrolls continuously while the audio
+plays: the playhead stays a third of the way into the view and the notes move under it, at
+the zoom you had. Near the song start and end the view stops at its limits and the playhead
+moves instead. Pressing in the ruler or the waveform lanes holds the scroll until you let
+go. The choice is remembered; it is off by default.
 
 The waveform lanes at the bottom of the sheet show:
 
@@ -325,10 +333,13 @@ The toolbar's leftmost button opens the menu drawer:
 | Save | Ctrl+S | enabled with unsaved changes on an editable song |
 | Save As... | Ctrl+Shift+S | |
 | Reload from Disk | | drops unsaved changes (asks first) and re-opens the file |
+| Follow Playhead | | checkable; the sheet scrolls with the playhead during playback (section 4.4), remembered |
+| End Song at Playhead | | writes `#END` at the playhead and removes the notes after it |
+| Remove Song End | | drops `#END` |
 | Song Properties | | title, artist, BPM, GAP, START, END, audio file |
 | Repair Timing | Ctrl+R | |
-| Export Anchors for the Factory... | | writes `anchors.txt` in the Factory's format |
-| Settings | Ctrl+, | |
+| Export Anchors for the Factory... | | opens the export dialog over the current page; it writes `anchors.txt` in the Factory's format |
+| Settings | Ctrl+, | the Settings page (section 11) |
 | Keyboard Shortcuts | F1, Ctrl+? | every key binding and mouse gesture |
 | About USDX Song Editor | | name, version, licence, repository |
 | Quit | Ctrl+Q | |
@@ -345,6 +356,7 @@ dialog, leaves a pushed page, ends Add note, stops playback, or clears the selec
 | Space | play / pause |
 | Home / End | go to song start / song end |
 | P | play line |
+| Shift+P | play the selected notes (with the same padding as P); nothing without a selection |
 | L | loop line on/off |
 | V | next track (skips missing ones) |
 | [ / ] | slower / faster (0.5, 0.75, 1.0) |
@@ -357,8 +369,9 @@ dialog, leaves a pushed page, ends Add note, stops playback, or clears the selec
 | S / M / Delete / Insert | split at playhead / merge with next / delete / insert after |
 | B | phrase end before the selected note on/off |
 | Enter / Ctrl+E | edit syllable / edit line text |
-| Shift+A | autoplay each line reached |
+| Shift+A | autoplay each line reached (the same remembered setting as "Play each line you move to") |
 | T | tap-along for the racing section, else the current line |
+| A | on the repair page (Anchor + stretch): pin the current line's start at the playhead |
 | F1 / Ctrl+? | the Keyboard Shortcuts page |
 | Ctrl+Z / Ctrl+Shift+Z | undo / redo |
 
@@ -367,7 +380,8 @@ With the mouse: Shift+drag on empty sheet space draws a new note, Shift+click th
 
 ## 11. Settings
 
-The Settings page (Ctrl+,) has the sections Playback, Tap-along, Timing health and Saving.
+The Settings page (Ctrl+, or **Settings** in the main menu) has the sections Playback,
+Tap-along, Timing health and Saving. The **Editor** button or Esc returns to the editor.
 Everything applies and is saved at once; **Restore defaults** asks first and keeps the
 recent songs and the window size. Defaults:
 
@@ -375,19 +389,28 @@ recent songs and the window size. Defaults:
 |---|---|
 | Track when a song opens | Vocals if present, else Mix |
 | Time added before and after a played line | 0.3 s |
-| Play each line you move to | off |
+| Play each line you move to | off (the same value Shift+A switches) |
+| Follow the playhead while playing | off (the same value as the main menu's Follow Playhead) |
 | Tap latency | 35 ms (with a Calibrate... dialog) |
 | Pre-roll before the first line | 2.0 s |
 | Speed when tap-along starts | 0.5x |
 | Suspicious above | 7.0 syllables per second |
 | Racing above | 10.0 syllables per second |
-| Suspicious when faster than neighbours by | 2.5 times |
+| Suspicious when faster than neighbours by | 2.0 times |
 | Suspicious when vocals are heard less than | 40 % of the note time |
-| Racing when vocals are heard less than | 20 % of the note time |
+| Racing when vocals are heard less than | 0 % of the note time (0 turns it off) |
 | Vocals count as heard above the noise floor by | 12 dB |
 
-The Settings page itself arrives with the settings phase; until then the settings file
-(section 13) already backs the parts the current build uses.
+What the values do:
+
+- **Time added before and after a played line** pads P (play line), Shift+P and the autoplay.
+- **Speed when tap-along starts** is the speed the tap-along page opens with; its toolbar
+  still changes it for the session.
+- The **Timing health** values decide the dots in the lines pane and the repair page at
+  once.
+- **Vocals count as heard above the noise floor by**: a larger value counts only louder
+  singing as heard. A change recomputes the green vocal activity lane and the line health
+  from the cached levels; nothing is decoded again.
 
 ## 12. The About page
 

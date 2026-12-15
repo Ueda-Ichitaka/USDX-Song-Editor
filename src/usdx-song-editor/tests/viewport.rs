@@ -2,7 +2,9 @@
 //! 3.2). The pure beat/pixel and pitch/pixel mapping is tested without QML:
 //! the round trips, the zoom around the cursor with its 1.0 to 40.0 clamp,
 //! the wheel scrolling rules, the middle-drag pan, the rounded drag deltas
-//! and the fit of a beat range (the follow-line rule of view.rs lands here).
+//! and the fit of a beat range (the follow-line rule of view.rs lands here)
+//! and the Follow Playhead scroll (task P8-03), which keeps the playhead a
+//! third of the visible width from the left edge inside the bounds.
 
 use usdx_song_editor::controller::viewport::{FitKey, SheetViewport};
 
@@ -304,4 +306,26 @@ fn bounds_survive_a_view_without_size() {
     v.wheel_time(3.0);
     v.scroll_to(50.0);
     assert!(v.start_beat.is_finite(), "{}", v.start_beat);
+}
+
+#[test]
+fn following_the_playhead_keeps_it_a_third_into_the_view() {
+    let mut v = viewport();
+    // 1000 px at 20 px per beat show 50 beats; a third is 50 / 3 beats.
+    v.follow_playhead(100.0);
+    assert!(close(v.start_beat, 100.0 - 50.0 / 3.0), "{}", v.start_beat);
+    assert!(close(v.beat_to_x(100.0), 1000.0 / 3.0));
+}
+
+#[test]
+fn following_the_playhead_stays_inside_the_bounds() {
+    let mut v = bounded();
+    v.follow_playhead(0.0);
+    assert!(
+        close(v.start_beat, -10.0),
+        "the song start: {}",
+        v.start_beat
+    );
+    v.follow_playhead(199.0);
+    assert!(close(v.end_beat(), 200.0), "the song end: {}", v.end_beat());
 }

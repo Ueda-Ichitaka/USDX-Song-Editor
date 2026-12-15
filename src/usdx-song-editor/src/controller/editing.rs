@@ -712,6 +712,31 @@ impl EditorController {
         }
     }
 
+    /// selection_span_ms returns the time span of the selection (the
+    /// Shift+P key, plan 8.6): the earliest selected note's start to the
+    /// latest selected note's end, in ms. `None` without a selection.
+    pub fn selection_span_ms(&self) -> Option<(f64, f64)> {
+        let loaded = self.loaded.as_ref()?;
+        let to_ms = |beat: f64| {
+            loaded
+                .song
+                .timing
+                .map(|value| value.beat_to_ms(beat))
+                .unwrap_or(beat)
+        };
+        let notes: Vec<_> = self
+            .selection
+            .iter()
+            .filter_map(|id| loaded.song.note(&loaded.document, *id))
+            .collect();
+        let start = notes.iter().map(|note| note.start).reduce(f64::min)?;
+        let end = notes
+            .iter()
+            .map(|note| note.start + note.length as f64)
+            .reduce(f64::max)?;
+        Some((to_ms(start), to_ms(end)))
+    }
+
     /// resize_selection_end changes the length of every selected note by
     /// d_beat beats (the Alt+Left/Right keys, plan 8.6) in ONE history
     /// step; a length below 1 is refused and changes nothing.

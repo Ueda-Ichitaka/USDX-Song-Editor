@@ -9,7 +9,9 @@
 //! back at once, and restoring the defaults keeps the recent songs and the
 //! window size (UI_SPEC 4.10). The health thresholds' defaults are the values
 //! tuned in task P7-10; a stored set equal to the untuned defaults loads as
-//! the tuned ones.
+//! the tuned ones. The Settings page (task P8-03) lists its values with
+//! `values` and changes one by its key with `set_value`, which checks the
+//! kind and the page's range.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -128,8 +130,12 @@ pub struct Settings {
     pub line_padding_s: f64,
     /// The track the player picks when a song opens.
     pub default_track: TrackDefault,
-    /// Whether moving to a line plays it at once.
+    /// Whether moving to a line plays it at once (the Settings page's
+    /// switch and Shift+A share it).
     pub autoplay: bool,
+    /// Whether the view scrolls with the playhead while the audio plays
+    /// (UI_SPEC 3.4, user decision 2026-12-15).
+    pub follow_playhead: bool,
     pub health: HealthThresholds,
     pub analysis: AnalysisThresholds,
     /// The last window size; `None` leaves the 1280 x 800 default
@@ -147,6 +153,7 @@ impl Default for Settings {
             line_padding_s: 0.3,
             default_track: TrackDefault::VocalsIfPresentElseMix,
             autoplay: false,
+            follow_playhead: false,
             health: HealthThresholds::default(),
             analysis: AnalysisThresholds::default(),
             window_size: None,
@@ -240,6 +247,144 @@ impl Settings {
             window_size,
             ..Settings::default()
         };
+    }
+}
+
+/// One value of the Settings page: a number, an on/off flag or a choice
+/// written as text.
+#[derive(Clone, Debug, PartialEq)]
+pub enum SettingValue {
+    Number(f64),
+    Flag(bool),
+    Text(String),
+}
+
+/// Why `set_value` refused a value; the settings stay unchanged.
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
+pub enum SettingError {
+    #[error("there is no setting {0}")]
+    UnknownKey(String),
+    #[error("the setting {0} takes another kind of value")]
+    WrongKind(String),
+    #[error("{key} must lie between {min} and {max}")]
+    OutOfRange { key: String, min: f64, max: f64 },
+    #[error("{0} is no choice of this setting")]
+    UnknownChoice(String),
+}
+
+/// The text of a track default, as the Settings page and set_value use it.
+fn track_default_text(track: TrackDefault) -> &'static str {
+    match track {
+        TrackDefault::VocalsIfPresentElseMix => "vocals_if_present_else_mix",
+        TrackDefault::Mix => "mix",
+        TrackDefault::InstrumentalIfPresentElseMix => "instrumental_if_present_else_mix",
+    }
+}
+
+/// The playback speeds tap-along can start at.
+const TAP_SPEEDS: [f64; 3] = [0.5, 0.75, 1.0];
+
+impl Settings {
+    /// values lists the Settings page's values under their keys, in page
+    /// order (UI_SPEC 4.10).
+    pub fn values(&self) -> Vec<(&'static str, SettingValue)> {
+        use SettingValue::{Flag, Number, Text};
+        vec![
+            (
+                "default_track",
+                Text(track_default_text(self.default_track).to_owned()),
+            ),
+            ("line_padding_s", Number(self.line_padding_s)),
+            ("autoplay", Flag(self.autoplay)),
+            ("follow_playhead", Flag(self.follow_playhead)),
+            ("latency_ms", Number(f64::from(self.latency_ms))),
+            ("preroll_s", Number(self.preroll_s)),
+            ("tap_speed", Number(self.tap_speed)),
+            ("health.rate_warn", Number(self.health.rate_warn)),
+            ("health.rate_bad", Number(self.health.rate_bad)),
+            (
+                "health.neighbour_factor_warn",
+                Number(self.health.neighbour_factor_warn),
+            ),
+            ("health.coverage_warn", Number(self.health.coverage_warn)),
+            ("health.coverage_bad", Number(self.health.coverage_bad)),
+            (
+                "analysis.activity_floor_db",
+                Number(self.analysis.activity_floor_db),
+            ),
+        ]
+    }
+
+    /// set_value changes the page value under `key` when the value has
+    /// the right kind and lies in the page's range (UI_SPEC 4.10); a
+    /// refused value changes nothing.
+    pub fn set_value(&mut self, key: &str, value: SettingValue) -> Result<(), SettingError> {
+        let flag = |value: &SettingValue| match value {
+            SettingValue::Flag(on) => Ok(*on),
+            _ => Err(SettingError::WrongKind(key.to_owned())),
+        };
+        let number = |value: &SettingValue, min: f64, max: f64| match value {
+            SettingValue::Number(number) if (min..=max).contains(number) => Ok(*number),
+            SettingValue::Number(_) => Err(SettingError::OutOfRange {
+                key: key.to_owned(),
+                min,
+                max,
+            }),
+            _ => Err(SettingError::WrongKind(key.to_owned())),
+        };
+        match key {
+            "default_track" => {
+                let SettingValue::Text(text) = &value else {
+                    return Err(SettingError::WrongKind(key.to_owned()));
+                };
+                self.default_track = [
+                    TrackDefault::VocalsIfPresentElseMix,
+                    TrackDefault::Mix,
+                    TrackDefault::InstrumentalIfPresentElseMix,
+                ]
+                .into_iter()
+                .find(|track| track_default_text(*track) == text)
+                .ok_or_else(|| SettingError::UnknownChoice(text.clone()))?;
+            }
+            "line_padding_s" => self.line_padding_s = number(&value, 0.0, 2.0)?,
+            "autoplay" => self.autoplay = flag(&value)?,
+            "follow_playhead" => self.follow_playhead = flag(&value)?,
+            "latency_ms" => {
+                let ms = number(&value, 0.0, 300.0)?;
+                if ms.fract() != 0.0 {
+                    return Err(SettingError::OutOfRange {
+                        key: key.to_owned(),
+                        min: 0.0,
+                        max: 300.0,
+                    });
+                }
+                self.latency_ms = ms as u32;
+            }
+            "preroll_s" => self.preroll_s = number(&value, 0.0, 10.0)?,
+            "tap_speed" => {
+                let speed = number(&value, 0.5, 1.0)?;
+                if !TAP_SPEEDS.contains(&speed) {
+                    return Err(SettingError::OutOfRange {
+                        key: key.to_owned(),
+                        min: 0.5,
+                        max: 1.0,
+                    });
+                }
+                self.tap_speed = speed;
+            }
+            "health.rate_warn" => self.health.rate_warn = number(&value, 1.0, 30.0)?,
+            "health.rate_bad" => self.health.rate_bad = number(&value, 1.0, 30.0)?,
+            "health.neighbour_factor_warn" => {
+                self.health.neighbour_factor_warn = number(&value, 1.0, 10.0)?;
+            }
+            "health.coverage_warn" => self.health.coverage_warn = number(&value, 0.0, 1.0)?,
+            "health.coverage_bad" => self.health.coverage_bad = number(&value, 0.0, 1.0)?,
+            "analysis.activity_floor_db" => {
+                self.analysis.activity_floor_db = number(&value, 1.0, 40.0)?;
+            }
+            _ => return Err(SettingError::UnknownKey(key.to_owned())),
+        }
+        Ok(())
     }
 }
 

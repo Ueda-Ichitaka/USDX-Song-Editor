@@ -29,6 +29,8 @@ fn main() {
         "qml/Inspector.qml",
         "qml/LineTextEditor.qml",
         "qml/KeyboardShortcutsPage.qml",
+        "qml/SettingsPage.qml",
+        "qml/SettingSpinBox.qml",
         "qml/TapAlongPage.qml",
         "qml/ExportAnchorsDialog.qml",
         "qml/CalibrationDialog.qml",

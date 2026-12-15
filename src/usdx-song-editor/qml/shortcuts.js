@@ -18,6 +18,7 @@ const groups = [
         entries: [
             { keys: ["Space"], action: "Play / pause", shortcut: true },
             { keys: ["P"], action: "Play the current line with 0.3 s before and after", shortcut: true },
+            { keys: ["Shift+P"], action: "Play the selected notes with 0.3 s before and after", shortcut: true },
             { keys: ["L"], action: "Loop the current line on / off", shortcut: true },
             { keys: ["V"], action: "Next track (Mix, Vocals, Instrumental; missing ones are skipped)", shortcut: true },
             { keys: ["[", "]"], action: "Slower / faster (0.5x, 0.75x, 1x)", shortcut: true },
@@ -68,6 +69,7 @@ const groups = [
         title: "Timing repair and tap-along",
         entries: [
             { keys: ["Ctrl+R"], action: "Repair timing", shortcut: true },
+            { keys: ["A"], action: "On the repair page: pin the current line's start at the playhead", shortcut: true },
             { keys: ["T"], action: "Tap-along for the racing section, else the current line", shortcut: true },
             { keys: ["Space"], action: "On the tap-along page: tap; hold it for the note length" },
             { keys: ["Backspace"], action: "On the tap-along page: take the last tap back" },

@@ -1897,16 +1897,17 @@ impl qobject::TapSession {
 }
 
 impl qobject::Calibration {
-    /// document_rust returns the document's Rust side behind the pointer.
-    fn calibration_document(self: Pin<&mut Self>) -> Option<&'static mut SongDocumentRust> {
+    /// calibration_document returns the document behind the pointer.
+    fn calibration_document(
+        self: Pin<&mut Self>,
+    ) -> Option<Pin<&'static mut qobject::SongDocument>> {
         let pointer = *self.as_ref().document();
         if pointer.is_null() {
             return None;
         }
         // SAFETY: the document outlives the calibration and Qt runs the
         // invokables on one thread, so the pointer is not aliased.
-        let document = unsafe { Pin::new_unchecked(&mut *pointer) };
-        Some(document.rust_mut().get_mut())
+        Some(unsafe { Pin::new_unchecked(&mut *pointer) })
     }
 
     /// sync mirrors the round into the properties.
@@ -2015,7 +2016,7 @@ impl qobject::Calibration {
         let Some(document) = self.as_mut().calibration_document() else {
             return false;
         };
-        document.set_latency_ms(median.max(0) as u32);
+        document.store_latency_ms(median.max(0) as u32);
         true
     }
 }

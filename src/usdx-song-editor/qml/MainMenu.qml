@@ -5,10 +5,13 @@
 // writes #END there and removes the notes after it, Remove Song End drops
 // #END; user decision 2026-11-15) and the Open Recent submenu, which rebuilds
 // itself from the recent songs model whenever the list changes. Keyboard
-// Shortcuts (F1) opens the shortcuts page (UI_SPEC 4.11). The
-// not-yet-built pages (Song properties, Settings) and Export Anchors show a
-// temporary passive notification until their tasks land; Repair Timing
-// (Ctrl+R, the only binding of that key) opens the repair page.
+// Shortcuts (F1) opens the shortcuts page (UI_SPEC 4.11) and Settings
+// (Ctrl+,) the Settings page (UI_SPEC 4.10). Follow Playhead is a checkable
+// entry for the remembered setting that scrolls the sheet with the playhead
+// during playback. Song properties shows a temporary passive notification
+// until its task lands; Repair Timing (Ctrl+R, the only
+// binding of that key) opens the repair page and Export Anchors opens the
+// window's Export anchors dialog over the page on top.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -130,6 +133,21 @@ Kirigami.GlobalDrawer {
             separator: true
         },
         Kirigami.Action {
+            objectName: "followPlayheadAction"
+            text: qsTr("Follow Playhead")
+            icon.name: "media-seek-forward"
+            checkable: true
+            checked: drawer.shell !== null && drawer.shell.songDocument.settingValues.follow_playhead === true
+            onTriggered: {
+                drawer.shell.songDocument.setSetting("follow_playhead", checked);
+                checked = Qt.binding(() => drawer.shell !== null
+                                     && drawer.shell.songDocument.settingValues.follow_playhead === true);
+            }
+        },
+        Kirigami.Action {
+            separator: true
+        },
+        Kirigami.Action {
             objectName: "endSongAction"
             text: qsTr("End Song at Playhead")
             icon.name: "edit-cut"
@@ -164,19 +182,21 @@ Kirigami.GlobalDrawer {
             onTriggered: drawer.shell.showRepairPage()
         },
         Kirigami.Action {
+            objectName: "exportAnchorsAction"
             text: qsTr("Export Anchors for the Factory…")
             icon.name: "document-export"
             enabled: drawer.shell && drawer.shell.songDocument.canExportAnchors
-            onTriggered: drawer.shell.showNotYetAvailable()
+            onTriggered: drawer.shell.showExportAnchorsDialog()
         },
         Kirigami.Action {
             separator: true
         },
         Kirigami.Action {
+            objectName: "settingsAction"
             text: qsTr("Settings")
             icon.name: "settings-configure"
             shortcut: "Ctrl+,"
-            onTriggered: drawer.shell.showNotYetAvailable()
+            onTriggered: drawer.shell.showSettingsPage()
         },
         Kirigami.Action {
             objectName: "shortcutsAction"

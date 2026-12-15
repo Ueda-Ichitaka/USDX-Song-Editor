@@ -24,12 +24,13 @@ Version 0.1.0, development build (15 November 2026).
 | Window size persistence, activation check with silent reload on window focus | window |
 | Main menu drawer with Open Recent submenu, Clear List, shortcuts | menu |
 | Settings persistence (recent songs, window size, the full 4.10 field set) | settings file |
+| Settings page: track, line padding, autoplay, Follow Playhead, tap latency with Calibrate, pre-roll, tap-along start speed, timing health thresholds, noise-floor margin of the vocal activity; applied and saved at once, Restore defaults | menu, Ctrl+, |
 | About page with version and licence | menu |
-| Playback: Play, Play line (0.3 s padding), Loop of the current line, Track (Mix, Vocals, Instrumental, chosen per song from the settings), Speed (0.5x, 0.75x, 1x, pitch kept), playhead time and beat in the status bar | toolbar, Space / P / L / V / [ / ] |
-| Dotted playhead across ruler, notes, lyrics and waveform; seek by pressing or dragging in the ruler or the waveform lanes; the current line follows the playback while the whole song plays | mouse |
+| Playback: Play, Play line (padding from the settings, 0.3 s by default), Loop of the current line, Track (Mix, Vocals, Instrumental, chosen per song from the settings), Speed (0.5x, 0.75x, 1x, pitch kept), playhead time and beat in the status bar | toolbar, Space / P / L / V / [ / ] |
+| Dotted playhead across ruler, notes, lyrics and waveform; seek by pressing or dragging in the ruler or the waveform lanes; the current line follows the playback while the whole song plays; Follow Playhead scrolls the sheet with the playhead | mouse, main menu |
 | Note sheet: every line of the song on pitch rows (current line opaque), ruler, lyrics lane, zoom, pan and scrollbar | editor |
 | Note editing with mouse and keyboard: select, rubber band, drag, resize, split, merge, insert, delete, type keys, phrase ends, inspector, line type | editor |
-| Song start / end: scroll limited to 0:00 .. audio or song end + 2 s, Go to song start / end (Home / End), End song here (#END at the playhead, notes after it deleted), shaded #END area with Remove song end; dashed drag guides down to the waveform | editor |
+| Song start / end: scroll limited to 0:00 .. audio or song end + 2 s, Go to song start / end (Home / End), End Song at Playhead in the main menu (#END at the playhead, notes after it deleted), shaded #END area with Remove song end; dashed drag guides down to the waveform | editor |
 | Text editing: inline syllable field (double click, Enter) and the Edit line dialog with syllable chips and local split / merge (Ctrl+E) | editor |
 | Waveform lane (selected track) and vocal activity lane (#VOCALS) under the note sheet, for the current line's time view; "Reading the waveform... N %", "No audio" and the no-vocals note; analysis in the background with an on-disk cache | editor |
 | Offscreen self-test (`--self-test [SONG]`) that opens the song through the window's open guard, drives the dialogs, the recent menu and quit, and fails on any Qt warning | command line |
@@ -47,7 +48,6 @@ USDX Song Factory output round trip byte-identically.
 | Anchors export for the USDX Song Factory | P7 |
 | Song properties page with validation list | P8 |
 | Upgrade to format 1.1.0 | P8 |
-| Settings page in the UI (the settings file already exists) | P8 |
 | Packaging (PKGBUILD), documentation polish | P8 |
 
 Until their phases land, the repair and song properties controls show their final

@@ -7,7 +7,12 @@
 //! selection. Autoplay (Shift+A) hands out the padded play range of the
 //! current line when it is switched on and whenever the line changes while
 //! it is on. Alt+Left/Right change the length of every selected note in one
-//! history step.
+//! history step. Shift+P plays the selection's span: the earliest selected
+//! note's start to the latest selected note's end, nothing without a
+//! selection (user decision 2026-11-20). Autoplay is one remembered value
+//! (the Settings page and Shift+A share it, task P8-03): restoring it or
+//! opening a song plays nothing at once, and its range uses the padding of
+//! the settings.
 
 use tempfile::TempDir;
 use usdx_format::rows::RowId;
@@ -208,6 +213,44 @@ fn without_autoplay_line_changes_play_nothing() {
     assert_eq!(controller.take_pending_play_range(), None);
 }
 
+#[test]
+fn the_autoplay_range_uses_the_padding_of_the_settings() {
+    let (_dir, mut controller) = controller();
+    controller.set_play_padding_ms(800.0);
+    controller.set_autoplay(true);
+    let (start, end) = current_range(&controller).expect("line 1 has a range");
+    assert_eq!(
+        controller.take_pending_play_range(),
+        Some((start + 300.0 - 800.0, end - 300.0 + 800.0)),
+        "the range is padded by 0.8 s on both sides"
+    );
+}
+
+#[test]
+fn restoring_autoplay_from_the_settings_plays_nothing_at_once() {
+    let (_dir, mut controller) = controller();
+    controller.restore_autoplay(true);
+    assert!(controller.autoplay());
+    assert_eq!(controller.take_pending_play_range(), None);
+    controller.next_line();
+    assert!(
+        controller.take_pending_play_range().is_some(),
+        "a line reached afterwards plays"
+    );
+}
+
+#[test]
+fn opening_a_song_keeps_autoplay_and_plays_nothing_at_once() {
+    let (dir, mut controller) = controller();
+    controller.set_autoplay(true);
+    controller.take_pending_play_range();
+    controller
+        .open(&dir.path().join("song.txt"))
+        .expect("the song opens again");
+    assert!(controller.autoplay(), "autoplay is one remembered value");
+    assert_eq!(controller.take_pending_play_range(), None);
+}
+
 // ---- Alt+Left/Right: the length of every selected note ----
 
 #[test]
@@ -243,4 +286,29 @@ fn a_length_change_below_one_beat_is_refused_and_changes_nothing() {
         Err(usdx_edit::EditError::LengthBelowOne),
     );
     assert_eq!(note_data(&controller, RowId(2)).1, 4);
+}
+
+#[test]
+fn the_selection_span_runs_from_the_first_start_to_the_last_end() {
+    use usdx_song_editor::controller::editing::SelectionMode;
+    let (_dir, mut controller) = controller();
+    // BPM 240: one beat is 62.5 ms. Notes b (4..8) and e (16..20), picked
+    // later note first, across the two lines.
+    controller.select_note(RowId(7), SelectionMode::Set);
+    controller.select_note(RowId(3), SelectionMode::Add);
+    assert_eq!(controller.selection_span_ms(), Some((250.0, 1250.0)));
+}
+
+#[test]
+fn the_selection_span_of_one_note_is_that_note() {
+    use usdx_song_editor::controller::editing::SelectionMode;
+    let (_dir, mut controller) = controller();
+    controller.select_note(RowId(4), SelectionMode::Set);
+    assert_eq!(controller.selection_span_ms(), Some((500.0, 750.0)));
+}
+
+#[test]
+fn there_is_no_selection_span_without_a_selection() {
+    let (_dir, controller) = controller();
+    assert_eq!(controller.selection_span_ms(), None);
 }

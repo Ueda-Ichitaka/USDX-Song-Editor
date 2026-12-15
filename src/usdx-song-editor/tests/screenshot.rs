@@ -370,6 +370,15 @@ fn the_shortcuts_state_lists_every_group() {
 }
 
 #[test]
+fn the_settings_state_shows_the_settings_page() {
+    // UI_SPEC 4.10 (task P8-03): the Settings page with its four sections;
+    // it needs no song.
+    let (status, stdout, written) = audio_state_run("settings", None);
+    assert!(status.success() && written, "the run failed:\n{stdout}");
+    assert!(stdout.contains("settings demo: 13 values"), "got: {stdout}");
+}
+
+#[test]
 fn the_audio_states_need_a_song() {
     for state in [
         "audio-states-missing",

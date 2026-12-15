@@ -10,9 +10,38 @@
 //! it also runs the regression checks of the sheet interaction, the
 //! playhead, the text editing (the line text editor in the lyrics lane and
 //! the inline syllable field, task P6-02, round R-06), the song end (scroll limit, Home / End, End song
-//! here, the drag guides) and the main menu drawer.
+//! here, the drag guides) and the main menu drawer. With audio it checks
+//! Shift+P, the repair page's A and the main menu's Export Anchors (round
+//! R-09).
 
 use std::process::Command;
+
+/// counted_warnings returns the Qt warning and critical lines of the
+/// self-test's stderr, without the one known warning of Kirigami's own
+/// PageRow page transition and its indented property lines (user decision
+/// 2026-12-14; the self-test's message handler skips the same lines).
+fn counted_warnings(stderr: &str) -> Vec<&str> {
+    let mut counted = Vec::new();
+    let mut in_ignored = false;
+    for line in stderr.lines() {
+        let Some(message) = line
+            .strip_prefix("qt warning: ")
+            .or_else(|| line.strip_prefix("qt critical: "))
+        else {
+            in_ignored = false;
+            continue;
+        };
+        if message.contains("/org/kde/kirigami/controls/PageRow.qml:")
+            && message.contains("depends on non-bindable properties")
+        {
+            in_ignored = true;
+        } else if !(in_ignored && message.starts_with("    ")) {
+            in_ignored = false;
+            counted.push(line);
+        }
+    }
+    counted
+}
 
 fn binary() -> Command {
     Command::new(env!("CARGO_BIN_EXE_usdx-song-editor"))
@@ -143,7 +172,7 @@ fn self_test_drives_the_ui_paths_without_qt_warnings() {
         "the sheet view of the current line must be reported, got: {stdout}"
     );
     assert!(
-        !stderr.contains("qt warning") && !stderr.contains("qt critical"),
+        counted_warnings(&stderr).is_empty(),
         "the self-test printed Qt warnings:\n{stderr}"
     );
 }
@@ -383,6 +412,90 @@ fn self_test_reads_the_waveform_of_the_song_audio() {
     assert!(
         stdout.contains("lane status: ready"),
         "the waveform lane must end ready, got: {stdout}"
+    );
+}
+
+#[test]
+fn self_test_plays_the_selection_pins_with_a_and_exports_from_the_menu() {
+    // Round R-09: Shift+P plays the selected notes (nothing without a
+    // selection), A on the repair page pins the current line's start at
+    // the playhead, and the main menu's Export Anchors opens the export
+    // dialog over the editor. The generated tone is the song audio, so
+    // Shift+P really plays.
+    let dir = tempfile::tempdir().expect("the temporary directory is created");
+    let cache = tempfile::tempdir().expect("the temporary cache is created");
+    usdx_audio::testmedia::tone_opus(&dir.path().join("tone.opus"))
+        .expect("the test tone is generated");
+    let path = dir.path().join("song.txt");
+    std::fs::write(
+        &path,
+        concat!(
+            "#TITLE:T\n#ARTIST:A\n#MP3:tone.opus\n#BPM:240\n#GAP:1000\n",
+            ": 0 4 0 a\n: 4 4 2 b\n- 8\n: 8 4 2 c\nE\n",
+        ),
+    )
+    .expect("the fixture is written");
+    let out = binary()
+        .env("QT_QPA_PLATFORM", "offscreen")
+        .env("XDG_CACHE_HOME", cache.path())
+        .arg("--self-test")
+        .arg(&path)
+        .output()
+        .expect("the binary was built and --self-test could run");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        out.status.success(),
+        "--self-test failed:\n{stdout}\n{stderr}"
+    );
+    assert!(
+        stdout.contains("play, pin, export: first Play ok, Shift+P ok, A ok, export ok"),
+        "Shift+P, A and the menu's Export Anchors must be checked, got: {stdout}\n{stderr}"
+    );
+}
+
+#[test]
+fn self_test_opens_the_settings_page_and_follows_the_playhead() {
+    // Task P8-03: Ctrl+, and the main menu open the Settings page, Esc
+    // closes it, a change applies at once, the menu's Follow Playhead and
+    // the page's switch show one value, and while it is on the sheet
+    // scrolls with the playhead at an unchanged zoom. A 60 s tone with lines
+    // spread over it leaves the view room to scroll.
+    let dir = tempfile::tempdir().expect("the temporary directory is created");
+    let cache = tempfile::tempdir().expect("the temporary cache is created");
+    usdx_audio::testmedia::tone_opus_repeated(&dir.path().join("tone.opus"), 12)
+        .expect("the test tone is generated");
+    let path = dir.path().join("song.txt");
+    std::fs::write(
+        &path,
+        concat!(
+            "#TITLE:T\n#ARTIST:A\n#MP3:tone.opus\n#BPM:240\n#GAP:1000\n",
+            ": 0 4 0 a\n: 4 4 2 b\n- 8\n: 320 4 2 c\n- 330\n: 640 4 2 d\nE\n",
+        ),
+    )
+    .expect("the fixture is written");
+    let out = binary()
+        .env("QT_QPA_PLATFORM", "offscreen")
+        .env("XDG_CACHE_HOME", cache.path())
+        .arg("--self-test")
+        .arg(&path)
+        .output()
+        .expect("the binary was built and --self-test could run");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        out.status.success(),
+        "--self-test failed:\n{stdout}\n{stderr}"
+    );
+    assert!(
+        stdout.contains(
+            "settings page: Ctrl+, ok, menu ok, Esc ok, padding ok, autoplay ok, follow ok, restore ok, Shift+A ok"
+        ),
+        "the Settings page must be checked, got: {stdout}\n{stderr}"
+    );
+    assert!(
+        stdout.contains("follow playhead: scrolled"),
+        "Follow Playhead must scroll during playback, got: {stdout}\n{stderr}"
     );
 }
 

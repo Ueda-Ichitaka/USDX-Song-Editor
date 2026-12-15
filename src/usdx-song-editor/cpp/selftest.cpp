@@ -6,18 +6,25 @@
 // usdx_qml_root_property_bool and usdx_qml_click_child serve the G-08 drawer
 // probe in tests/g08_drawer_probe.rs. The self-test opens its song through the
 // window's requestOpen() guard, the way the Open button and drag and drop do,
-// and usdx_selftest_ui_paths drives the rest of the QML paths a user reaches.
+// and usdx_selftest_ui_paths drives the rest of the QML paths a user reaches,
+// including the keyboard shortcuts page (check_shortcuts_page) and Shift+P,
+// the repair page's A and the main menu's Export Anchors
+// (check_play_pin_export), the Settings page (check_settings_page) and
+// Follow Playhead during playback (check_follow_playhead).
 // usdx_drawer_check locks in the main-menu fix and usdx_sheet_interaction_check
 // locks in the note drag, rubber band and sheet navigation fixes (skipped on
 // a song whose current line has fewer than two notes), usdx_playhead_check
 // covers the waveform-lane seek, the playhead line and the playback follow,
 // usdx_text_edit_check the note syllables, the line text editor and the
 // inline syllable field,
-// and usdx_song_end_check the scroll bounds, Home / End, End song here and
+// and usdx_song_end_check the scroll bounds, Home / End, the main menu's
+// End Song at Playhead and
 // the drag guides, all driven through synthesized mouse, wheel and key events
 // (send_mouse/send_wheel/send_key/send_text). The
 // installed message handler counts every Qt warning, so the self-test can
-// fail on QML binding and script errors, which QML reports only as warnings.
+// fail on QML binding and script errors, which QML reports only as warnings;
+// the one known warning of Kirigami's own PageRow page transition is not
+// counted (is_ignored_warning).
 
 #include "selftest.h"
 
@@ -280,6 +287,16 @@ bool check_shortcuts_page(QObject *root) {
         }
         return true;
     };
+    // The window creates the repair page on its first push; it is pushed
+    // and popped once so its shortcuts (A, T) exist for the comparison.
+    if (root->property("repairPageItem").value<QObject *>() == nullptr) {
+        if (!invoke_root_function(root, "showRepairPage")) {
+            return false;
+        }
+        pump_events(200);
+        QMetaObject::invokeMethod(pageStack, "pop", Q_ARG(QVariant, QVariant()));
+        pump_events(200);
+    }
     window->contentItem()->forceActiveFocus();
     send_key(window, Qt::Key_F1, Qt::NoModifier);
     if (!expect_open("F1")) {
@@ -363,6 +380,408 @@ bool check_shortcuts_page(QObject *root) {
     return true;
 }
 
+// check_play_pin_export checks the keys and the menu entry of round R-09:
+// Shift+P plays the selected notes and does nothing without a selection,
+// A on the repair page pins the current line's start at the playhead, and
+// the main menu's Export Anchors opens the window's export dialog over the
+// editor. Prints "play, pin, export: ok", with "skipped" parts for a song
+// without audio or repair.
+bool check_play_pin_export(QObject *root) {
+    auto *const window = qobject_cast<QQuickWindow *>(root);
+    QObject *const pageStack = root->property("pageStack").value<QObject *>();
+    QObject *const doc = root->property("songDocument").value<QObject *>();
+    QObject *const player = root->property("player").value<QObject *>();
+    QObject *const repair = root->property("repair").value<QObject *>();
+    QObject *const dialog = root->findChild<QObject *>(QStringLiteral("exportAnchorsDialog"));
+    if (window == nullptr || pageStack == nullptr || doc == nullptr || player == nullptr
+        || repair == nullptr || dialog == nullptr) {
+        std::cerr << "play, pin, export: an object is missing (window, pageStack, "
+                     "songDocument, player, repair or exportAnchorsDialog)\n";
+        return false;
+    }
+    auto current_name = [&]() {
+        QObject *const page = pageStack->property("currentItem").value<QObject *>();
+        return page != nullptr ? page->objectName() : QString();
+    };
+    QString parts;
+    // One click on Play right after the playhead moved, before any
+    // playback loaded the audio, starts the playback; a second click
+    // pauses it (the first click once only loaded the audio).
+    auto *const playButton = root->findChild<QQuickItem *>(QStringLiteral("playButton"));
+    if (playButton == nullptr) {
+        std::cerr << "play, pin, export: the Play button is missing\n";
+        return false;
+    }
+    if (doc->property("canPlay").toBool()) {
+        QMetaObject::invokeMethod(player, "seekMs", Q_ARG(double, 1000.0));
+        pump_events(100);
+        const QPointF center =
+            playButton->mapToScene(QPointF(playButton->width() / 2, playButton->height() / 2));
+        auto click = [&](ulong at) {
+            send_mouse(window, center, QEvent::MouseButtonPress, Qt::LeftButton, Qt::LeftButton, at);
+            send_mouse(window, center, QEvent::MouseButtonRelease, Qt::NoButton, Qt::LeftButton,
+                       at + 50);
+        };
+        click(5000);
+        double moved = 0.0;
+        for (int waited = 0; waited < 3000; waited += 50) {
+            pump_events(50);
+            moved = player->property("positionMs").toDouble() - 1000.0;
+            if (player->property("playing").toBool() && moved > 100.0) {
+                break;
+            }
+        }
+        const double duration = player->property("durationMs").toDouble();
+        if (!player->property("playing").toBool() || moved <= 100.0) {
+            if (duration <= 0.0 && !player->property("playing").toBool()) {
+                parts += QStringLiteral("first Play skipped (the audio does not play), ");
+            } else {
+                std::cerr << "play, pin, export: one click on Play after moving the playhead "
+                             "did not play (playing "
+                          << player->property("playing").toBool() << ", moved " << moved
+                          << " ms)\n";
+                return false;
+            }
+        } else {
+            click(9000);
+            pump_events(200);
+            if (player->property("playing").toBool()) {
+                std::cerr << "play, pin, export: the second click on Play did not pause\n";
+                return false;
+            }
+            parts += QStringLiteral("first Play ok, ");
+        }
+    }
+    // Shift+P: nothing without a selection, the selection's span with one.
+    if (doc->property("canPlay").toBool()) {
+        QMetaObject::invokeMethod(player, "pause");
+        QMetaObject::invokeMethod(doc, "goToLine", Q_ARG(int, 0));
+        QMetaObject::invokeMethod(doc, "clearSelection");
+        pump_events(100);
+        window->contentItem()->forceActiveFocus();
+        send_key(window, Qt::Key_P, Qt::ShiftModifier);
+        pump_events(200);
+        if (player->property("playing").toBool()) {
+            std::cerr << "play, pin, export: Shift+P played without a selection\n";
+            return false;
+        }
+        send_key(window, Qt::Key_Right, Qt::NoModifier);
+        pump_events(100);
+        if (!doc->property("canPlaySelection").toBool()) {
+            std::cerr << "play, pin, export: Right selected no note\n";
+            return false;
+        }
+        const double start = doc->property("selectionStartMs").toDouble();
+        const double end = doc->property("selectionEndMs").toDouble();
+        send_key(window, Qt::Key_P, Qt::ShiftModifier);
+        pump_events(300);
+        const bool playing = player->property("playing").toBool();
+        const double position = player->property("positionMs").toDouble();
+        const double duration = player->property("durationMs").toDouble();
+        QMetaObject::invokeMethod(player, "pause");
+        QMetaObject::invokeMethod(doc, "clearSelection");
+        pump_events(100);
+        // The padded span: 300 ms before the first start (not below 0) to
+        // 300 ms after the last end, plus the 300 ms the events took. An
+        // audio file that does not decode (no duration) cannot play.
+        if (!playing && duration <= 0.0) {
+            parts += QStringLiteral("Shift+P skipped (the audio does not play)");
+        } else if (!playing || position < std::max(0.0, start - 350.0) || position > end + 700.0) {
+            std::cerr << "play, pin, export: Shift+P on the span " << start << " - " << end
+                      << " ms left the player " << (playing ? "playing" : "stopped") << " at "
+                      << position << " ms\n";
+            return false;
+        } else {
+            parts += QStringLiteral("Shift+P ok");
+        }
+    } else {
+        parts += QStringLiteral("Shift+P skipped (no audio)");
+    }
+    // A on the repair page in the anchor mode.
+    if (doc->property("canRepair").toBool()) {
+        QMetaObject::invokeMethod(doc, "goToLine", Q_ARG(int, 0));
+        if (!invoke_root_function(root, "showRepairPage")) {
+            return false;
+        }
+        pump_events(300);
+        if (current_name() != QStringLiteral("repairPage")) {
+            std::cerr << "play, pin, export: the repair page did not open\n";
+            return false;
+        }
+        QMetaObject::invokeMethod(repair, "setMode", Q_ARG(int, 0));
+        const double target = std::max(0.0, doc->property("currentLineStartMs").toDouble() + 500.0);
+        QMetaObject::invokeMethod(player, "seekMs", Q_ARG(double, target));
+        pump_events(100);
+        const double pinned = player->property("positionMs").toDouble();
+        const int before = repair->property("anchors").toList().size();
+        window->contentItem()->forceActiveFocus();
+        send_key(window, Qt::Key_A, Qt::NoModifier);
+        pump_events(200);
+        const QVariantList anchors = repair->property("anchors").toList();
+        int found = -1;
+        for (int index = 0; index < anchors.size(); ++index) {
+            if (std::abs(anchors[index].toMap().value(QStringLiteral("target")).toDouble() - pinned)
+                < 1.0) {
+                found = index;
+            }
+        }
+        if (found < 0) {
+            std::cerr << "play, pin, export: A pinned no anchor at " << pinned << " ms ("
+                      << before << " anchors before, " << anchors.size() << " after)\n";
+            return false;
+        }
+        if (anchors.size() > before) {
+            QMetaObject::invokeMethod(repair, "removeAnchor", Q_ARG(int, found));
+        }
+        QMetaObject::invokeMethod(pageStack, "pop", Q_ARG(QVariant, QVariant()));
+        pump_events(200);
+        parts += QStringLiteral(", A ok");
+    } else {
+        parts += QStringLiteral(", A skipped (no repair)");
+    }
+    // The main menu's Export Anchors over the editor.
+    if (doc->property("canExportAnchors").toBool()) {
+        if (!trigger_action(root, "exportAnchorsAction")) {
+            return false;
+        }
+        pump_events(300);
+        const bool opened = dialog->property("opened").toBool();
+        const QString page = current_name();
+        QMetaObject::invokeMethod(dialog, "close");
+        pump_events(300);
+        if (!opened || page == QStringLiteral("repairPage")) {
+            std::cerr << "play, pin, export: the menu's Export Anchors "
+                      << (opened ? "left the editor" : "opened no dialog") << "\n";
+            return false;
+        }
+        parts += QStringLiteral(", export ok");
+    } else {
+        parts += QStringLiteral(", export skipped");
+    }
+    std::cout << "play, pin, export: " << parts.toStdString() << std::endl;
+    return true;
+}
+
+// Checks the Settings page (UI_SPEC 4.10, task P8-03): Ctrl+, and the main
+// menu's Settings open it and Esc closes it; a spin box step, a switch and
+// Shift+A change the remembered values; the main menu's Follow Playhead and
+// the page's switch show one value; Esc closes the Restore defaults dialog
+// before the page; Restore defaults resets the values.
+bool check_settings_page(QObject *root) {
+    auto *const window = qobject_cast<QQuickWindow *>(root);
+    QObject *const pageStack = root->property("pageStack").value<QObject *>();
+    QObject *const doc = root->property("songDocument").value<QObject *>();
+    if (window == nullptr || pageStack == nullptr || doc == nullptr) {
+        std::cerr << "settings page: the window, its page stack or the document is missing\n";
+        return false;
+    }
+    auto current_name = [&]() {
+        QObject *const page = pageStack->property("currentItem").value<QObject *>();
+        return page != nullptr ? page->objectName() : QString();
+    };
+    auto value = [&](const char *key) {
+        return doc->property("settingValues").toMap().value(QString::fromLatin1(key));
+    };
+    auto expect_page = [&](const char *how, bool open) {
+        pump_events(200);
+        if ((current_name() == QStringLiteral("settingsPage")) != open) {
+            std::cerr << "settings page: " << how << (open ? " did not open it" : " did not close it")
+                      << " (current page \"" << current_name().toStdString() << "\")\n";
+            return false;
+        }
+        return true;
+    };
+    auto click_item = [&](QQuickItem *item, ulong at) {
+        const QPointF center = item->mapToScene(QPointF(item->width() / 2, item->height() / 2));
+        send_mouse(window, center, QEvent::MouseButtonPress, Qt::LeftButton, Qt::LeftButton, at);
+        send_mouse(window, center, QEvent::MouseButtonRelease, Qt::NoButton, Qt::LeftButton, at + 50);
+        pump_events(150);
+    };
+    window->contentItem()->forceActiveFocus();
+    send_key(window, Qt::Key_Comma, Qt::ControlModifier);
+    if (!expect_page("Ctrl+,", true)) {
+        return false;
+    }
+    send_key(window, Qt::Key_Escape, Qt::NoModifier);
+    if (!expect_page("Esc", false)) {
+        return false;
+    }
+    if (!trigger_action(root, "settingsAction") || !expect_page("the menu's Settings", true)) {
+        return false;
+    }
+    QObject *const page = pageStack->property("currentItem").value<QObject *>();
+    // A spin box step changes the line padding by 0.1 s.
+    auto *const padding = page->findChild<QQuickItem *>(QStringLiteral("setting_line_padding_s"));
+    auto *const autoplay = page->findChild<QQuickItem *>(QStringLiteral("setting_autoplay"));
+    auto *const follow = page->findChild<QQuickItem *>(QStringLiteral("setting_follow_playhead"));
+    auto *const restore = page->findChild<QQuickItem *>(QStringLiteral("restoreDefaultsButton"));
+    QObject *const restoreDialog = page->findChild<QObject *>(QStringLiteral("restoreDefaultsDialog"));
+    if (padding == nullptr || autoplay == nullptr || follow == nullptr || restore == nullptr
+        || restoreDialog == nullptr) {
+        std::cerr << "settings page: a control is missing (line padding, autoplay, follow, "
+                     "restore defaults or its dialog)\n";
+        return false;
+    }
+    const double paddingBefore = value("line_padding_s").toDouble();
+    padding->forceActiveFocus();
+    send_key(window, Qt::Key_Up, Qt::NoModifier);
+    pump_events(100);
+    const double paddingAfter = value("line_padding_s").toDouble();
+    if (std::abs(paddingAfter - paddingBefore - 0.1) > 1e-6) {
+        std::cerr << "settings page: Up in the line padding changed it from " << paddingBefore
+                  << " to " << paddingAfter << " s\n";
+        return false;
+    }
+    // The autoplay switch and Shift+A share one value.
+    const bool autoplayBefore = value("autoplay").toBool();
+    click_item(autoplay, 20000);
+    if (value("autoplay").toBool() == autoplayBefore) {
+        std::cerr << "settings page: the autoplay switch did not change the setting\n";
+        return false;
+    }
+    // Follow Playhead: the menu entry and the switch show one value.
+    const bool followBefore = value("follow_playhead").toBool();
+    if (!trigger_action(root, "followPlayheadAction")) {
+        return false;
+    }
+    pump_events(100);
+    if (value("follow_playhead").toBool() == followBefore
+        || follow->property("checked").toBool() == followBefore) {
+        std::cerr << "settings page: the menu's Follow Playhead did not switch the setting "
+                     "and the page's switch\n";
+        return false;
+    }
+    // Esc closes the Restore defaults dialog first, then the page.
+    click_item(restore, 21000);
+    pump_events(200);
+    if (!restoreDialog->property("visible").toBool()) {
+        std::cerr << "settings page: Restore defaults opened no dialog\n";
+        return false;
+    }
+    send_key(window, Qt::Key_Escape, Qt::NoModifier);
+    pump_events(300);
+    if (restoreDialog->property("visible").toBool() || current_name() != QStringLiteral("settingsPage")) {
+        std::cerr << "settings page: Esc did not close only the Restore defaults dialog\n";
+        return false;
+    }
+    QMetaObject::invokeMethod(doc, "restoreDefaultSettings");
+    pump_events(100);
+    if (std::abs(value("line_padding_s").toDouble() - 0.3) > 1e-6 || value("autoplay").toBool()
+        || value("follow_playhead").toBool() || follow->property("checked").toBool()) {
+        std::cerr << "settings page: Restore defaults left a changed value\n";
+        return false;
+    }
+    window->contentItem()->forceActiveFocus();
+    send_key(window, Qt::Key_Escape, Qt::NoModifier);
+    if (!expect_page("Esc", false)) {
+        return false;
+    }
+    // Shift+A in the editor switches the remembered autoplay.
+    window->contentItem()->forceActiveFocus();
+    send_key(window, Qt::Key_A, Qt::ShiftModifier);
+    pump_events(100);
+    const bool shiftA = value("autoplay").toBool();
+    send_key(window, Qt::Key_A, Qt::ShiftModifier);
+    pump_events(100);
+    QObject *const player = root->property("player").value<QObject *>();
+    if (player != nullptr) {
+        QMetaObject::invokeMethod(player, "pause");
+    }
+    if (!shiftA || value("autoplay").toBool()) {
+        std::cerr << "settings page: Shift+A did not switch the remembered autoplay\n";
+        return false;
+    }
+    std::cout << "settings page: Ctrl+, ok, menu ok, Esc ok, padding ok, autoplay ok, "
+                 "follow ok, restore ok, Shift+A ok"
+              << std::endl;
+    return true;
+}
+
+// Checks Follow Playhead (UI_SPEC 3.4, task P8-03): while it is on and the
+// audio plays, the sheet scrolls with the playhead a third into the content
+// width at an unchanged zoom, and a press in the ruler holds the scroll.
+bool check_follow_playhead(QObject *root) {
+    auto *const window = qobject_cast<QQuickWindow *>(root);
+    QObject *const doc = root->property("songDocument").value<QObject *>();
+    QObject *const player = root->property("player").value<QObject *>();
+    auto *const sheet = root->findChild<QQuickItem *>(QStringLiteral("sheetBackground"));
+    if (window == nullptr || doc == nullptr || player == nullptr || sheet == nullptr) {
+        std::cerr << "follow playhead: an object is missing (window, songDocument, player or "
+                     "sheetBackground)\n";
+        return false;
+    }
+    if (!doc->property("canPlay").toBool()) {
+        std::cout << "follow playhead: skipped (no audio)" << std::endl;
+        return true;
+    }
+    const double bpm = doc->property("bpm").toDouble();
+    const double gapMs = doc->property("gapMs").toDouble();
+    auto playhead_x = [&]() {
+        const double beat = (player->property("positionMs").toDouble() - gapMs) * bpm / 15000.0;
+        return (beat - sheet->property("startBeat").toDouble()) * sheet->property("pxPerBeat").toDouble();
+    };
+    const double content = sheet->width() - sheet->property("gutterWidth").toDouble();
+    if (!trigger_action(root, "followPlayheadAction")) {
+        return false;
+    }
+    pump_events(100);
+    // A start well inside the song, so the bounds do not stop the scroll.
+    const double duration = player->property("durationMs").toDouble();
+    const double start = duration > 0.0 ? std::min(20000.0, duration / 3.0) : 20000.0;
+    QMetaObject::invokeMethod(player, "seekMs", Q_ARG(double, start));
+    pump_events(100);
+    QMetaObject::invokeMethod(player, "play");
+    for (int waited = 0; waited < 3000 && !player->property("playing").toBool(); waited += 50) {
+        pump_events(50);
+    }
+    if (!player->property("playing").toBool()) {
+        trigger_action(root, "followPlayheadAction");
+        if (duration <= 0.0) {
+            std::cout << "follow playhead: skipped (the audio does not play)" << std::endl;
+            return true;
+        }
+        std::cerr << "follow playhead: the audio did not play\n";
+        return false;
+    }
+    pump_events(300);
+    const double zoom = sheet->property("pxPerBeat").toDouble();
+    const double startBeat = sheet->property("startBeat").toDouble();
+    double worst = 0.0;
+    for (int frame = 0; frame < 15; ++frame) {
+        pump_events(100);
+        worst = std::max(worst, std::abs(playhead_x() - content / 3.0));
+    }
+    const double scrolled = sheet->property("startBeat").toDouble() - startBeat;
+    const double zoomAfter = sheet->property("pxPerBeat").toDouble();
+    // A press in the ruler holds the scroll while the audio plays on.
+    const QPointF press = sheet->mapToScene(QPointF(sheet->property("gutterWidth").toDouble()
+                                                        + content * 2.0 / 3.0,
+                                                    sheet->property("rulerHeight").toDouble() / 2.0));
+    send_mouse(window, press, QEvent::MouseButtonPress, Qt::LeftButton, Qt::LeftButton, 30000);
+    pump_events(100);
+    const double held = sheet->property("startBeat").toDouble();
+    pump_events(500);
+    const double heldAfter = sheet->property("startBeat").toDouble();
+    send_mouse(window, press, QEvent::MouseButtonRelease, Qt::NoButton, Qt::LeftButton, 30650);
+    pump_events(100);
+    QMetaObject::invokeMethod(player, "pause");
+    trigger_action(root, "followPlayheadAction");
+    pump_events(100);
+    const bool off = !doc->property("settingValues").toMap().value(QStringLiteral("follow_playhead")).toBool();
+    // One frame of drift between the position read and the scroll: up to
+    // two beats at the zoom.
+    if (scrolled <= 0.0 || worst > 2.0 * zoom || std::abs(zoomAfter - zoom) > 1e-6
+        || std::abs(heldAfter - held) > 1e-6 || !off) {
+        std::cerr << "follow playhead: scrolled " << scrolled << " beats, playhead off the third by "
+                  << worst << " px, zoom " << zoom << " -> " << zoomAfter << ", held " << held
+                  << " -> " << heldAfter << ", switched off " << off << "\n";
+        return false;
+    }
+    std::cout << "follow playhead: scrolled " << scrolled << " beats, playhead within " << worst
+              << " px of the third, zoom kept, a ruler press holds" << std::endl;
+    return true;
+}
+
 // The toolbar controls the start screen hides and the editor shows (UI_SPEC
 // 4.1, 4.3), by object name.
 constexpr const char *kSongOnlyControls[] = {"playLineButton", "loopButton", "trackLabel",
@@ -395,9 +814,34 @@ bool check_song_only_controls(QObject *root, bool wanted, const char *screen) {
     return true;
 }
 
+// True while the lines of an ignored Kirigami warning arrive: Qt reports
+// each non-bindable property of the expression as a message of its own,
+// indented under the expression line.
+bool g_in_ignored_warning = false;
+
+// is_ignored_warning tells whether a message belongs to the one known
+// warning of Kirigami's own code that the self-test does not count (user
+// decision 2026-12-14): Kirigami 6.33's PageRow page transition reads a
+// Rectangle gradient in a binding, and Qt 6.12 reports "depends on
+// non-bindable properties" on every page push and pop. Every other
+// warning still counts.
+bool is_ignored_warning(const QString &message) {
+    if (message.contains(QStringLiteral("/org/kde/kirigami/controls/PageRow.qml:"))
+        && message.contains(QStringLiteral("depends on non-bindable properties"))) {
+        g_in_ignored_warning = true;
+        return true;
+    }
+    if (g_in_ignored_warning && message.startsWith(QStringLiteral("    "))) {
+        return true;
+    }
+    g_in_ignored_warning = false;
+    return false;
+}
+
 void usdx_message_handler(QtMsgType type, const QMessageLogContext &,
                           const QString &message) {
-    if (type == QtWarningMsg || type == QtCriticalMsg || type == QtFatalMsg) {
+    const bool ignored = is_ignored_warning(message);
+    if (!ignored && (type == QtWarningMsg || type == QtCriticalMsg || type == QtFatalMsg)) {
         ++g_qt_warning_count;
     }
     const char *level = type == QtDebugMsg        ? "debug"
@@ -614,7 +1058,8 @@ bool usdx_selftest_ui_paths(const QQmlApplicationEngine &engine) {
         }
     }
     pump_events(100);
-    if (!check_shortcuts_page(root)) {
+    if (!check_shortcuts_page(root) || !check_play_pin_export(root)
+        || !check_settings_page(root) || !check_follow_playhead(root)) {
         return false;
     }
     // Quit goes through the same unsaved-changes guard as closing the window.
@@ -2281,9 +2726,10 @@ bool usdx_text_edit_check(const QQmlApplicationEngine &engine) {
 
 // Checks the song end features (user decisions 2026-11-15) through real
 // input: the time scroll stops at 0:00 and 2 s after the song end, End
-// moves the playhead to the song end and Home back to 0:00, the toolbar's
-// End song here button writes #END at the playhead, removes the notes after
-// it and shades the area behind it (Ctrl+Z restores both), and a note drag
+// moves the playhead to the song end and Home back to 0:00, the ruler
+// carries no End song here button (user decision 2026-12-14), the main
+// menu's End Song at Playhead writes #END at the playhead, removes the notes
+// after it and shades the area behind it (Ctrl+Z restores both), and a note drag
 // shows the dashed guides at the landing position's lower corners down to
 // the sheet's bottom. Prints "song end: ok", or "song end: skipped" for a
 // read-only song or one without a tempo.
@@ -2296,12 +2742,15 @@ bool usdx_song_end_check(const QQmlApplicationEngine &engine) {
     QObject *const document = root->property("songDocument").value<QObject *>();
     QObject *const player = root->findChild<QObject *>(QStringLiteral("player"));
     auto *const bg = root->findChild<QQuickItem *>(QStringLiteral("sheetBackground"));
-    auto *const endButton = root->findChild<QQuickItem *>(QStringLiteral("endSongButton"));
     auto *const endArea = root->findChild<QQuickItem *>(QStringLiteral("songEndArea"));
     if (window == nullptr || document == nullptr || player == nullptr || bg == nullptr
-        || endButton == nullptr || endArea == nullptr) {
+        || endArea == nullptr) {
         std::cerr << "song end: an object is missing (window, songDocument, player, "
-                     "sheetBackground, endSongButton or songEndArea)\n";
+                     "sheetBackground or songEndArea)\n";
+        return false;
+    }
+    if (root->findChild<QQuickItem *>(QStringLiteral("endSongButton")) != nullptr) {
+        std::cerr << "song end: the ruler still carries the End song here button\n";
         return false;
     }
     const double bpm = document->property("bpm").toDouble();
@@ -2382,18 +2831,10 @@ bool usdx_song_end_check(const QQmlApplicationEngine &engine) {
     const double cutMs = std::ceil(lineStart) + 1.0;
     QMetaObject::invokeMethod(player, "seekMs", Q_ARG(double, cutMs));
     pump_events(50);
-    // A direct seek does not scroll the view: with a large #GAP the cut
-    // lies far right of 0:00, where the riding End song here button is
-    // clipped out of the window. The cut's beat is scrolled to the gutter.
-    QMetaObject::invokeMethod(bg, "scrollToBeat", Q_ARG(double, (cutMs - gapMs) / msPerBeat - 1.0));
-    pump_events(50);
     if (notesBefore >= 2) {
-        const QPointF button = endButton->mapToScene(
-            QPointF(endButton->width() / 2, endButton->height() / 2));
-        send_mouse(window, button, QEvent::MouseButtonPress, Qt::LeftButton, Qt::LeftButton,
-                   70000);
-        send_mouse(window, button, QEvent::MouseButtonRelease, Qt::NoButton, Qt::LeftButton,
-                   70020);
+        if (!trigger_action(root, "endSongAction")) {
+            return false;
+        }
         pump_events(100);
         if (document->property("endMs").toDouble() != cutMs
             || document->property("undoText").toString() != QStringLiteral("End song here")) {

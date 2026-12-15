@@ -181,6 +181,16 @@ impl PlayerCore {
         self.track = track;
         self.range_end_ms = None;
         self.playing = playing;
+        // The loaded audio's length, so the first seek already stops at
+        // the audio end (user decision 2026-12-14).
+        if let Some(duration) = self
+            .player
+            .as_ref()
+            .and_then(AudioPlayer::duration_ms)
+            .filter(|duration| *duration > 0.0)
+        {
+            self.duration_ms = duration;
+        }
         self.position_ms = self
             .player
             .as_ref()
@@ -219,11 +229,19 @@ impl PlayerCore {
     /// simply resumes: the seek would make the position unknown for a
     /// moment and is not needed.
     pub fn play(&mut self) -> Vec<CoreSignal> {
+        let at_end = self.at_audio_end();
         let Some(player) = self.player.as_mut() else {
             return Vec::new();
         };
         let mut signals = Vec::new();
-        if self.range_end_ms.is_some() {
+        if at_end {
+            // Play at the audio end starts again from the song start (user
+            // decision 2026-12-14).
+            if let Err(error) = player.seek_ms(0.0) {
+                signals.push(error_signal(&error));
+            }
+            self.position_ms = 0.0;
+        } else if self.range_end_ms.is_some() {
             let position = player.position_ms().unwrap_or(self.position_ms);
             if let Err(error) = player.seek_ms(position) {
                 signals.push(error_signal(&error));
@@ -352,6 +370,21 @@ impl PlayerCore {
         signals
     }
 
+    /// set_known_duration_ms takes the audio length known before the audio
+    /// is loaded (probed when the song opened), so a seek before the first
+    /// Play already stops at the audio end.
+    pub fn set_known_duration_ms(&mut self, ms: f64) {
+        if ms > 0.0 {
+            self.duration_ms = ms;
+        }
+    }
+
+    /// at_audio_end tells whether the playhead stands at the audio end
+    /// (within AUDIO_END_TOLERANCE_MS, where a finished playback stops).
+    fn at_audio_end(&self) -> bool {
+        self.duration_ms > 0.0 && self.position_ms >= self.duration_ms - AUDIO_END_TOLERANCE_MS
+    }
+
     /// Clamps a time into [0, duration] when the duration is known.
     fn clamp_into_duration(&self, ms: f64) -> f64 {
         let ms = ms.max(0.0);
@@ -362,6 +395,10 @@ impl PlayerCore {
         }
     }
 }
+
+/// How close to the audio end the playhead counts as standing at the end:
+/// a playback that ran out stops a few ms short of the reported length.
+const AUDIO_END_TOLERANCE_MS: f64 = 100.0;
 
 /// Converts an usdx-audio error into the error signal of the bridge.
 pub fn error_signal(error: &AudioError) -> CoreSignal {
@@ -423,7 +460,13 @@ impl qobject::Player {
             return;
         }
         if !self.core.has_player() {
+            // The load plays when it is through; a load that cannot start
+            // (no audio file) leaves no request behind.
+            self.as_mut().rust_mut().play_requested = true;
             self.as_mut().start_load();
+            if !self.as_ref().loading {
+                self.as_mut().rust_mut().play_requested = false;
+            }
             return;
         }
         let signals = self.as_mut().rust_mut().core.play();
@@ -662,12 +705,22 @@ impl qobject::Player {
     /// sync_document follows the document: a song change unloads the
     /// player (the audio belongs to the old song), the track choice is
     /// re-resolved on the next play and the availability flags refresh.
+    /// Until the audio is loaded, the audio length probed when the song
+    /// opened stops seeks at the audio end.
     fn sync_document(mut self: Pin<&mut Self>) {
-        let song_path = match self.song_document() {
-            Some(document) => String::from(document.file_path()),
+        let (song_path, audio_end_ms) = match self.song_document() {
+            Some(document) => (
+                String::from(document.file_path()),
+                document.rust().audio_end_ms,
+            ),
             None => return,
         };
         if song_path == self.loaded_song_path {
+            if !self.core.has_player()
+                && let Some(ms) = audio_end_ms
+            {
+                self.as_mut().rust_mut().core.set_known_duration_ms(ms);
+            }
             return;
         }
         let (has_vocals, has_instrumental) = match self.song_document() {
@@ -687,6 +740,9 @@ impl qobject::Player {
         self.as_mut().rust_mut().pending_range = None;
         self.as_mut().rust_mut().core.has_vocals = has_vocals;
         self.as_mut().rust_mut().core.has_instrumental = has_instrumental;
+        if let Some(ms) = audio_end_ms {
+            self.as_mut().rust_mut().core.set_known_duration_ms(ms);
+        }
     }
 
     /// resolve_initial_track picks the track from the settings default and

@@ -1,8 +1,9 @@
 // About me: the tap-along page (UI_SPEC 4.8, task P7-08), pushed from the
 // repair page's Tap-along mode button for a line range (the racing section
 // or the current line). It drives the TapSession bridge: the toolbar picks
-// what a tap pins (Line starts or Syllables) and the playback speed, both
-// restarting the session while nothing is recorded yet, and shows the
+// what a tap pins (Line starts or Syllables) and the playback speed (it
+// opens at the start speed of the settings), both restarting the session
+// while nothing is recorded yet, and shows the
 // latency with the Calibrate button (the Measure tap latency dialog). Space
 // starts the pre-roll and then
 // records a tap at every press (held for the note length if wanted, the
@@ -40,10 +41,14 @@ Kirigami.Page {
     property int tapMode: 1
     property real rate: 0.5
 
-    // openFor starts a session over the global lines first..last.
+    // openFor starts a session over the global lines first..last at the
+    // start speed of the settings.
     function openFor(first: int, last: int) {
         root.firstLine = first;
         root.lastLine = last;
+        if (root.document && root.document.settingValues.tap_speed !== undefined) {
+            root.rate = root.document.settingValues.tap_speed;
+        }
         root.restart();
         root.forceActiveFocus();
     }

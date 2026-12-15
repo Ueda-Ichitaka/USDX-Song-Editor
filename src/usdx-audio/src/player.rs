@@ -184,9 +184,12 @@ impl Player {
         flags: gst::SeekFlags,
         stop_ms: Option<f64>,
     ) -> Result<(), AudioError> {
+        // Without a stop the seek sets the stop to "none" (-1): a stop left
+        // by an earlier range would otherwise stay, and a seek past it
+        // fails (GStreamer asserts start <= stop) and leaves playback stuck.
         let (stop_type, stop) = match stop_ms {
             Some(ms) => (gst::SeekType::Set, Some(clock_time_from_ms(ms))),
-            None => (gst::SeekType::None, None),
+            None => (gst::SeekType::Set, None),
         };
         self.seek_pending = true;
         self.playbin

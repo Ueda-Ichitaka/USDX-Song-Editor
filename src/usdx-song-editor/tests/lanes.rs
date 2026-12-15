@@ -4,7 +4,9 @@
 //! progress of the waveform analysis, takes results only from the jobs it
 //! still wants, reuses finished results when the track switches back, and
 //! reports the lane status the QML overlays show: no audio, loading or ready.
-//! It is tested without GStreamer on hand-built peaks and activity.
+//! It is tested without GStreamer on hand-built peaks and activity. The
+//! margin above the noise floor (the Settings page, task P8-03) recomputes
+//! the activity from the stored levels.
 
 use std::path::PathBuf;
 
@@ -157,4 +159,57 @@ fn a_held_loading_state_ignores_results_and_cancels_the_jobs() {
     lanes.job_finished(change.start[0].id, result(0.3));
     assert_eq!(lanes.status(), LaneStatus::Loading);
     assert_eq!(lanes.progress(), 0.42);
+}
+
+/// levels builds an analysis whose levels have a quiet passage 15 dB and
+/// a loud one 40 dB over the noise floor, with its activity at 12 dB.
+fn levels() -> Result<(Peaks, Activity), String> {
+    let mut rms = vec![0.001_f32; 20];
+    rms.extend(vec![0.0056_f32; 10]);
+    rms.extend(vec![0.1_f32; 10]);
+    let peaks = Peaks {
+        bucket_ms: 10.0,
+        min: vec![0.0; rms.len()],
+        max: vec![0.0; rms.len()],
+        rms,
+    };
+    let activity = usdx_audio::activity_from_peaks(&peaks, 12.0);
+    Ok((peaks, activity))
+}
+
+/// The window index of the quiet passage (two buckets per window).
+const QUIET: usize = 12;
+
+#[test]
+fn a_changed_margin_recomputes_the_activity_of_the_stored_results() {
+    let mut lanes = LaneAnalysis::new();
+    let change = lanes.set_tracks(mix(), vocals());
+    lanes.job_finished(change.start[1].id, levels());
+    assert_eq!(
+        lanes.activity().map(|activity| activity.active[QUIET]),
+        Some(true)
+    );
+    lanes.set_activity_margin(20.0);
+    assert_eq!(
+        lanes.activity().map(|activity| activity.active[QUIET]),
+        Some(false),
+        "15 dB over the floor does not count at a 20 dB margin"
+    );
+    lanes.set_activity_margin(12.0);
+    assert_eq!(
+        lanes.activity().map(|activity| activity.active[QUIET]),
+        Some(true)
+    );
+}
+
+#[test]
+fn a_result_arriving_after_a_margin_change_uses_the_margin() {
+    let mut lanes = LaneAnalysis::new();
+    lanes.set_activity_margin(20.0);
+    let change = lanes.set_tracks(mix(), vocals());
+    lanes.job_finished(change.start[1].id, levels());
+    assert_eq!(
+        lanes.activity().map(|activity| activity.active[QUIET]),
+        Some(false)
+    );
 }

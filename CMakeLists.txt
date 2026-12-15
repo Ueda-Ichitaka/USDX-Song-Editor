@@ -6,7 +6,7 @@
 # release profile mapping and the packaging files that the plan requires.
 
 cmake_minimum_required(VERSION 3.28)
-project(usdx-song-editor VERSION 0.1.0 LANGUAGES)
+project(usdx-song-editor VERSION 0.9.0 LANGUAGES)
 
 find_package(ECM 6.0 REQUIRED NO_MODULE)
 set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})

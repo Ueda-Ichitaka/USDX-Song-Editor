@@ -3,7 +3,8 @@
 # project with a temporary install prefix, builds it through CMake inside the memory
 # guard of scripts/dev.sh, installs into the temporary prefix and asserts that the
 # binary, the desktop file, the AppStream metainfo and the icon land in the right
-# places, that the installed binary runs, and that desktop-file-validate and
+# places, that the installed binary runs and prints the app version, that the
+# newest metainfo release names that version, and that desktop-file-validate and
 # appstreamcli pass when they are installed.
 
 set -euo pipefail
@@ -45,8 +46,9 @@ ok "cmake install succeeds"
 # The binary is installed into bin and runs.
 bin="$prefix/bin/usdx-song-editor"
 [[ -x "$bin" ]] || fail "the binary is not installed at $bin"
+app_version="0.9.0"
 version="$(QT_QPA_PLATFORM=offscreen "$bin" --version)"
-[[ "$version" == "usdx-song-editor 0.1.0" ]] || fail "the installed binary prints: $version"
+[[ "$version" == "usdx-song-editor $app_version" ]] || fail "the installed binary prints: $version"
 ok "the installed binary runs and prints the version"
 
 # The desktop file is installed into share/applications and validates.
@@ -63,6 +65,9 @@ fi
 # The AppStream metainfo is installed into share/metainfo and validates.
 metainfo="$prefix/share/metainfo/$app_id.metainfo.xml"
 [[ -f "$metainfo" ]] || fail "the metainfo is not installed at $metainfo"
+newest_release="$(grep -m1 -o '<release version="[^"]*"' "$metainfo" | cut -d'"' -f2)"
+[[ "$newest_release" == "$app_version" ]] || fail "the newest metainfo release is $newest_release, not $app_version"
+ok "the newest metainfo release matches the binary version"
 if command -v appstreamcli >/dev/null 2>&1; then
   # --no-net keeps the validator offline: the project URL is only reachable once
   # the repository is published, and the test must not depend on network access.

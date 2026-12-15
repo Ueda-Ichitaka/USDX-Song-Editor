@@ -28,6 +28,11 @@ songs only as copies; never write to the user's files.
   open (`usdx_audio::duration_ms`, new dependency gstreamer-pbutils), the user's labels in
   `src/usdx-edit/tests/health_labels.tsv` with an opt-in report (PROGRESS P7-10).
 - P8-03 (2026-12-15): the Settings page and Follow Playhead are done (PROGRESS P8-03).
+- Version 0.9.0 (2026-12-15, user request): all four crates, `CMakeLists.txt`, a new
+  0.9.0 release in the AppStream metainfo (0.1.0 kept below it), README, manual and
+  status.md. `scripts/tests/cmake_install_test.sh` checks the binary's `--version` and
+  that the newest metainfo release names the same version; it needs `TMPDIR` set to an
+  existing folder (its default is `/tmp/opencode`).
 - Last full `scripts/dev.sh check`: green, 834 passed, 0 failed, 10 ignored (2026-12-15).
 - Last full corpus sweep: 133 of 136, the 3 failures fixed and re-run with 10 more songs
   (PROGRESS P7-08).

@@ -6,7 +6,7 @@ Deluxe sings, shows every lyric line with its notes, and lets you change pitch, 
 type and text with the mouse while listening at the exact spot.
 
 - Application id: `io.github.ueda_ichitaka.UsdxSongEditor`
-- Version: 0.1.0 (development)
+- Version: 0.9.0 (development)
 - Platform: Linux, built for KDE Plasma / Arch Linux
 - License: MIT
 

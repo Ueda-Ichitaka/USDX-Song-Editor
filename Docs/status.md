@@ -3,7 +3,7 @@
 Where the application stands, task by task. The work plan is `Plan/IMPLEMENTATION_PLAN.md`,
 the task checklist `Plan/PROGRESS.md`; this page translates them into user-visible terms.
 
-Version 0.1.0, development build (15 December 2026).
+Version 0.9.0, development build (15 December 2026).
 
 ## In the current build
 

@@ -43,7 +43,7 @@ pub fn serialize(doc: &Document) -> Result<Vec<u8>, FormatError> {
 /// dominant_terminator returns the most common terminator of the document's
 /// rows and trailing lines; a tie resolves to LF, and a document without any
 /// terminator yields LF as well.
-fn dominant_terminator(doc: &Document) -> Terminator {
+pub fn dominant_terminator(doc: &Document) -> Terminator {
     let mut count_lf = 0usize;
     let mut count_crlf = 0usize;
     let mut count_cr = 0usize;

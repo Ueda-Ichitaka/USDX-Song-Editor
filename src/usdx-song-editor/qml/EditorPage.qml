@@ -437,7 +437,7 @@ Kirigami.Page {
                 text: qsTr("Song properties")
                 display: toolbarRow.secondaryDisplay
                 enabled: root.document && root.document.canProperties
-                onClicked: root.shell && root.shell.showNotYetAvailable()
+                onClicked: root.shell && root.shell.showPropertiesPage()
                 QQC2.ToolTip.text: text
                 QQC2.ToolTip.visible: hovered && toolbarRow.compact
             }
@@ -1018,7 +1018,7 @@ Kirigami.Page {
                     actions: [
                         Kirigami.Action {
                             text: qsTr("Song properties")
-                            onTriggered: root.shell && root.shell.showNotYetAvailable()
+                            onTriggered: root.shell && root.shell.showPropertiesPage()
                         }
                     ]
                 }

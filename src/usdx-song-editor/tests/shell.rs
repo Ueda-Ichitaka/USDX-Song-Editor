@@ -705,5 +705,9 @@ fn edit_failure_reasons_are_the_ui_spec_texts() {
     assert_eq!(
         edit_failure_reason(&EditError::ShiftOverlaps(22)),
         "The shifted lines would overlap the lines that stay. Shorten the range or move the first note less."
+    ); // A number tag of the Song properties page (task P8-02, UI_SPEC 6).
+    assert_eq!(
+        edit_failure_reason(&EditError::InvalidHeaderValue),
+        "This tag needs a number such as 300 or 12.5; #BPM needs one above 0."
     );
 }

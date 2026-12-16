@@ -6,7 +6,7 @@
 # release profile mapping and the packaging files that the plan requires.
 
 cmake_minimum_required(VERSION 3.28)
-project(usdx-song-editor VERSION 0.9.3 LANGUAGES)
+project(usdx-song-editor VERSION 0.9.4 LANGUAGES)
 
 find_package(ECM 6.0 REQUIRED NO_MODULE)
 set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
@@ -15,6 +15,8 @@ include(KDEInstallDirs)
 include(ECMUninstallTarget)
 include(ECMFindQmlModule)
 ecm_find_qmlmodule(org.kde.kirigami REQUIRED)
+# The Song properties page uses the FormCard components of Kirigami Addons.
+ecm_find_qmlmodule(org.kde.kirigamiaddons.formcard REQUIRED)
 find_package(KF6 REQUIRED COMPONENTS QQC2DesktopStyle)
 
 # The cargo profile follows the CMake build type: Release builds through CMake

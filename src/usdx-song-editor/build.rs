@@ -30,6 +30,7 @@ fn main() {
         "qml/LineTextEditor.qml",
         "qml/KeyboardShortcutsPage.qml",
         "qml/SettingsPage.qml",
+        "qml/PropertiesPage.qml",
         "qml/SettingSpinBox.qml",
         "qml/ShiftPanel.qml",
         "qml/TapAlongPage.qml",

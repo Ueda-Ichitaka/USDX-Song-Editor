@@ -3,7 +3,8 @@
 //! proptest-generated document saves back as the input bytes), the canonical
 //! formatting of dirty rows (insta snapshots), the raw header key spelling of a
 //! changed value, the uppercase key of a new header, the dominant terminator
-//! for new rows and the unchanged BOM, encoding and trailing lines.
+//! for new rows (also public, for the properties page's "On save" facts) and
+//! the unchanged BOM, encoding and trailing lines.
 
 use std::fs;
 use std::path::PathBuf;
@@ -11,7 +12,7 @@ use std::path::PathBuf;
 use proptest::prelude::*;
 use usdx_format::bytes::{RawLine, Terminator, decode};
 use usdx_format::rows::{Document, NoteRow, NoteType, Row, RowId, RowKind, classify};
-use usdx_format::serialize::serialize;
+use usdx_format::serialize::{dominant_terminator, serialize};
 
 /// doc classifies a decoded text.
 fn doc(text: &str) -> Document {
@@ -247,4 +248,18 @@ proptest! {
             .unwrap_or_else(|error| panic!("the document does not serialize: {error}"));
         prop_assert_eq!(out, bytes);
     }
+}
+
+#[test]
+fn the_dominant_terminator_is_the_most_frequent_one() {
+    assert_eq!(
+        dominant_terminator(&doc("#TITLE:a\r\n#BPM:1\r\nE\n")),
+        Terminator::CrLf
+    );
+    assert_eq!(
+        dominant_terminator(&doc("#TITLE:a\n#BPM:1\r\nE\n")),
+        Terminator::Lf
+    );
+    // A file without any terminator counts as LF.
+    assert_eq!(dominant_terminator(&doc("E")), Terminator::Lf);
 }

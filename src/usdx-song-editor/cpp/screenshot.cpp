@@ -12,6 +12,9 @@
 #include <algorithm>
 
 #include <QtCore/QEventLoop>
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
 #include <QtCore/QModelIndex>
 #include <QtCore/QTimer>
 #include <QtCore/QAbstractItemModel>
@@ -609,4 +612,31 @@ QString usdx_open_demo_settings(const QQmlApplicationEngine &engine) {
     }
     return QStringLiteral("settings demo: %1 values")
         .arg(document->property("settingValues").toMap().size());
+}
+
+QString usdx_open_demo_properties(const QQmlApplicationEngine &engine) {
+    const auto roots = engine.rootObjects();
+    if (roots.isEmpty()) {
+        return {};
+    }
+    QObject *const root = roots.first();
+    if (!QMetaObject::invokeMethod(root, "showPropertiesPage")) {
+        return {};
+    }
+    QObject *const page = root->property("propertiesPageItem").value<QObject *>();
+    QObject *const document = root->property("songDocument").value<QObject *>();
+    if (page == nullptr || document == nullptr) {
+        return {};
+    }
+    const QJsonObject view =
+        QJsonDocument::fromJson(document->property("propertiesJson").toString().toUtf8())
+            .object();
+    if (view.isEmpty()) {
+        return {};
+    }
+    const QJsonObject values = view.value(QStringLiteral("values")).toObject();
+    return QStringLiteral("properties demo: %1 - %2, checks %3")
+        .arg(values.value(QStringLiteral("ARTIST")).toString(),
+             values.value(QStringLiteral("TITLE")).toString())
+        .arg(view.value(QStringLiteral("checks")).toArray().size());
 }

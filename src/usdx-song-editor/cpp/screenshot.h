@@ -10,7 +10,8 @@
 // editor, the detected pitch, the line text editor, the repair page with
 // its shift #GAP mode,
 // tap-along, the export and
-// calibration dialogs, the Keyboard Shortcuts and the Settings page).
+// calibration dialogs, the Keyboard Shortcuts, the Settings and the Song
+// properties page).
 
 #pragma once
 
@@ -119,3 +120,8 @@ QString usdx_open_demo_shortcuts(const QQmlApplicationEngine &engine);
 // Opens the Settings page (UI_SPEC 4.10) and describes it: the number of
 // values it shows. Empty when the page does not open.
 QString usdx_open_demo_settings(const QQmlApplicationEngine &engine);
+
+// Opens the Song properties page (UI_SPEC 4.9, task P8-02) and describes
+// it: "properties demo: <artist> - <title>, checks N" from the page's view.
+// Empty when the page does not open or shows no view.
+QString usdx_open_demo_properties(const QQmlApplicationEngine &engine);

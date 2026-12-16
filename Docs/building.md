@@ -13,6 +13,7 @@ System packages (Arch package names):
 | rustup (Rust 1.100 or newer) | the toolchain |
 | qt6-base, qt6-declarative | Qt Quick runtime |
 | kirigami, qqc2-desktop-style | the UI framework and its style |
+| kirigami-addons (1.16 or newer) | the FormCard components of the Song properties page |
 | gstreamer, gst-plugins-base, gst-plugins-good | playback and audio tests |
 | extra-cmake-modules, cmake (3.28+) | the install |
 | git | fetching the source |

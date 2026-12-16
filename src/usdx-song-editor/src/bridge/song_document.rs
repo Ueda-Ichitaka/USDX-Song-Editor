@@ -22,7 +22,10 @@
 //! hold the repair page's pending state (P7-08). The lines' health roles
 //! carry the health analysis of every line with its tooltip reason (P7-09):
 //! the settings' thresholds and, once the sheet's analysis wrote the cache,
-//! the #VOCALS track's vocal activity (refreshHealth re-reads it).
+//! the #VOCALS track's vocal activity (refreshHealth re-reads it). The
+//! Song properties page (P8-02) reads propertiesJson while it is shown and
+//! edits the header tags through setSongTag, changeBpm and
+//! setGapToPlayhead.
 
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -47,6 +50,7 @@ use crate::controller::notes::{
     visible_phrase_ends,
 };
 use crate::controller::pitch_overlay::fold_notes;
+use crate::controller::properties::{properties_json, properties_view};
 use crate::controller::repair::{RepairController, RepairMode};
 use crate::controller::save::SaveError;
 use crate::controller::settings::{SettingValue, Settings, settings_path};
@@ -537,6 +541,9 @@ pub mod qobject {
         // The sung notes of the song the detected pitch folds to (round
         // R-13), as start beat, end beat and MIDI pitch triples.
         #[qproperty(QList_QVariant, pitch_notes, cxx_name = "pitchNotes")]
+        // The Song properties page's view as JSON (task P8-02): computed
+        // while the page is shown (setPropertiesActive), empty otherwise.
+        #[qproperty(QString, properties_json, cxx_name = "propertiesJson")]
         #[qproperty(i32, window_width, cxx_name = "windowWidth")]
         #[qproperty(i32, window_height, cxx_name = "windowHeight")]
         #[qproperty(i32, recent_count, cxx_name = "recentCount")]
@@ -985,6 +992,29 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "laneTrack"]
         fn lane_track(self: &SongDocument, playing: i32) -> i32;
+
+        /// Switch the Song properties page's view on or off; while on,
+        /// every refresh writes propertiesJson.
+        #[qinvokable]
+        #[cxx_name = "setPropertiesActive"]
+        fn set_properties_active(self: Pin<&mut SongDocument>, active: bool);
+
+        /// Set a form tag of the Song properties page as one undo step;
+        /// empty removes it. False when refused (editRefused tells why).
+        #[qinvokable]
+        #[cxx_name = "setSongTag"]
+        fn set_song_tag(self: Pin<&mut SongDocument>, tag: QString, value: QString) -> bool;
+
+        /// Set #BPM from the typed text, keeping the notes at their audio
+        /// time or changing the tempo only. False when refused.
+        #[qinvokable]
+        #[cxx_name = "changeBpm"]
+        fn change_bpm(self: Pin<&mut SongDocument>, value: QString, keep_times: bool) -> bool;
+
+        /// Set #GAP to the playhead time in whole ms. False when refused.
+        #[qinvokable]
+        #[cxx_name = "setGapToPlayhead"]
+        fn set_gap_to_playhead(self: Pin<&mut SongDocument>, ms: f64) -> bool;
     }
 
     extern "RustQt" {
@@ -1855,6 +1885,9 @@ pub struct SongDocumentRust {
     /// song opens; the line health's past-end check (task P7-10, user
     /// decision 2026-11-18). None without a readable audio file.
     pub(crate) audio_end_ms: Option<f64>,
+    /// Whether the Song properties page is shown, so refresh writes
+    /// propertiesJson (task P8-02).
+    properties_active: bool,
     /// The repair page's pending state (task P7-08); the Repair and
     /// TapSession QObjects mirror it.
     pub(crate) repair: RepairController,
@@ -1917,6 +1950,7 @@ pub struct SongDocumentRust {
     sheet_pitch_low: i32,
     sheet_pitch_high: i32,
     pitch_notes: QVariantList,
+    properties_json: QString,
     window_width: i32,
     window_height: i32,
     recent_count: i32,
@@ -1959,6 +1993,7 @@ impl Default for SongDocumentRust {
         SongDocumentRust {
             controller,
             vocal_activity: None,
+            properties_active: false,
             audio_end_ms: None,
             repair: RepairController::new(),
             saves,
@@ -2021,6 +2056,7 @@ impl Default for SongDocumentRust {
             sheet_pitch_low: -1,
             sheet_pitch_high: -1,
             pitch_notes: QVariantList::default(),
+            properties_json: QString::default(),
             window_width: width,
             window_height: height,
             recent_count: snapshot.recent_count,
@@ -3503,6 +3539,7 @@ impl qobject::SongDocument {
             snapshot.current_line_end_ms,
         );
         self.as_mut().sync_sheet_notes(snapshot.is_loaded);
+        self.as_mut().sync_properties();
         // The scrollbar's full range: the last note end or phrase end beat.
         let end_beat = match self.controller.loaded() {
             Some(loaded) => song_end_beat(&loaded.document, &loaded.song),
@@ -3564,6 +3601,82 @@ impl qobject::SongDocument {
         self.as_mut().set_sheet_pitch_low(low);
         self.as_mut().set_sheet_pitch_high(high);
         self.as_mut().set_pitch_notes(fold_note_list(&folds));
+    }
+
+    /// sync_properties writes the Song properties page's view while the
+    /// page is shown: the form, the checks with the line health of every
+    /// line, and the "On save" facts.
+    fn sync_properties(mut self: Pin<&mut Self>) {
+        let json = match (self.properties_active, self.controller.loaded()) {
+            (true, Some(loaded)) => {
+                let marks = line_marks(
+                    &loaded.document,
+                    &loaded.song,
+                    &health_config(&self.settings.health),
+                    self.vocal_activity.as_ref(),
+                    self.audio_end_ms,
+                );
+                properties_json(&properties_view(loaded, &marks))
+            }
+            _ => String::new(),
+        };
+        self.as_mut()
+            .set_properties_json(QString::from(json.as_str()));
+    }
+
+    /// set_properties_active switches the Song properties view on or off
+    /// and refreshes it.
+    pub fn set_properties_active(mut self: Pin<&mut Self>, active: bool) {
+        self.as_mut().rust_mut().get_mut().properties_active = active;
+        self.as_mut().sync_properties();
+    }
+
+    /// finish_property_edit refreshes after a changed tag, does nothing
+    /// for an unchanged one and reports a refusal through editRefused.
+    fn finish_property_edit(
+        mut self: Pin<&mut Self>,
+        result: Result<bool, usdx_edit::EditError>,
+    ) -> bool {
+        match result {
+            Ok(false) => true,
+            Ok(true) => self.as_mut().finish_edit(Ok(())),
+            Err(error) => self.as_mut().finish_edit(Err(error)),
+        }
+    }
+
+    /// set_song_tag sets a form tag of the Song properties page.
+    pub fn set_song_tag(mut self: Pin<&mut Self>, tag: QString, value: QString) -> bool {
+        if !self.as_mut().edit_allowed() {
+            return false;
+        }
+        let result = self
+            .as_mut()
+            .rust_mut()
+            .controller
+            .set_property(&tag.to_string(), &value.to_string());
+        self.as_mut().finish_property_edit(result)
+    }
+
+    /// change_bpm sets #BPM with or without keeping the note times.
+    pub fn change_bpm(mut self: Pin<&mut Self>, value: QString, keep_times: bool) -> bool {
+        if !self.as_mut().edit_allowed() {
+            return false;
+        }
+        let result = self
+            .as_mut()
+            .rust_mut()
+            .controller
+            .set_bpm_text(&value.to_string(), keep_times);
+        self.as_mut().finish_property_edit(result)
+    }
+
+    /// set_gap_to_playhead sets #GAP to the playhead.
+    pub fn set_gap_to_playhead(mut self: Pin<&mut Self>, ms: f64) -> bool {
+        if !self.as_mut().edit_allowed() {
+            return false;
+        }
+        let result = self.as_mut().rust_mut().controller.set_gap_to_ms(ms);
+        self.as_mut().finish_property_edit(result)
     }
 
     /// rebuild_recents_if_stale rebuilds the recent songs model when the

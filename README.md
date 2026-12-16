@@ -6,7 +6,7 @@ Deluxe sings, shows every lyric line with its notes, and lets you change pitch, 
 type and text with the mouse while listening at the exact spot.
 
 - Application id: `io.github.ueda_ichitaka.UsdxSongEditor`
-- Version: 0.9.3 (development)
+- Version: 0.9.4 (development)
 - Platform: Linux, built for KDE Plasma / Arch Linux
 - License: MIT
 
@@ -46,6 +46,9 @@ application works standalone, with no Factory, container or network needed.
   analysis that names every racing line.
 - Follow Playhead: the note sheet scrolls with the playback, the playhead a third into
   the view.
+- A Song properties page for the header tags (title, artist, tempo with or without
+  keeping the note times, #GAP, media files), with the format checks and the racing lines
+  listed beside it; every edit is one undo step.
 - A Settings page for playback, tap-along and the timing health thresholds; every change
   applies and is saved at once.
 - Guarded workflows: unsaved changes are never lost without being asked, a file that
@@ -139,6 +142,14 @@ Factory would bind to another occurrence.
   <img alt="The Settings page with the Playback, Tap-along, Timing health and Saving sections" src="Docs/screenshots/settings-light.png">
 </picture>
 
+**Song properties**: the header tags in cards, with the format checks, the racing lines
+and what saving does beside them.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="Docs/screenshots/song-properties-dark.png">
+  <img alt="The Song properties page with the Song and Timing cards and the checks panel" src="Docs/screenshots/song-properties-light.png">
+</picture>
+
 **Start screen**
 
 <picture>
@@ -172,7 +183,7 @@ On Arch Linux (package names of the Arch repositories):
 
 ```sh
 sudo pacman -S --needed rustup git cmake extra-cmake-modules \
-    qt6-base qt6-declarative kirigami qqc2-desktop-style \
+    qt6-base qt6-declarative kirigami kirigami-addons qqc2-desktop-style \
     gstreamer gst-plugins-base gst-plugins-good
 rustup default stable
 ```
@@ -182,6 +193,7 @@ rustup default stable
 | rustup (Rust 1.100 or newer) | the toolchain |
 | qt6-base, qt6-declarative | the Qt Quick runtime |
 | kirigami, qqc2-desktop-style | the UI framework and its desktop style |
+| kirigami-addons (1.16 or newer) | the FormCard components of the Song properties page |
 | gstreamer, gst-plugins-base, gst-plugins-good | playback, waveform analysis and the audio length probe |
 | extra-cmake-modules, cmake (3.28 or newer) | the install |
 | git | fetching the source |

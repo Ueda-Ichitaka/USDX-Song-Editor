@@ -12,14 +12,22 @@
 //! the inline syllable field, task P6-02, round R-06), the song end (scroll limit, Home / End, End song
 //! here, the drag guides) and the main menu drawer. With audio it checks
 //! Shift+P, the repair page's A and the main menu's Export Anchors (round
-//! R-09).
+//! R-09), and the Song properties page (task P8-02: open, edit, undo, the
+//! tempo question, the checks, Esc).
 
 use std::process::Command;
 
+/// The one warning of KDE ki18n's KI18nContext, which Kirigami Addons'
+/// FormTextFieldDelegate creates (user decision 2026-12-16, task P8-02).
+const KI18N_WARNING: &str =
+    "QObject::installEventFilter(): Cannot filter events for objects in a different thread.";
+
 /// counted_warnings returns the Qt warning and critical lines of the
-/// self-test's stderr, without the one known warning of Kirigami's own
-/// PageRow page transition and its indented property lines (user decision
-/// 2026-12-14; the self-test's message handler skips the same lines).
+/// self-test's stderr, without the known warnings of KDE's own code: the
+/// one of Kirigami's PageRow page transition with its indented property
+/// lines (user decision 2026-12-14) and the one of ki18n's KI18nContext
+/// (`KI18N_WARNING`); the self-test's message handler skips the same
+/// lines.
 fn counted_warnings(stderr: &str) -> Vec<&str> {
     let mut counted = Vec::new();
     let mut in_ignored = false;
@@ -31,7 +39,9 @@ fn counted_warnings(stderr: &str) -> Vec<&str> {
             in_ignored = false;
             continue;
         };
-        if message.contains("/org/kde/kirigami/controls/PageRow.qml:")
+        if message == KI18N_WARNING {
+            in_ignored = false;
+        } else if message.contains("/org/kde/kirigami/controls/PageRow.qml:")
             && message.contains("depends on non-bindable properties")
         {
             in_ignored = true;
@@ -460,7 +470,8 @@ fn self_test_opens_the_settings_page_and_follows_the_playhead() {
     // closes it, a change applies at once, the menu's Follow Playhead and
     // the page's switch show one value, and while it is on the sheet
     // scrolls with the playhead at an unchanged zoom. A 60 s tone with lines
-    // spread over it leaves the view room to scroll.
+    // spread over it leaves the view room to scroll. The same run checks the
+    // Song properties page (task P8-02).
     let dir = tempfile::tempdir().expect("the temporary directory is created");
     let cache = tempfile::tempdir().expect("the temporary cache is created");
     usdx_audio::testmedia::tone_opus_repeated(&dir.path().join("tone.opus"), 12)
@@ -496,6 +507,12 @@ fn self_test_opens_the_settings_page_and_follows_the_playhead() {
     assert!(
         stdout.contains("follow playhead: scrolled"),
         "Follow Playhead must scroll during playback, got: {stdout}\n{stderr}"
+    );
+    assert!(
+        stdout.contains(
+            "song properties: button ok, form ok, edit ok, undo ok, tempo question ok, checks ok ("
+        ),
+        "the Song properties page must be checked, got: {stdout}\n{stderr}"
     );
 }
 

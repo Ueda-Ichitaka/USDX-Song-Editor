@@ -41,6 +41,8 @@
   --kw-dim: rgba(35, 38, 41, 0.45);
   --kw-grid: #e6e8eb;
   --kw-grid-c: #cfd4da;
+  --fc-border: #dadcdf;
+  --fc-sep: #e7e9ea;
 
   --n-normal: #3daee9;
   --pitch: #c2185b;
@@ -66,6 +68,7 @@
     --accent: #f27fb3; --accent-soft: #3a1f2d; --code-bg: #232831;
     --kw-window: #202326; --kw-view: #141618; --kw-alt: #1d1f22; --kw-text: #fcfcfc; --kw-sub: #a1a9b1;
     --kw-hl: #3daee9; --kw-hl-soft: #1c3a4d; --kw-border: #3e444a; --kw-head: #292c30; --kw-dim: rgba(0, 0, 0, 0.55); --kw-grid: #23272b; --kw-grid-c: #343a40;
+    --fc-border: #111214; --fc-sep: #282b2f;
     --n-normal: #3daee9; --n-golden: #f0b429; --n-free: #7d848e; --n-rap: #2fb6a6; --n-rapg: #9b7fe6; --n-text: #0b0e12;
     --pitch: #ff6fb0;
     --ok: #27ae60; --warn: #f67400; --bad: #da4453; --bad-soft: #3c161a; --warn-soft: #3c1f05; --ok-soft: #0d2c1b;
@@ -77,6 +80,7 @@
   --accent: #f27fb3; --accent-soft: #3a1f2d; --code-bg: #232831;
   --kw-window: #202326; --kw-view: #141618; --kw-alt: #1b1e21; --kw-text: #fcfcfc; --kw-sub: #a1a9b1;
   --kw-hl: #3daee9; --kw-hl-soft: #1c3a4d; --kw-border: #3e444a; --kw-head: #2a2e32; --kw-grid: #23272b; --kw-grid-c: #343a40;
+    --fc-border: #111214; --fc-sep: #282b2f;
   --n-normal: #3daee9; --n-golden: #f0b429; --n-free: #7d848e; --n-rap: #2fb6a6; --n-rapg: #9b7fe6; --n-text: #0b0e12;
   --pitch: #ff6fb0;
   --ok: #3ccf7a; --warn: #f39a2e; --bad: #f0606f; --bad-soft: #3c1d22; --warn-soft: #3a2b16; --ok-soft: #173426;
@@ -251,6 +255,21 @@ td.num { font-variant-numeric: tabular-nums; font-family: var(--f-mono); font-si
 .formgrid .r { text-align: right; color: var(--kw-sub); }
 .formgrid .field { width: 100%; }
 .sectionlabel { font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--kw-sub); padding-top: 6px; }
+/* Kirigami Addons FormCard, measured from a Breeze render: cards at most 540 px wide and
+   centred, view colour on the window colour, label above the field, 1 px inset separators. */
+.fc-col { background: var(--kw-window); padding: 13px 0 20px; overflow: hidden; position: relative; }
+.fc-col .fc-head, .fc-col .fc-card, .fc-col .fc-text { width: 540px; margin: 0 auto; }
+.fc-head { padding: 8px 4px 4px; font-size: 13.5px; }
+.fc-card { background: var(--kw-view); border: 1px solid var(--fc-border); border-radius: 4px; margin-bottom: 8px; }
+.fc-row { padding: 9px 12px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; }
+.fc-row + .fc-row { border-top: 1px solid var(--fc-sep); margin: 0 8px; padding-left: 4px; padding-right: 4px; }
+.fc-row .fc-line { display: flex; align-items: center; gap: 6px; }
+.fc-row .field { width: 100%; padding: 5px 7px; }
+.fc-row .fc-desc { color: var(--kw-sub); font-size: 13px; }
+.fc-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.fc-pair > span { display: flex; flex-direction: column; gap: 6px; }
+.fc-text { color: var(--kw-sub); font-size: 13px; padding: 4px 0; }
+.fc-scroll { position: absolute; right: 3px; top: 4px; width: 6px; height: 62%; border-radius: 3px; background: var(--kw-border); }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .chip { border: 1px solid var(--kw-border); background: var(--kw-view); border-radius: 4px; padding: 3px 6px; font-variant-numeric: tabular-nums; display: inline-flex; flex-direction: column; align-items: center; gap: 1px; min-width: 38px; }
 .chip small { color: var(--kw-sub); font-size: 10px; }
@@ -980,48 +999,56 @@ html.shot .win { box-shadow: none; }
     <div class="stage">
       <div class="win">
         <div class="tbar"><span class="appicon"></span><span class="ttl">Song properties - Realize The Real Lies · USDX Song Editor</span><span class="dots"><i></i><i></i><i></i></span></div>
-        <div class="tools"><span class="btn" data-ico="back">Editor</span><span class="grow"></span><span class="btn dis" data-ico="up" title="Nothing to upgrade">Upgrade to format 1.1.0…</span><span class="btn framed" data-ico="save">Save</span></div>
-        <div style="display:grid;grid-template-columns:1fr 380px;min-height:470px">
-          <div style="padding:16px 20px;background:var(--kw-view);display:flex;flex-direction:column;gap:8px">
-            <div class="formgrid">
-              <span class="sectionlabel" style="grid-column:1/-1">Song</span>
-              <span class="r">#ARTIST</span><span class="field">aequitaS</span>
-              <span class="r">#TITLE</span><span class="field">Realize The Real Lies</span>
-              <span class="r">#LANGUAGE</span><span class="field">English</span>
-              <span class="r">#GENRE</span><span class="field" style="color:var(--kw-sub)">empty</span>
-              <span class="sectionlabel" style="grid-column:1/-1">Timing</span>
-              <span class="r">#BPM</span><span><span class="field">369.14</span> <span class="lbl">one beat = 40.63 ms</span></span>
-              <span class="r">#GAP</span><span><span class="field">14937</span> <span class="lbl">ms</span> <span class="btn">Set to playhead</span></span>
-              <span class="r">#START / #END</span><span><span class="field" style="color:var(--kw-sub)">-</span> <span class="field" style="color:var(--kw-sub)">-</span></span>
-              <span class="sectionlabel" style="grid-column:1/-1">Media</span>
-              <span class="r">#MP3</span><span class="field">aequitaS - Realize The Real Lies.opus</span>
-              <span class="r">#AUDIO</span><span class="field">aequitaS - Realize The Real Lies.opus</span>
-              <span class="r">#VOCALS</span><span class="field">aequitaS - Realize The Real Lies [Vocals].opus</span>
-              <span class="r">#INSTRUMENTAL</span><span class="field">aequitaS - Realize The Real Lies [Instrumental].opus</span>
-              <span class="r">Other tags</span><span class="lbl">#COVER, #COVERURL, #VIDEO, #VIDEOURL, #TAGS, #CREATOR, #COMMENT · kept as they are</span>
+        <div class="tools"><span class="btn" data-ico="back">Editor</span><span class="grow"></span><span class="btn dis" data-ico="up" title="Not available yet">Upgrade to format 1.1.0…</span><span class="btn dis" data-ico="save">Save</span></div>
+        <div style="display:grid;grid-template-columns:1fr 380px;height:727px">
+          <div class="fc-col">
+            <div class="fc-head">Song</div>
+            <div class="fc-card">
+              <div class="fc-row"><span>#ARTIST</span><span class="field">aequitaS</span></div>
+              <div class="fc-row"><span>#TITLE</span><span class="field">Realize The Real Lies</span></div>
+              <div class="fc-row"><span>#LANGUAGE</span><span class="field">English</span></div>
+              <div class="fc-row"><span>#GENRE</span><span class="field" style="color:var(--kw-sub)">empty</span></div>
             </div>
+            <div class="fc-head">Timing</div>
+            <div class="fc-card">
+              <div class="fc-row"><span>#BPM</span><span class="field">369.14</span><span class="fc-desc">one beat = 40.63 ms</span></div>
+              <div class="fc-row"><span>#GAP</span><span class="fc-line"><span class="field">14937</span><span>ms</span><span class="btn">Set to playhead</span></span></div>
+              <div class="fc-row"><span class="fc-pair"><span><span>#START</span><span class="field" style="color:var(--kw-sub)">-</span></span><span><span>#END</span><span class="field" style="color:var(--kw-sub)">-</span></span></span></div>
+            </div>
+            <div class="fc-head">Media</div>
+            <div class="fc-card">
+              <div class="fc-row"><span>#MP3</span><span class="field">aequitaS - Realize The Real Lies.opus</span></div>
+              <div class="fc-row"><span>#AUDIO</span><span class="field">aequitaS - Realize The Real Lies.opus</span></div>
+              <div class="fc-row"><span>#VOCALS</span><span class="field">aequitaS - Realize The Real Lies [Vocals].opus</span></div>
+              <div class="fc-row"><span>#INSTRUMENTAL</span><span class="field">aequitaS - Realize The Real Lies [Instrumental].opus</span></div>
+            </div>
+            <div class="fc-text">Other tags: #COVER, #COVERURL, #VIDEO, #VIDEOURL, #TAGS, #CREATOR, #COMMENT · kept as they are</div>
+            <span class="fc-scroll"></span>
           </div>
           <div class="side">
             <div class="sectionlabel">Checks</div>
-            <div class="inline-msg info"><span><b>#VERSION:1.2.0</b> is not a published format version (UltraSinger writes it). Read as major version 1.</span></div>
-            <div class="inline-msg"><span>Line 27: the notes at beats 1612 and 1614 overlap by 1 beat.</span></div>
-            <div class="inline-msg"><span>Lines 15-22: racing timing (11.9 syllables/s).</span></div>
+            <div class="inline-msg info"><span data-ico="help"></span><span>The version 1.2.0 is not a published format version; read as version 1.</span></div>
+            <div class="inline-msg err"><span data-ico="error"></span><span>Line 12: The phrase end at beat 971 lies inside the note at beat 966.</span></div>
+            <div class="inline-msg err"><span data-ico="error"></span><span>Line 17: The phrase end at beat 1466 lies inside the note at beat 1463.</span></div>
+            <div class="inline-msg err"><span data-ico="error"></span><span>Line 25: The phrase end at beat 2154 lies inside the note at beat 2142.</span></div>
+            <div class="inline-msg err"><span data-ico="error"></span><span>Referenced #COVER file not found: "aequitaS - Realize The Real Lies [CO].jpg".</span></div>
+            <div class="inline-msg err"><span data-ico="error"></span><span>Referenced #VIDEO file not found: "aequitaS - Realize The Real Lies.mp4".</span></div>
+            <div class="inline-msg err"><span data-ico="error"></span><span>Line 31: Racing: 2.1 times faster than the lines around it</span></div>
             <div class="sectionlabel">On save</div>
             <div class="formgrid" style="grid-template-columns:120px 1fr">
-              <span class="r">Backup</span><span class="lbl mono">…Real Lies.txt.bak (once per session)</span>
+              <span class="r">Backup</span><span class="lbl mono">aequitaS - Realize The Real Lies.txt.bak (once per session)</span>
               <span class="r">Encoding</span><span class="lbl">UTF-8, no BOM, LF (as read)</span>
-              <span class="r">Changed rows</span><span class="lbl">63 of 612 file lines</span>
+              <span class="r">Changed rows</span><span class="lbl">0 of 381 file lines</span>
             </div>
-            <div class="sectionlabel">Upgrade</div>
-            <div class="lbl">Nothing to upgrade: format 1.2.0, UTF-8 without BOM, LF line endings, ends with E.</div>
           </div>
         </div>
       </div>
     </div>
     <div class="mock-caption">
-      <div><b class="tag">A</b><span>A Kirigami FormLayout for the tags people actually edit. Every other header line is kept untouched and in its original order.</span></div>
-      <div><b class="tag">B</b><span>The checks reuse the categories from the karaoke-dashboard's integrity check, so both tools report the same problems.</span></div>
-      <div><b class="tag">C</b><span>"Upgrade" is never automatic. It opens a dialog that lists each change with a diff before anything is written.</span></div>
+      <div><b class="tag">A</b><span>Kirigami Addons FormCard groups (Song, Timing, Media) for the tags people actually edit, the label above each field. Every other header line is kept untouched and in its original order. The form scrolls; the window shows Song, Timing and the start of Media.</span></div>
+      <div><b class="tag">B</b><span>A media field whose file is missing from the song folder shows the card's own warning line under the field: "File not found in the song folder".</span></div>
+      <div><b class="tag">C</b><span>The checks reuse the categories from the karaoke-dashboard's integrity check, so both tools report the same problems, plus the line health warnings of the lines pane. A click on an issue with a line jumps to that line in the editor.</span></div>
+      <div><b class="tag">D</b><span>"Upgrade" stays disabled ("Not available yet") until the upgrade planner is built; the Upgrade section of the checks panel arrives with it.</span></div>
     </div>
   </div>
 

@@ -217,7 +217,7 @@ fn copy_song_with_audio(
 
 /// The demo states the harness knows (UI_SPEC 8.1); later tasks add theirs.
 #[cfg(debug_assertions)]
-const DEMO_STATES: [&str; 19] = [
+const DEMO_STATES: [&str; 20] = [
     "start-screen",
     "shortcuts",
     "settings",
@@ -234,6 +234,7 @@ const DEMO_STATES: [&str; 19] = [
     "tap-along",
     "export-anchors",
     "latency-calibration",
+    "song-properties",
     "audio-states-missing",
     "audio-states-loading",
     "audio-states-no-vocals",
@@ -263,7 +264,8 @@ fn check_demo_state(state: &str, has_song: bool) -> Result<(), String> {
         || state.starts_with("gap-shift")
         || state == "tap-along"
         || state == "export-anchors"
-        || state == "latency-calibration")
+        || state == "latency-calibration"
+        || state == "song-properties")
         && !has_song
     {
         return Err(format!("the demo state \"{state}\" needs --song"));
@@ -390,6 +392,14 @@ fn apply_demo_state(
             return Err(String::from(
                 "the latency-calibration demo could not be set up",
             ));
+        }
+        println!("{summary}");
+    }
+    if state == "song-properties" {
+        // UI_SPEC 4.9: the Song properties page of the song (task P8-02).
+        let summary = bridge::screenshot::usdx_open_demo_properties(engine).to_string();
+        if summary.is_empty() {
+            return Err(String::from("the song properties page could not be opened"));
         }
         println!("{summary}");
     }

@@ -5,7 +5,7 @@ part of the current development build yet (see `Docs/status.md` for the exact li
 Everything described here follows the binding specification in `Plan/UI_SPEC.md`.
 
 - Application: USDX Song Editor (`io.github.ueda_ichitaka.UsdxSongEditor`)
-- Version this manual describes: 0.9.3
+- Version this manual describes: 0.9.4
 
 ## Contents
 
@@ -99,13 +99,11 @@ Left to right:
 | Detected pitch (curve icon) | draws the pitch sung in the waveform track as a line over the notes (on by default, remembered; section 4.4) |
 | Speed | 0.5x, 0.75x or 1x ([ and ]) |
 | Repair timing | opens the repair page (Ctrl+R, section 5) |
-| Song properties | opens the song properties page |
+| Song properties | opens the song properties page (section 4.6) |
 
 Without a song the toolbar keeps only Play of the playback controls. When the window is too
 narrow for every label, Play line, Loop, Add note, Repair timing and Song properties show
-only their icons (hover them for the name); the labels come back on a wider window. Song
-properties arrives with a later phase and shows a notice until then (see
-`Docs/status.md`).
+only their icons (hover them for the name); the labels come back on a wider window.
 
 ### 4.2 The lines pane (left)
 
@@ -253,6 +251,37 @@ pills:
 - `N unsaved changes` - blue while the song differs from its file
 - `read-only` - red; the song cannot be saved
 - `audio missing` - grey; the named audio file is not in the song folder
+
+### 4.6 Song properties
+
+The Song properties button, the main menu's Song Properties and the Song properties action
+of the missing-audio warning open a page with the song's header tags on the left and the
+checks on the right. **Editor** (or Esc) returns to the editor; **Save** saves like the
+toolbar's.
+
+The form groups the tags in three cards:
+
+- **Song**: #ARTIST, #TITLE, #LANGUAGE, #GENRE.
+- **Timing**: #BPM with the length of one beat under it, #GAP in milliseconds with **Set
+  to playhead** (sets #GAP to the playback position), #START and #END side by side.
+- **Media**: #MP3, #AUDIO, #VOCALS, #INSTRUMENTAL. A file that is not in the song folder
+  shows "File not found in the song folder" under its field.
+
+An edit applies when the field loses focus or you press Enter, and each edit is one undo
+step. Emptying a field removes the tag from the file. #GAP, #START and #END take numbers
+such as `1200` or `12.5` (a comma works too); anything else is refused with a notice.
+Changing #BPM asks "Keep the notes at the same time in the audio?": **Keep times** rescales
+every note so it stays where it is sung, **Change tempo only** keeps the beats (the notes
+move in time), **Cancel** keeps the old tempo. Every other header line of the file (for
+example #COVER, #VIDEO, #CREATOR) is listed under the cards and kept exactly as it is.
+
+The **Checks** panel lists what the format check finds (missing tags, files not found,
+overlapping notes, phrase ends inside notes and more) and the lines whose timing health is
+suspicious or racing (section 5.1), as information, warning or error messages; a message
+that names a line jumps to that line in the editor when clicked. **On save** tells what
+saving does: the backup file written once per session, the encoding, BOM and line endings
+the file keeps, and how many file lines are changed. The **Upgrade to format 1.1.0...**
+button stays disabled ("Not available yet") until the format upgrade is built.
 
 ## 5. Repair timing
 
@@ -450,7 +479,8 @@ Button OK. The previously loaded song stays open.
 - `Reloaded: the file changed on disk.` (after a silent reload on window focus)
 - `Only UltraStar song files (.txt) can be opened.` (wrong drop)
 - `Notes cannot move before the song start. Lower #GAP in Song properties first.` and the
-  the other refused-edit texts
+  other refused-edit texts, such as `This tag needs a number such as 300 or 12.5; #BPM needs
+  one above 0.` on the song properties page
 
 ## 10. Main menu
 
@@ -466,7 +496,7 @@ The toolbar's leftmost button opens the menu drawer:
 | Follow Playhead | | checkable; the sheet scrolls with the playhead during playback (section 4.4), remembered |
 | End Song at Playhead | | writes `#END` at the playhead and removes the notes after it |
 | Remove Song End | | drops `#END` |
-| Song Properties | | title, artist, BPM, GAP, START, END, audio file |
+| Song Properties | | the song properties page (section 4.6) |
 | Repair Timing | Ctrl+R | |
 | Export Anchors for the Factory... | | opens the export dialog over the current page; it writes `anchors.txt` in the Factory's format |
 | Settings | Ctrl+, | the Settings page (section 12) |

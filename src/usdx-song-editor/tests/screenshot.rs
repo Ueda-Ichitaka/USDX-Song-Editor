@@ -13,7 +13,8 @@
 //! 42 %, the no-vocals state waits for the waveform; the run reports the lane
 //! status on stdout, and the audio states refuse to run without a song. The
 //! pitch states (round R-13) show the detected pitch over the notes, the
-//! detecting badge at 42 % and the curve of the mix.
+//! detecting badge at 42 % and the curve of the mix; the song-properties
+//! state (task P8-02) shows the Song properties page of the song.
 
 use cxx_qt_lib::QString;
 use std::fs;
@@ -431,6 +432,22 @@ fn the_pitch_states_show_the_detected_pitch_over_the_notes() {
         );
         assert!(stdout.contains(expected), "{state} got: {stdout}");
     }
+}
+
+#[test]
+fn the_song_properties_state_shows_the_page_of_the_song() {
+    // Task P8-02: the Song properties page of the opened song, with the
+    // form filled from the song's tags and the checks listed; it needs a
+    // song.
+    let (_dir, song) = audio_fixture(true);
+    let (status, stdout, written) = audio_state_run("song-properties", Some(&song));
+    assert!(status.success() && written, "the run failed:\n{stdout}");
+    assert!(
+        stdout.contains("properties demo: A - T, checks "),
+        "got: {stdout}"
+    );
+    let (status, _stdout, written) = audio_state_run("song-properties", None);
+    assert!(!status.success() && !written, "it needs --song");
 }
 
 #[test]

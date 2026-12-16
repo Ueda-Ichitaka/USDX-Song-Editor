@@ -12,8 +12,9 @@
 // (check_play_pin_export), the Settings page (check_settings_page),
 // Follow Playhead during playback (check_follow_playhead), the toolbar's
 // Waveform combo (check_waveform_track), the detected pitch overlay with
-// its toolbar switch (check_pitch_overlay) and the repair page's shift #GAP
-// mode (check_gap_shift).
+// its toolbar switch (check_pitch_overlay), the Song properties page
+// (check_properties_page) and the repair page's shift #GAP mode
+// (check_gap_shift).
 // usdx_drawer_check locks in the main-menu fix and usdx_sheet_interaction_check
 // locks in the note drag, rubber band and sheet navigation fixes (skipped on
 // a song whose current line has fewer than two notes), usdx_playhead_check
@@ -26,8 +27,8 @@
 // (send_mouse/send_wheel/send_key/send_text). The
 // installed message handler counts every Qt warning, so the self-test can
 // fail on QML binding and script errors, which QML reports only as warnings;
-// the one known warning of Kirigami's own PageRow page transition is not
-// counted (is_ignored_warning).
+// the known warnings of KDE's own code (Kirigami's PageRow page transition,
+// ki18n's KI18nContext) are not counted (is_ignored_warning).
 
 #include "selftest.h"
 
@@ -38,6 +39,7 @@
 #include <QCoreApplication>
 #include <QEventLoop>
 #include <QImage>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QHash>
 #include <QJsonObject>
@@ -981,6 +983,143 @@ bool check_pitch_overlay(QObject *root) {
     return true;
 }
 
+// Checks the Song properties page (UI_SPEC 4.9, task P8-02): the toolbar
+// button opens it, the form shows the song's tags, a finished edit sets the
+// tag as one undo step, a #BPM change asks first and Cancel keeps the
+// tempo, the checks list shows every check, a check with a line jumps to
+// that line in the editor, Esc returns to the editor, and the document
+// computes the page's view only while the page is shown.
+bool check_properties_page(QObject *root) {
+    auto *const window = qobject_cast<QQuickWindow *>(root);
+    QObject *const pageStack = root->property("pageStack").value<QObject *>();
+    QObject *const doc = root->property("songDocument").value<QObject *>();
+    auto *const button = root->findChild<QObject *>(QStringLiteral("songPropertiesButton"));
+    if (window == nullptr || pageStack == nullptr || doc == nullptr || button == nullptr) {
+        std::cerr << "song properties: the window, its page stack, the document or the "
+                     "toolbar button is missing\n";
+        return false;
+    }
+    auto current_name = [&]() {
+        QObject *const page = pageStack->property("currentItem").value<QObject *>();
+        return page != nullptr ? page->objectName() : QString();
+    };
+    auto view = [&]() {
+        return QJsonDocument::fromJson(doc->property("propertiesJson").toString().toUtf8())
+            .object();
+    };
+    auto tag = [&](const char *name) {
+        return view()
+            .value(QStringLiteral("values"))
+            .toObject()
+            .value(QLatin1String(name))
+            .toString();
+    };
+    auto finish_edit = [&](QObject *field, const QString &text) {
+        field->setProperty("text", text);
+        QMetaObject::invokeMethod(field, "editingFinished");
+        pump_events(200);
+    };
+    QMetaObject::invokeMethod(button, "click");
+    pump_events(300);
+    if (current_name() != QStringLiteral("songPropertiesPage")) {
+        std::cerr << "song properties: the toolbar button did not open the page (current page \""
+                  << current_name().toStdString() << "\")\n";
+        return false;
+    }
+    QObject *const page = pageStack->property("currentItem").value<QObject *>();
+    QObject *const title = page->findChild<QObject *>(QStringLiteral("tag_TITLE"));
+    QObject *const genre = page->findChild<QObject *>(QStringLiteral("tag_GENRE"));
+    QObject *const bpm = page->findChild<QObject *>(QStringLiteral("tag_BPM"));
+    QObject *const bpmDialog = page->findChild<QObject *>(QStringLiteral("bpmDialog"));
+    QObject *const checksList = page->findChild<QObject *>(QStringLiteral("checksList"));
+    if (title == nullptr || genre == nullptr || bpm == nullptr || bpmDialog == nullptr
+        || checksList == nullptr) {
+        std::cerr << "song properties: a form field, the tempo question or the checks list is "
+                     "missing\n";
+        return false;
+    }
+    if (view().isEmpty()
+        || title->property("text").toString() != doc->property("title").toString()) {
+        std::cerr << "song properties: the form does not show the song's #TITLE\n";
+        return false;
+    }
+    // A finished edit sets the tag as one undo step; undo restores it.
+    const QString genreBefore = tag("GENRE");
+    const int stepsBefore = doc->property("unsavedSteps").toInt();
+    finish_edit(genre, QStringLiteral("Self-test genre"));
+    if (tag("GENRE") != QStringLiteral("Self-test genre")
+        || doc->property("unsavedSteps").toInt() != stepsBefore + 1
+        || genre->property("text").toString() != QStringLiteral("Self-test genre")) {
+        std::cerr << "song properties: the #GENRE edit was not applied as one undo step\n";
+        return false;
+    }
+    QMetaObject::invokeMethod(doc, "undo");
+    pump_events(200);
+    if (tag("GENRE") != genreBefore || genre->property("text").toString() != genreBefore) {
+        std::cerr << "song properties: undo did not restore #GENRE in the form\n";
+        return false;
+    }
+    // A #BPM change asks first; Cancel keeps the tempo and the field.
+    const QString bpmBefore = tag("BPM");
+    finish_edit(bpm, QStringLiteral("123"));
+    if (!bpmDialog->property("visible").toBool()) {
+        std::cerr << "song properties: the #BPM change did not ask about the note times\n";
+        return false;
+    }
+    QMetaObject::invokeMethod(bpmDialog, "close");
+    pump_events(500);
+    if (tag("BPM") != bpmBefore || bpm->property("text").toString() != bpmBefore
+        || doc->property("unsavedSteps").toInt() != stepsBefore) {
+        std::cerr << "song properties: Cancel on the tempo question changed #BPM\n";
+        return false;
+    }
+    // The checks list shows every check; one with a line jumps there.
+    const QJsonArray checks = view().value(QStringLiteral("checks")).toArray();
+    if (checksList->property("count").toInt() != checks.size()) {
+        std::cerr << "song properties: the checks list shows "
+                  << checksList->property("count").toInt() << " of " << checks.size()
+                  << " checks\n";
+        return false;
+    }
+    int jumpLine = -1;
+    for (const auto &check : checks) {
+        jumpLine = check.toObject().value(QStringLiteral("line")).toInt();
+        if (jumpLine >= 0) {
+            break;
+        }
+    }
+    const int lineBefore = doc->property("currentLine").toInt();
+    QString jump = QStringLiteral("no line");
+    if (jumpLine >= 0) {
+        QMetaObject::invokeMethod(page, "goToCheck", Q_ARG(int, jumpLine));
+        pump_events(300);
+        if (current_name() == QStringLiteral("songPropertiesPage")
+            || doc->property("currentLine").toInt() != jumpLine) {
+            std::cerr << "song properties: the check of line " << jumpLine + 1
+                      << " did not jump there in the editor\n";
+            return false;
+        }
+        QMetaObject::invokeMethod(doc, "goToLine", Q_ARG(int, lineBefore));
+        QMetaObject::invokeMethod(button, "click");
+        pump_events(300);
+        jump = QStringLiteral("jump ok");
+    }
+    // Esc returns to the editor; the view is computed only on the page.
+    window->contentItem()->forceActiveFocus();
+    send_key(window, Qt::Key_Escape, Qt::NoModifier);
+    pump_events(300);
+    if (current_name() == QStringLiteral("songPropertiesPage")
+        || !doc->property("propertiesJson").toString().isEmpty()) {
+        std::cerr << "song properties: Esc did not return to the editor and switch the view "
+                     "off\n";
+        return false;
+    }
+    std::cout << "song properties: button ok, form ok, edit ok, undo ok, tempo question ok, "
+              << "checks ok (" << checks.size() << "), " << jump.toStdString() << ", Esc ok"
+              << std::endl;
+    return true;
+}
+
 // Checks the shift #GAP mode (UI_SPEC 4.12, round R-11): the fourth mode
 // button opens it with the whole voice as the range; A sets the first
 // note's new time at the playhead and previews; the readout under the
@@ -1205,13 +1344,21 @@ bool check_gap_shift(QObject *root) {
 // indented under the expression line.
 bool g_in_ignored_warning = false;
 
-// is_ignored_warning tells whether a message belongs to the one known
-// warning of Kirigami's own code that the self-test does not count (user
-// decision 2026-12-14): Kirigami 6.33's PageRow page transition reads a
-// Rectangle gradient in a binding, and Qt 6.12 reports "depends on
-// non-bindable properties" on every page push and pop. Every other
-// warning still counts.
+// is_ignored_warning tells whether a message belongs to the known warnings
+// of KDE's own code that the self-test does not count. Kirigami 6.33's
+// PageRow page transition reads a Rectangle gradient in a binding, and Qt
+// 6.12 reports "depends on non-bindable properties" on every page push and
+// pop (user decision 2026-12-14). KDE ki18n 6.33's KI18nContext, which
+// Kirigami Addons' FormTextFieldDelegate creates for its translations,
+// reports "Cannot filter events for objects in a different thread" once
+// (user decision 2026-12-16, task P8-02). Every other warning still counts.
 bool is_ignored_warning(const QString &message) {
+    if (message == QStringLiteral(
+            "QObject::installEventFilter(): Cannot filter events for objects in a different "
+            "thread.")) {
+        g_in_ignored_warning = false;
+        return true;
+    }
     if (message.contains(QStringLiteral("/org/kde/kirigami/controls/PageRow.qml:"))
         && message.contains(QStringLiteral("depends on non-bindable properties"))) {
         g_in_ignored_warning = true;
@@ -1447,7 +1594,7 @@ bool usdx_selftest_ui_paths(const QQmlApplicationEngine &engine) {
     if (!check_shortcuts_page(root) || !check_play_pin_export(root)
         || !check_settings_page(root) || !check_follow_playhead(root)
         || !check_waveform_track(root) || !check_pitch_overlay(root)
-        || !check_gap_shift(root)) {
+        || !check_properties_page(root) || !check_gap_shift(root)) {
         return false;
     }
     // Quit goes through the same unsaved-changes guard as closing the window.

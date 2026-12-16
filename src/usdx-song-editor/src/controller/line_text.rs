@@ -412,8 +412,9 @@ pub fn parse_picks(text: &str) -> Vec<Option<usize>> {
         .collect()
 }
 
-/// json_string writes a JSON string literal.
-fn json_string(text: &str) -> String {
+/// json_string writes a JSON string literal (also used by the properties
+/// page's JSON).
+pub(crate) fn json_string(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 2);
     out.push('"');
     for ch in text.chars() {

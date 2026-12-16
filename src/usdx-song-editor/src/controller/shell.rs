@@ -441,11 +441,13 @@ pub fn edit_failure_reason(error: &EditError) -> String {
         EditError::ShiftOverlaps(_) => String::from(
             "The shifted lines would overlap the lines that stay. Shorten the range or move the first note less.",
         ),
+        EditError::InvalidHeaderValue => {
+            String::from("This tag needs a number such as 300 or 12.5; #BPM needs one above 0.")
+        }
         EditError::UnknownRow(_)
         | EditError::StalePatch(_)
         | EditError::PhraseEndBetween
         | EditError::NoTiming
-        | EditError::InvalidHeaderValue
         | EditError::AnchorsOutOfOrder => String::from("This edit cannot be applied to the song."),
     }
 }

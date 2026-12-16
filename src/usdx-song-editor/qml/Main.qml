@@ -6,8 +6,9 @@
 // external change asks through the Song changed on disk dialog; open and
 // reload failures show the Cannot open song dialog. It also restores and
 // remembers the window size, checks the file on disk when the window becomes
-// active again, and accepts .txt drops on the window. The About, Repair and
-// Tap-along pages are created once and pushed onto the page stack as items.
+// active again, and accepts .txt drops on the window. The About, Keyboard
+// Shortcuts, Settings, Song properties, Repair and Tap-along pages are
+// created once and pushed onto the page stack as items.
 // The Export anchors dialog (UI_SPEC 5.5) belongs to the window, so the main
 // menu opens it over any page and the repair page's button uses the same one.
 
@@ -205,11 +206,6 @@ Kirigami.ApplicationWindow {
         root.showPassiveNotification(message, 2000);
     }
 
-    function showNotYetAvailable() {
-        root.showPassiveNotification(
-            qsTr("This page arrives in a later phase."), 4000);
-    }
-
     // The pushed pages exist once, created on first use with the window's
     // content item as parent and pushed as items: Kirigami's PageRow
     // creates a pushed Component under a non-item parent, which Qt reports
@@ -218,6 +214,7 @@ Kirigami.ApplicationWindow {
     property Item aboutPageItem: null
     property Item shortcutsPageItem: null
     property Item settingsPageItem: null
+    property Item propertiesPageItem: null
     property Item repairPageItem: null
     property Item tapAlongPageItem: null
 
@@ -256,6 +253,20 @@ Kirigami.ApplicationWindow {
             });
         }
         root.pushPageItem(root.settingsPageItem);
+    }
+
+    // showPropertiesPage pushes the Song properties page (UI_SPEC 4.9),
+    // created once.
+    function showPropertiesPage() {
+        if (!root.propertiesPageItem) {
+            root.propertiesPageItem = propertiesPageComponent.createObject(root.contentItem, {
+                visible: false,
+                document: root.songDocument,
+                player: root.player,
+                shell: root
+            });
+        }
+        root.pushPageItem(root.propertiesPageItem);
     }
 
     // Ctrl+? opens the Keyboard Shortcuts page; F1 is the main menu
@@ -546,6 +557,12 @@ Kirigami.ApplicationWindow {
         id: settingsPageComponent
 
         Usdx.SettingsPage {}
+    }
+
+    Component {
+        id: propertiesPageComponent
+
+        Usdx.PropertiesPage {}
     }
 
     Component {

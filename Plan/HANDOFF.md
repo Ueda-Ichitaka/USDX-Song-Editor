@@ -40,7 +40,11 @@ songs only as copies; never write to the user's files.
 - R-13 (2026-12-15): the detected pitch (pyin) of the waveform track draws over the notes,
   behind a toolbar switch (PROGRESS R-13; P7-12 done with it). Version 0.9.3. Debug builds
   now optimise all dependencies (root `Cargo.toml`), so a clean debug build takes longer.
-- Last full `scripts/dev.sh check`: green, 895 passed, 0 failed, 10 ignored (2026-12-15).
+- P8-02 (2026-12-16): the Song properties page with Kirigami Addons FormCard (gate G-05)
+  and the checks panel (validator + line health); the Upgrade button stays disabled until
+  P8-01 (PROGRESS P8-02). Version 0.9.4. Kirigami Addons is a new runtime dependency; the
+  self-test ignores ki18n's one KI18nContext warning.
+- Last full `scripts/dev.sh check`: green, 911 passed, 0 failed, 10 ignored (2026-12-16).
 - Last full corpus sweep: 133 of 136, the 3 failures fixed and re-run with 10 more songs
   (PROGRESS P7-08).
 - `cargo` is not on the shell PATH: use `~/.cargo/bin/cargo fmt --all`; everything else runs
@@ -52,8 +56,8 @@ songs only as copies; never write to the user's files.
   app binary while it runs (`cargo test -p usdx-song-editor` rebuilds it). If the scratchpad
   is gone, rebuild the copies from the three corpus folders.
 - Demo states (UI_SPEC 8.1) in `scripts/ui-shots.sh`: start-screen, editor, line-text,
-  repair-anchor, repair-block, tap-along, export-anchors, latency-calibration and the three
-  audio states.
+  repair-anchor, repair-block, tap-along, export-anchors, latency-calibration,
+  song-properties and the three audio states.
 
 ### Uncommitted files (last commit `52f814a repair song pages`)
 
@@ -83,7 +87,8 @@ tests, PROGRESS and this file.
   gone).
 - **Phase 7b (P7-11 to P7-16)** offset and missing-line detection from a vocal pitch track,
   drafted 2026-11-18 in the plan; deferred by the user (2026-11-18), questions at gate G-09.
-- **P8-01 to P8-05** upgrade planner, properties page, settings page, packaging, docs.
+- **P8-01** upgrade planner, then the Upgrade dialog and the properties page's UPGRADE
+  section and Upgrade button (UI_SPEC 4.9, 5.6); **P8-04, P8-05** packaging, docs.
 
 User decisions that bind the repair UI: the controllers are standalone structs taking
 `&mut LoadedSong`; the Repair QObject's mode enum reads anchor/block/tap verbatim with the

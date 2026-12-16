@@ -8,8 +8,8 @@
 // Shortcuts (F1) opens the shortcuts page (UI_SPEC 4.11) and Settings
 // (Ctrl+,) the Settings page (UI_SPEC 4.10). Follow Playhead is a checkable
 // entry for the remembered setting that scrolls the sheet with the playhead
-// during playback. Song properties shows a temporary passive notification
-// until its task lands; Repair Timing (Ctrl+R, the only
+// during playback. Song Properties opens the Song properties page
+// (UI_SPEC 4.9); Repair Timing (Ctrl+R, the only
 // binding of that key) opens the repair page and Export Anchors opens the
 // window's Export anchors dialog over the page on top.
 
@@ -172,7 +172,7 @@ Kirigami.GlobalDrawer {
             text: qsTr("Song Properties")
             icon.name: "document-properties"
             enabled: drawer.shell && drawer.shell.songDocument.canProperties
-            onTriggered: drawer.shell.showNotYetAvailable()
+            onTriggered: drawer.shell.showPropertiesPage()
         },
         Kirigami.Action {
             text: qsTr("Repair Timing")

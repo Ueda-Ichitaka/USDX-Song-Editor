@@ -644,28 +644,39 @@ window.
 
 ### 4.9 Song properties (`song-properties`)
 
-Page pushed from the editor. Layout: toolbar, then two columns: the form (rest) and the
-checks panel (380 px, view background, 1 px border left).
+Page pushed from the editor. Layout: toolbar, then two columns: the form (rest, scrolls) and
+the checks panel (380 px, view background, 1 px border left).
 
 - Toolbar: `[Editor (go-previous)] <-> [Upgrade to format 1.1.0… (go-up)] [Save]`. Upgrade is
-  disabled with tooltip "Nothing to upgrade" when the upgrade plan is empty.
-- Form (gate G-05 decides FormLayout or FormCard; the image shows FormLayout), 16 / 20 px
-  padding, sections "SONG", "TIMING", "MEDIA":
+  disabled with tooltip "Not available yet" until the upgrade planner (build plan P8-01) is
+  built; then it is disabled with tooltip "Nothing to upgrade" when the upgrade plan is empty.
+- Form (gate G-05: Kirigami Addons `FormCard`, user decision 2026-12-16): one
+  `FormCard.FormHeader` + `FormCard.FormCard` per section "Song", "Timing", "Media", the
+  delegates separated by `FormCard.FormDelegateSeparator`; every field is a
+  `FormCard.FormTextFieldDelegate` with the tag as its label above the field. The cards keep
+  FormCard's own width limit and centring.
   - #ARTIST, #TITLE, #LANGUAGE, #GENRE: text fields; empty shows the placeholder "empty".
-  - #BPM: field + "one beat = 40.63 ms" (`smallFont`, `disabledTextColor`). Changing BPM asks
-    "Keep the notes at the same time in the audio?" (Keep times / Change tempo only / Cancel).
-  - #GAP: field + "ms" + flat button "Set to playhead".
-  - #START / #END: two fields side by side (placeholder "-").
-  - #MP3, #AUDIO, #VOCALS, #INSTRUMENTAL: text fields; a missing file shows a
-    `neutralTextColor` icon `dialog-warning` with tooltip "File not found in the song folder".
-  - "Other tags": `#COVER, #COVERURL, … · kept as they are` (`smallFont`, `disabledTextColor`).
+  - #BPM: field with the description "one beat = 40.63 ms". Changing BPM asks in a
+    `Kirigami.PromptDialog` titled "Keep the notes at the same time in the audio?" with the
+    subtitle "#BPM changes from 369.14 to 300." (Keep times / Change tempo only / Cancel;
+    Cancel and Esc keep the old value in the field).
+  - #GAP: field with "ms" and a flat button "Set to playhead" trailing it.
+  - #START / #END: two fields side by side in one row (placeholder "-").
+  - #MP3, #AUDIO, #VOCALS, #INSTRUMENTAL: text fields; a missing file shows the delegate's
+    Warning status message "File not found in the song folder" under the field.
+  - Below the cards, a `FormCard.FormSectionText`:
+    `Other tags: #COVER, #COVERURL, … · kept as they are`, listing the song's other header
+    tags in file order; it is left out when there are none.
   - Every edit is one undo step, applied when the field loses focus or Enter is pressed.
-- Checks panel: section "CHECKS" with one InlineMessage per validation issue (Information,
-  Warning or Error by severity; text from the validator; clicking an issue with a row jumps
-  to that line in the editor). Section "ON SAVE": "Backup" `….txt.bak (once per session)`,
-  "Encoding" `UTF-8, no BOM, LF (as read)`, "Changed rows" `63 of 612 file lines`. Section
-  "UPGRADE": "Nothing to upgrade: format 1.2.0, UTF-8 without BOM, LF line endings, ends with E."
-  or the list of pending upgrade changes.
+- Checks panel: section "CHECKS" with one InlineMessage per issue (Information, Warning or
+  Error by severity): the validator's issues with the validator's text, then the line health
+  issues of the lines pane (Warning for a warning line, Error for a racing one) with the health
+  reason; clicking an issue with a line jumps to that line in the editor. "No problems found."
+  (`disabledTextColor`) when there are none. Section "ON SAVE": "Backup"
+  `….txt.bak (once per session)`, "Encoding" `UTF-8, no BOM, LF (as read)`, "Changed rows"
+  `63 of 612 file lines`. The section "UPGRADE" ("Nothing to upgrade: format 1.2.0, UTF-8
+  without BOM, LF line endings, ends with E." or the list of pending upgrade changes) arrives
+  with the upgrade planner (build plan P8-01).
 
 ### 4.10 Settings (`settings`)
 
@@ -946,7 +957,7 @@ the lyrics lane's top; the notes stay visible above it.
 |---|---|---|
 | Save failed | Error `InlineMessage` at the top of the editor column, stays until a save succeeds; actions "Try again" (`document-save`) and "Save as…" (`document-save-as`) | `Could not save: <reason>. Your changes are still here.` with reasons such as `no permission to write "<file name>"`, `the disk is full`, `the folder no longer exists` |
 | Open failed | `PromptDialog` type Error, title "Cannot open song", button "OK"; the current song stays open | `"<file name>" is not an UltraStar song: it has no #BPM header.` / `"<file name>" could not be read: <reason>.` |
-| Editing action refused | Passive notification (`showPassiveNotification`, 4000 ms) | `Notes cannot move before the song start. Lower #GAP in Song properties first.` / `A note needs a length of at least 1 beat.` / `Notes in different lines cannot be merged.` / `Phrase ends must stay between two notes.` / `The shifted lines would overlap the lines that stay. Shorten the range or move the first note less.` |
+| Editing action refused | Passive notification (`showPassiveNotification`, 4000 ms) | `Notes cannot move before the song start. Lower #GAP in Song properties first.` / `A note needs a length of at least 1 beat.` / `Notes in different lines cannot be merged.` / `Phrase ends must stay between two notes.` / `The shifted lines would overlap the lines that stay. Shorten the range or move the first note less.` / `This tag needs a number such as 300 or 12.5; #BPM needs one above 0.` (Song properties) |
 | Saved | Passive notification, 2000 ms | `Saved` (first save of a session: `Saved. Backup written to "<file name>.bak".`) |
 | Anchors exported | Passive notification, 2000 ms | `Anchors exported` |
 | Reloaded after external change | Passive notification, 4000 ms | `Reloaded: the file changed on disk.` |

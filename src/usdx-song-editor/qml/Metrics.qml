@@ -124,4 +124,10 @@ QtObject {
     property real statusBarHeight: 24
     property real statusBarPadding: 10
     property real statusBarSpacing: 16
+
+    // Song properties (UI_SPEC 4.9): the checks panel's width and padding
+    // and the label column of its "On save" section.
+    property real propertiesChecksWidth: 380
+    property real propertiesChecksPadding: 10
+    property real propertiesOnSaveLabelWidth: 120
 }

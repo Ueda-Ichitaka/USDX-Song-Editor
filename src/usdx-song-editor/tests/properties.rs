@@ -5,7 +5,7 @@
 //! health runs), the facts the "On save" section shows, the JSON the page
 //! reads, and the header edits (one undo step each, empty removes the tag,
 //! numbers checked, BPM with or without keeping the note times, #GAP set to
-//! the playhead).
+//! the playhead). The JSON carries the upgrade view (task P8-01).
 
 use std::fs;
 use std::path::PathBuf;
@@ -296,8 +296,11 @@ fn the_json_carries_everything_the_page_reads() {
         "\"encoding\":\"UTF-8\"",
         "\"bom\":false",
         "\"lineEnding\":\"LF\"",
+        "\"asRead\":true",
         "\"changedRows\":0",
         "\"fileLines\":15",
+        "\"upgrade\":{\"possible\":true,",
+        "\"changes\":[\"Set #VERSION to 1.1.0\"]",
     ] {
         assert!(json.contains(part), "{part} missing in {json}");
     }

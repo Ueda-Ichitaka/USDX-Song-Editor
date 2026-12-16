@@ -12,9 +12,9 @@
 // (check_play_pin_export), the Settings page (check_settings_page),
 // Follow Playhead during playback (check_follow_playhead), the toolbar's
 // Waveform combo (check_waveform_track), the detected pitch overlay with
-// its toolbar switch (check_pitch_overlay), the Song properties page
-// (check_properties_page) and the repair page's shift #GAP mode
-// (check_gap_shift).
+// its toolbar switch (check_pitch_overlay), the Song properties page with
+// its format upgrade (check_properties_page) and the repair page's shift
+// #GAP mode (check_gap_shift).
 // usdx_drawer_check locks in the main-menu fix and usdx_sheet_interaction_check
 // locks in the note drag, rubber band and sheet navigation fixes (skipped on
 // a song whose current line has fewer than two notes), usdx_playhead_check
@@ -987,8 +987,10 @@ bool check_pitch_overlay(QObject *root) {
 // button opens it, the form shows the song's tags, a finished edit sets the
 // tag as one undo step, a #BPM change asks first and Cancel keeps the
 // tempo, the checks list shows every check, a check with a line jumps to
-// that line in the editor, Esc returns to the editor, and the document
-// computes the page's view only while the page is shown.
+// that line in the editor, the Upgrade button opens the upgrade dialog
+// whose Upgrade applies the plan as one undo step (task P8-01), Esc
+// returns to the editor, and the document computes the page's view only
+// while the page is shown.
 bool check_properties_page(QObject *root) {
     auto *const window = qobject_cast<QQuickWindow *>(root);
     QObject *const pageStack = root->property("pageStack").value<QObject *>();
@@ -1104,6 +1106,40 @@ bool check_properties_page(QObject *root) {
         pump_events(300);
         jump = QStringLiteral("jump ok");
     }
+    // The Upgrade button opens the dialog; its Upgrade applies the plan as
+    // one undo step, after which nothing is left to upgrade; undo restores.
+    QObject *const upgradeButton = page->findChild<QObject *>(QStringLiteral("upgradeButton"));
+    QObject *const upgradeDialog = page->findChild<QObject *>(QStringLiteral("upgradeDialog"));
+    auto upgrade = [&]() { return view().value(QStringLiteral("upgrade")).toObject(); };
+    if (upgradeButton == nullptr || upgradeDialog == nullptr
+        || !upgradeButton->property("enabled").toBool()
+        || !upgrade().value(QStringLiteral("possible")).toBool()) {
+        std::cerr << "format upgrade: the Upgrade button or its dialog is missing or disabled\n";
+        return false;
+    }
+    const int upgradeChanges = upgrade().value(QStringLiteral("changes")).toArray().size();
+    QMetaObject::invokeMethod(upgradeButton, "click");
+    pump_events(300);
+    if (!upgradeDialog->property("visible").toBool()) {
+        std::cerr << "format upgrade: the Upgrade button did not open the dialog\n";
+        return false;
+    }
+    QMetaObject::invokeMethod(upgradeDialog, "upgradeNow");
+    pump_events(500);
+    if (upgradeDialog->property("visible").toBool()
+        || doc->property("unsavedSteps").toInt() != stepsBefore + 1
+        || upgrade().value(QStringLiteral("possible")).toBool()
+        || upgradeButton->property("enabled").toBool()) {
+        std::cerr << "format upgrade: Upgrade did not apply the plan as one undo step\n";
+        return false;
+    }
+    QMetaObject::invokeMethod(doc, "undo");
+    pump_events(200);
+    if (doc->property("unsavedSteps").toInt() != stepsBefore
+        || !upgrade().value(QStringLiteral("possible")).toBool()) {
+        std::cerr << "format upgrade: undo did not take the upgrade back\n";
+        return false;
+    }
     // Esc returns to the editor; the view is computed only on the page.
     window->contentItem()->forceActiveFocus();
     send_key(window, Qt::Key_Escape, Qt::NoModifier);
@@ -1117,6 +1153,8 @@ bool check_properties_page(QObject *root) {
     std::cout << "song properties: button ok, form ok, edit ok, undo ok, tempo question ok, "
               << "checks ok (" << checks.size() << "), " << jump.toStdString() << ", Esc ok"
               << std::endl;
+    std::cout << "format upgrade: button ok, dialog ok, applied ok (" << upgradeChanges
+              << " changes), undo ok" << std::endl;
     return true;
 }
 

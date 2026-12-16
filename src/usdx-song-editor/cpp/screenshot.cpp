@@ -640,3 +640,31 @@ QString usdx_open_demo_properties(const QQmlApplicationEngine &engine) {
              values.value(QStringLiteral("TITLE")).toString())
         .arg(view.value(QStringLiteral("checks")).toArray().size());
 }
+
+QString usdx_open_demo_upgrade(const QQmlApplicationEngine &engine) {
+    if (usdx_open_demo_properties(engine).isEmpty()) {
+        return {};
+    }
+    QObject *const root = engine.rootObjects().first();
+    QObject *const page = root->property("propertiesPageItem").value<QObject *>();
+    QObject *const document = root->property("songDocument").value<QObject *>();
+    QObject *const dialog = page->findChild<QObject *>(QStringLiteral("upgradeDialog"));
+    if (dialog == nullptr) {
+        return {};
+    }
+    const QJsonObject upgrade =
+        QJsonDocument::fromJson(document->property("propertiesJson").toString().toUtf8())
+            .object()
+            .value(QStringLiteral("upgrade"))
+            .toObject();
+    if (!upgrade.value(QStringLiteral("possible")).toBool()) {
+        return {};
+    }
+    QMetaObject::invokeMethod(dialog, "open");
+    if (!dialog->property("visible").toBool()) {
+        return {};
+    }
+    return QStringLiteral("upgrade demo: %1 changes, diff of %2 lines")
+        .arg(upgrade.value(QStringLiteral("changes")).toArray().size())
+        .arg(upgrade.value(QStringLiteral("diff")).toArray().size());
+}

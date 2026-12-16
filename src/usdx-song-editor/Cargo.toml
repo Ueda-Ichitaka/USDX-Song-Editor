@@ -5,7 +5,7 @@
 
 [package]
 name = "usdx-song-editor"
-version = "0.9.4"
+version = "0.9.5"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

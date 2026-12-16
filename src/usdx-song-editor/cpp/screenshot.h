@@ -10,8 +10,8 @@
 // editor, the detected pitch, the line text editor, the repair page with
 // its shift #GAP mode,
 // tap-along, the export and
-// calibration dialogs, the Keyboard Shortcuts, the Settings and the Song
-// properties page).
+// calibration dialogs, the Keyboard Shortcuts, the Settings, the Song
+// properties page and its upgrade dialog).
 
 #pragma once
 
@@ -125,3 +125,9 @@ QString usdx_open_demo_settings(const QQmlApplicationEngine &engine);
 // it: "properties demo: <artist> - <title>, checks N" from the page's view.
 // Empty when the page does not open or shows no view.
 QString usdx_open_demo_properties(const QQmlApplicationEngine &engine);
+
+// Opens the Song properties page and its Upgrade to format 1.1.0 dialog
+// (UI_SPEC 5.6, task P8-01) and describes the plan: "upgrade demo: N
+// changes, diff of M lines". Empty when the dialog does not open or the
+// song has nothing to upgrade.
+QString usdx_open_demo_upgrade(const QQmlApplicationEngine &engine);

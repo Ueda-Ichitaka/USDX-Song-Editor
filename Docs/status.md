@@ -3,7 +3,7 @@
 Where the application stands, task by task. The work plan is `Plan/IMPLEMENTATION_PLAN.md`,
 the task checklist `Plan/PROGRESS.md`; this page translates them into user-visible terms.
 
-Version 0.9.4, development build (16 December 2026).
+Version 0.9.5, development build (16 December 2026).
 
 ## In the current build
 
@@ -37,6 +37,7 @@ Version 0.9.4, development build (16 December 2026).
 | Waveform combo: the waveform lane shows the playing track or a fixed one (for example the vocals while the mix plays), remembered | toolbar |
 | Detected pitch over the notes: the waveform track's pitch (pyin, cached) as a line folded to the notes' octaves, faded by confidence; "Detecting the pitch... N %" badge; one toolbar switch, remembered, also on the repair sheet | toolbar |
 | Song properties page (Kirigami Addons FormCard): Song, Timing and Media tags, one undo step per edit, #BPM with the keep-times question, #GAP set to the playhead, missing media files flagged, other tags kept; checks panel with the format check and the line health (click jumps to the line) and the On save facts | toolbar, main menu |
+| Upgrade to format 1.1.0: #VERSION, #AUDIO from #MP3, #ENCODING and #RELATIVE removed (relative beats made absolute), UTF-8 without BOM, LF, the closing E; a dialog with the change list and the line diff, one undo step; the page's Upgrade section lists the pending changes | song properties page |
 | Repair timing page: overview strip, anchor + stretch with preview (A pins a line start), block move/scale with snapping, one undo step per Apply | Ctrl+R |
 | Shift #GAP repair mode: the first note's true time moves the whole song (#GAP) or a range of lines chosen on the overview strip (whole beats) | repair page, A |
 | Tap-along page (line starts or syllables, 0.5x to 1x, latency correction) and the Measure tap latency dialog | T, repair page |
@@ -52,10 +53,6 @@ USDX Song Factory output round trip byte-identically.
 
 | Feature | Planned phase |
 |---|---|
-| Upgrade to format 1.1.0 (the dialog and the page's Upgrade section) | P8 |
 | Packaging (PKGBUILD), documentation polish | P8 |
 | Stronger timing analysis: vocal pitch track, offset signal, missing and merged lines | P7-12 to P7-16 |
 | Pinning an anchor by dragging a line onto the waveform (the anchor panel already names it) | open |
-
-Until the upgrade lands, the Song properties page's Upgrade button stays disabled ("Not
-available yet").

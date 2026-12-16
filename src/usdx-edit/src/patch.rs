@@ -5,8 +5,12 @@
 //! undo itself exactly. `apply` changes a document and fails cleanly (leaving
 //! the document unchanged) when the patch was built for another document
 //! state; `inverse` maps a patch to the patch that restores the previous
-//! state. It exists so the history stack can undo and redo without snapshots.
+//! state. Besides the row operations, a file operation swaps the file-level
+//! facts (encoding, BOM, the lines after E), so the format upgrade is one
+//! undoable step too. It exists so the history stack can undo and redo
+//! without snapshots.
 
+use usdx_format::bytes::{DecodedFileMeta, RawLine};
 use usdx_format::rows::{Document, Row, RowId};
 
 /// An error of the edit operations.
@@ -73,6 +77,14 @@ pub enum EditError {
     ShiftOverlaps(usize),
 }
 
+/// The file-level state of a document: the encoding facts the serializer
+/// writes back and the lines after the `E` row.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileState {
+    pub meta: DecodedFileMeta,
+    pub trailing: Vec<RawLine>,
+}
+
 /// One row operation. The ids and the carried rows refer to the document
 /// state the operation is applied to; a later operation of the same patch
 /// sees the state the earlier ones left.
@@ -95,6 +107,9 @@ pub enum RowOp {
         row: Row,
         after: Option<RowId>,
     },
+    /// Replaces the file-level state; `before` must be the state the
+    /// document carries, `after` the state it shall carry.
+    File { before: FileState, after: FileState },
 }
 
 /// A patch: the label shown in the undo and redo menus and the operations in
@@ -194,6 +209,15 @@ fn apply_op(op: &RowOp, doc: &mut Document) -> Result<(), EditError> {
             doc.rows.remove(index);
             renumber(doc);
         }
+        RowOp::File { before, after } => {
+            if doc.file != before.meta || doc.trailing != before.trailing {
+                return Err(EditError::StalePatch(
+                    "the file state changed since the patch was built",
+                ));
+            }
+            doc.file = after.meta;
+            doc.trailing = after.trailing.clone();
+        }
     }
     Ok(())
 }
@@ -221,6 +245,10 @@ fn inverse_op(op: &RowOp) -> RowOp {
         RowOp::Remove { id: _, row, after } => RowOp::Insert {
             after: *after,
             row: row.clone(),
+        },
+        RowOp::File { before, after } => RowOp::File {
+            before: after.clone(),
+            after: before.clone(),
         },
     }
 }

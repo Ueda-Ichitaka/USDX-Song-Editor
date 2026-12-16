@@ -6,9 +6,11 @@
 // missing from the song folder shows a warning under its field, and the
 // other header tags are listed as kept. The checks panel lists the
 // validator's issues and the unhealthy line runs (a click jumps to the
-// line in the editor) and what saving does. The page reads the document's
-// propertiesJson, which the document computes while the page is shown.
-// The Upgrade button stays disabled until the upgrade planner exists.
+// line in the editor), what saving does and what the format upgrade would
+// change. The Upgrade button opens the upgrade dialog (task P8-01); when
+// the upgrade is not possible it is disabled and its tooltip tells why.
+// The page reads the document's propertiesJson, which the document
+// computes while the page is shown.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -33,6 +35,8 @@ Kirigami.Page {
     readonly property var missing: page.view ? page.view.missing : []
     readonly property var checks: page.view ? page.view.checks : []
     readonly property var onSave: page.view ? page.view.onSave : null
+    readonly property var upgrade: page.view ? page.view.upgrade : null
+    readonly property var upgradeChanges: page.upgrade ? page.upgrade.changes : []
 
     objectName: "songPropertiesPage"
     title: qsTr("Song properties")
@@ -124,10 +128,11 @@ Kirigami.Page {
 
                     objectName: "upgradeButton"
                     anchors.fill: parent
-                    enabled: false
+                    enabled: page.upgrade !== null && page.upgrade.possible
                     icon.name: "go-up"
                     text: qsTr("Upgrade to format 1.1.0…")
                     display: QQC2.AbstractButton.TextBesideIcon
+                    onClicked: upgradeDialog.open()
                 }
 
                 HoverHandler {
@@ -135,8 +140,9 @@ Kirigami.Page {
                 }
 
                 QQC2.ToolTip {
-                    visible: upgradeHover.hovered
-                    text: qsTr("Not available yet")
+                    objectName: "upgradeToolTip"
+                    visible: upgradeHover.hovered && !upgradeButton.enabled && text.length > 0
+                    text: page.upgrade ? page.upgrade.blocked : ""
                 }
             }
 
@@ -151,11 +157,11 @@ Kirigami.Page {
         }
     }
 
-    // Esc returns to the editor while this page is on top and the tempo
-    // question is closed.
+    // Esc returns to the editor while this page is on top and neither the
+    // tempo question nor the upgrade dialog is open.
     Shortcut {
         sequence: "Esc"
-        enabled: page.visible && !bpmDialog.visible
+        enabled: page.visible && !bpmDialog.visible && !upgradeDialog.visible
         onActivated: page.shell && page.shell.showEditorPage()
     }
 
@@ -414,7 +420,8 @@ Kirigami.Page {
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
                             text: page.onSave
-                                  ? qsTr("%1, %2, %3 (as read)").arg(page.onSave.encoding)
+                                  ? (page.onSave.asRead ? qsTr("%1, %2, %3 (as read)") : qsTr("%1, %2, %3 (upgraded)"))
+                                        .arg(page.onSave.encoding)
                                         .arg(page.onSave.bom ? qsTr("with BOM") : qsTr("no BOM"))
                                         .arg(page.onSave.lineEnding)
                                   : ""
@@ -435,9 +442,35 @@ Kirigami.Page {
                                   : ""
                         }
                     }
+
+                    SectionLabel {
+                        Layout.topMargin: Kirigami.Units.smallSpacing
+                        text: qsTr("Upgrade")
+                    }
+
+                    // The changes the upgrade would make, or why there is
+                    // nothing to list.
+                    QQC2.Label {
+                        objectName: "upgradeSection"
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        textFormat: page.upgradeChanges.length > 0 ? Text.RichText : Text.PlainText
+                        text: page.upgradeChanges.length > 0
+                              ? upgradeDialog.changeList()
+                              : (page.upgrade ? page.upgrade.summary : "")
+                    }
                 }
             }
         }
+    }
+
+    // The format upgrade's dialog (UI_SPEC 5.6).
+    Usdx.UpgradeDialog {
+        id: upgradeDialog
+
+        objectName: "upgradeDialog"
+        document: page.document
+        upgrade: page.upgrade
     }
 
     // The tempo question of a #BPM change (UI_SPEC 4.9).

@@ -44,7 +44,16 @@ songs only as copies; never write to the user's files.
   and the checks panel (validator + line health); the Upgrade button stays disabled until
   P8-01 (PROGRESS P8-02). Version 0.9.4. Kirigami Addons is a new runtime dependency; the
   self-test ignores ki18n's one KI18nContext warning.
-- Last full `scripts/dev.sh check`: green, 911 passed, 0 failed, 10 ignored (2026-12-16).
+- P8-01 (2026-12-16): the format upgrade (`usdx-edit/src/upgrade.rs`, new dependency
+  `similar` 3.3.0), the Upgrade dialog (`qml/UpgradeDialog.qml`) and the properties page's
+  Upgrade button and UPGRADE section (PROGRESS P8-01). The file-level part (encoding, BOM,
+  lines after E) is `RowOp::File` in the same patch, so one undo step reverts everything.
+  Version 0.9.5.
+- Last full `scripts/dev.sh check`: green, 931 passed, 0 failed, 11 ignored (2026-12-16).
+- `scripts/dev.sh corpus` fails at its first step since 2026-12-16: the Factory folders now
+  hold 87 song files and `usdx-format/tests/corpus.rs` wants at least 136 (the folders
+  changed outside this repo; not fixed, a question for the user). The upgrade corpus check
+  passes on the 87 songs and on the 53 of `karaoke-dashboard/songs-sample`.
 - Last full corpus sweep: 133 of 136, the 3 failures fixed and re-run with 10 more songs
   (PROGRESS P7-08).
 - `cargo` is not on the shell PATH: use `~/.cargo/bin/cargo fmt --all`; everything else runs
@@ -57,7 +66,8 @@ songs only as copies; never write to the user's files.
   is gone, rebuild the copies from the three corpus folders.
 - Demo states (UI_SPEC 8.1) in `scripts/ui-shots.sh`: start-screen, editor, line-text,
   repair-anchor, repair-block, tap-along, export-anchors, latency-calibration,
-  song-properties and the three audio states.
+  song-properties, upgrade (opens `karaoke-dashboard/songs-sample/Aqua - Barbie
+  Girl/BarbieGirl-484.txt`) and the three audio states.
 
 ### Uncommitted files (last commit `52f814a repair song pages`)
 
@@ -87,8 +97,7 @@ tests, PROGRESS and this file.
   gone).
 - **Phase 7b (P7-11 to P7-16)** offset and missing-line detection from a vocal pitch track,
   drafted 2026-11-18 in the plan; deferred by the user (2026-11-18), questions at gate G-09.
-- **P8-01** upgrade planner, then the Upgrade dialog and the properties page's UPGRADE
-  section and Upgrade button (UI_SPEC 4.9, 5.6); **P8-04, P8-05** packaging, docs.
+- **P8-01** done (2026-12-16). **P8-04, P8-05** packaging, docs.
 
 User decisions that bind the repair UI: the controllers are standalone structs taking
 `&mut LoadedSong`; the Repair QObject's mode enum reads anchor/block/tap verbatim with the

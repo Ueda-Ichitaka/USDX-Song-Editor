@@ -14,7 +14,8 @@
 //! status on stdout, and the audio states refuse to run without a song. The
 //! pitch states (round R-13) show the detected pitch over the notes, the
 //! detecting badge at 42 % and the curve of the mix; the song-properties
-//! state (task P8-02) shows the Song properties page of the song.
+//! state (task P8-02) shows the Song properties page of the song; the
+//! upgrade state (task P8-01) shows the upgrade dialog over it.
 
 use cxx_qt_lib::QString;
 use std::fs;
@@ -447,6 +448,22 @@ fn the_song_properties_state_shows_the_page_of_the_song() {
         "got: {stdout}"
     );
     let (status, _stdout, written) = audio_state_run("song-properties", None);
+    assert!(!status.success() && !written, "it needs --song");
+}
+
+#[test]
+fn the_upgrade_state_shows_the_upgrade_dialog() {
+    // Task P8-01: the Upgrade to format 1.1.0 dialog over the Song
+    // properties page. The unversioned fixture without #AUDIO plans two
+    // changes; the state needs a song.
+    let (_dir, song) = audio_fixture(true);
+    let (status, stdout, written) = audio_state_run("upgrade", Some(&song));
+    assert!(status.success() && written, "the run failed:\n{stdout}");
+    assert!(
+        stdout.contains("upgrade demo: 2 changes, diff of "),
+        "got: {stdout}"
+    );
+    let (status, _stdout, written) = audio_state_run("upgrade", None);
     assert!(!status.success() && !written, "it needs --song");
 }
 

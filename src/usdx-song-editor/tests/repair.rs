@@ -22,7 +22,7 @@ use usdx_format::bytes::decode;
 use usdx_format::rows::{Document, RowKind, classify};
 use usdx_format::song::Song;
 use usdx_song_editor::bridge::repair::block_state;
-use usdx_song_editor::controller::editor::LoadedSong;
+use usdx_song_editor::controller::editor::{DiskFormat, LoadedSong};
 use usdx_song_editor::controller::fingerprint::FileFingerprint;
 use usdx_song_editor::controller::repair::{RepairController, RepairMode};
 use usdx_song_editor::controller::tap::TapMode;
@@ -89,6 +89,7 @@ fn loaded_song() -> (TempDir, LoadedSong) {
     let loaded = LoadedSong {
         path,
         fingerprint: FileFingerprint::new(bytes.len() as u64, None, &bytes),
+        disk_format: DiskFormat::of(&doc),
         document: doc,
         song,
         history: usdx_edit::history::History::new(),

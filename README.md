@@ -6,7 +6,7 @@ Deluxe sings, shows every lyric line with its notes, and lets you change pitch, 
 type and text with the mouse while listening at the exact spot.
 
 - Application id: `io.github.ueda_ichitaka.UsdxSongEditor`
-- Version: 0.9.4 (development)
+- Version: 0.9.5 (development)
 - Platform: Linux, built for KDE Plasma / Arch Linux
 - License: MIT
 
@@ -49,6 +49,9 @@ application works standalone, with no Factory, container or network needed.
 - A Song properties page for the header tags (title, artist, tempo with or without
   keeping the note times, #GAP, media files), with the format checks and the racing lines
   listed beside it; every edit is one undo step.
+- Upgrade to format 1.1.0: sets #VERSION, adds #AUDIO, converts relative beats, the
+  encoding (UTF-8) and the line endings (LF), shown as a change list and a line diff
+  first and applied as one undo step.
 - A Settings page for playback, tap-along and the timing health thresholds; every change
   applies and is saved at once.
 - Guarded workflows: unsaved changes are never lost without being asked, a file that
@@ -148,6 +151,14 @@ and what saving does beside them.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="Docs/screenshots/song-properties-dark.png">
   <img alt="The Song properties page with the Song and Timing cards and the checks panel" src="Docs/screenshots/song-properties-light.png">
+</picture>
+
+**Upgrade to format 1.1.0**: the planned changes and the line diff before anything
+changes.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="Docs/screenshots/upgrade-dark.png">
+  <img alt="The Upgrade to format 1.1.0 dialog with the change list and the line diff" src="Docs/screenshots/upgrade-light.png">
 </picture>
 
 **Start screen**

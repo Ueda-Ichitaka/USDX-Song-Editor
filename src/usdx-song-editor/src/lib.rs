@@ -217,7 +217,7 @@ fn copy_song_with_audio(
 
 /// The demo states the harness knows (UI_SPEC 8.1); later tasks add theirs.
 #[cfg(debug_assertions)]
-const DEMO_STATES: [&str; 20] = [
+const DEMO_STATES: [&str; 21] = [
     "start-screen",
     "shortcuts",
     "settings",
@@ -235,6 +235,7 @@ const DEMO_STATES: [&str; 20] = [
     "export-anchors",
     "latency-calibration",
     "song-properties",
+    "upgrade",
     "audio-states-missing",
     "audio-states-loading",
     "audio-states-no-vocals",
@@ -265,7 +266,8 @@ fn check_demo_state(state: &str, has_song: bool) -> Result<(), String> {
         || state == "tap-along"
         || state == "export-anchors"
         || state == "latency-calibration"
-        || state == "song-properties")
+        || state == "song-properties"
+        || state == "upgrade")
         && !has_song
     {
         return Err(format!("the demo state \"{state}\" needs --song"));
@@ -400,6 +402,17 @@ fn apply_demo_state(
         let summary = bridge::screenshot::usdx_open_demo_properties(engine).to_string();
         if summary.is_empty() {
             return Err(String::from("the song properties page could not be opened"));
+        }
+        println!("{summary}");
+    }
+    if state == "upgrade" {
+        // UI_SPEC 5.6: the upgrade dialog over the Song properties page
+        // (task P8-01).
+        let summary = bridge::screenshot::usdx_open_demo_upgrade(engine).to_string();
+        if summary.is_empty() {
+            return Err(String::from(
+                "the upgrade dialog could not be opened: the song has nothing to upgrade",
+            ));
         }
         println!("{summary}");
     }

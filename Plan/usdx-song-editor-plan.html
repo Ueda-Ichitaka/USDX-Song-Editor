@@ -999,7 +999,7 @@ html.shot .win { box-shadow: none; }
     <div class="stage">
       <div class="win">
         <div class="tbar"><span class="appicon"></span><span class="ttl">Song properties - Realize The Real Lies · USDX Song Editor</span><span class="dots"><i></i><i></i><i></i></span></div>
-        <div class="tools"><span class="btn" data-ico="back">Editor</span><span class="grow"></span><span class="btn dis" data-ico="up" title="Not available yet">Upgrade to format 1.1.0…</span><span class="btn dis" data-ico="save">Save</span></div>
+        <div class="tools"><span class="btn" data-ico="back">Editor</span><span class="grow"></span><span class="btn" data-ico="up">Upgrade to format 1.1.0…</span><span class="btn dis" data-ico="save">Save</span></div>
         <div style="display:grid;grid-template-columns:1fr 380px;height:727px">
           <div class="fc-col">
             <div class="fc-head">Song</div>
@@ -1040,6 +1040,8 @@ html.shot .win { box-shadow: none; }
               <span class="r">Encoding</span><span class="lbl">UTF-8, no BOM, LF (as read)</span>
               <span class="r">Changed rows</span><span class="lbl">0 of 381 file lines</span>
             </div>
+            <div class="sectionlabel">Upgrade</div>
+            <ul style="font-size:12.5px;padding-left:18px;margin:0"><li>Add the line break after E</li></ul>
           </div>
         </div>
       </div>
@@ -1048,7 +1050,7 @@ html.shot .win { box-shadow: none; }
       <div><b class="tag">A</b><span>Kirigami Addons FormCard groups (Song, Timing, Media) for the tags people actually edit, the label above each field. Every other header line is kept untouched and in its original order. The form scrolls; the window shows Song, Timing and the start of Media.</span></div>
       <div><b class="tag">B</b><span>A media field whose file is missing from the song folder shows the card's own warning line under the field: "File not found in the song folder".</span></div>
       <div><b class="tag">C</b><span>The checks reuse the categories from the karaoke-dashboard's integrity check, so both tools report the same problems, plus the line health warnings of the lines pane. A click on an issue with a line jumps to that line in the editor.</span></div>
-      <div><b class="tag">D</b><span>"Upgrade" stays disabled ("Not available yet") until the upgrade planner is built; the Upgrade section of the checks panel arrives with it.</span></div>
+      <div><b class="tag">D</b><span>"Upgrade" opens the upgrade dialog; it is disabled with the tooltip "Nothing to upgrade" when the plan is empty. The Upgrade section lists what the upgrade would change, or "Nothing to upgrade: format 1.2.0, UTF-8 without BOM, LF line endings, ends with E."</span></div>
     </div>
   </div>
 

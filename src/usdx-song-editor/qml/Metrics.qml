@@ -98,6 +98,9 @@ QtObject {
     // The Export anchors dialog (UI_SPEC 5.5): its preferred width.
     property real exportDialogWidth: 640
 
+    // The Upgrade to format 1.1.0 dialog (UI_SPEC 5.6): its preferred width.
+    property real upgradeDialogWidth: 640
+
     // The inline syllable field over a lyric label (user decision
     // 2026-11-15): at least as wide as the inspector's Text field.
     property real inlineSyllableMinimumWidth: 90

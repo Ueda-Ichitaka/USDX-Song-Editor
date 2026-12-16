@@ -5,7 +5,7 @@ part of the current development build yet (see `Docs/status.md` for the exact li
 Everything described here follows the binding specification in `Plan/UI_SPEC.md`.
 
 - Application: USDX Song Editor (`io.github.ueda_ichitaka.UsdxSongEditor`)
-- Version this manual describes: 0.9.4
+- Version this manual describes: 0.9.5
 
 ## Contents
 
@@ -280,8 +280,30 @@ overlapping notes, phrase ends inside notes and more) and the lines whose timing
 suspicious or racing (section 5.1), as information, warning or error messages; a message
 that names a line jumps to that line in the editor when clicked. **On save** tells what
 saving does: the backup file written once per session, the encoding, BOM and line endings
-the file keeps, and how many file lines are changed. The **Upgrade to format 1.1.0...**
-button stays disabled ("Not available yet") until the format upgrade is built.
+the file keeps (marked "as read", or "upgraded" after an upgrade), and how many file lines
+are changed. **Upgrade** lists what the format upgrade would change, or says there is
+nothing to upgrade.
+
+#### Upgrade to format 1.1.0
+
+**Upgrade to format 1.1.0...** in the page's toolbar opens a dialog that describes the file
+(for example "An unversioned song, Windows-1252, CRLF line endings."), lists the planned
+changes and shows them as a line diff: added lines start with `+` (green), removed lines
+with `-` (red), and long unchanged stretches are collapsed. The upgrade:
+
+- sets #VERSION to 1.1.0 when the song has no version or an older 1.0 one; a song that
+  already says 1.1.0 or higher (UltraSinger writes 1.2.0) keeps its version;
+- adds #AUDIO with the value of #MP3 when #AUDIO is missing (#MP3 stays);
+- removes #ENCODING and #RELATIVE; a song in relative mode is converted to absolute beats
+  first, after which its notes can be edited;
+- converts the text to UTF-8 without BOM and the line endings to LF;
+- makes the file end with an `E` line followed by a line break; empty lines after the `E`
+  are removed, lines with text after it are kept.
+
+**Upgrade** applies all of it as one undo step; nothing is written until you save, and Undo
+reverts the upgrade, the encoding and the line endings included. The button is disabled
+with the tooltip "Nothing to upgrade" when there is nothing left to change, and for a song
+of another format version or a read-only song.
 
 ## 5. Repair timing
 

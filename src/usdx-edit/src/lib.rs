@@ -24,6 +24,7 @@ pub mod patch;
 pub mod retime;
 pub mod tap;
 pub mod text;
+pub mod upgrade;
 
 pub use history::History;
 pub use patch::{EditError, Patch, RowOp};

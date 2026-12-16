@@ -4,10 +4,15 @@
 //! document untouched, that every patch's inverse restores the original
 //! document (including dirty flags and raw text), and the apply/inverse
 //! identity proptest over generated documents and generated valid patches.
+//! The file operation (task P8-01) swaps the encoding facts and the lines
+//! after E and inverts exactly.
 
 use proptest::prelude::*;
+use usdx_edit::patch::FileState;
 use usdx_edit::{EditError, Patch, RowOp};
-use usdx_format::bytes::{RawLine, Terminator, decode};
+use usdx_format::bytes::{
+    DecodedFileMeta, EncodingSource, RawLine, Terminator, TextEncoding, decode,
+};
 use usdx_format::rows::{Document, NoteRow, NoteType, Row, RowId, RowKind, classify};
 
 /// doc classifies a decoded text.
@@ -566,4 +571,68 @@ proptest! {
             .unwrap_or_else(|error| panic!("the inverse does not apply: {error}"));
         prop_assert_eq!(copy, doc);
     }
+}
+
+// ---- File (task P8-01) ----
+
+/// file_state reads the file-level state of a document.
+fn file_state(doc: &Document) -> FileState {
+    FileState {
+        meta: doc.file,
+        trailing: doc.trailing.clone(),
+    }
+}
+
+/// utf8_lf is the upgraded file state: UTF-8 without BOM, no lines after E.
+fn utf8_lf() -> FileState {
+    FileState {
+        meta: DecodedFileMeta {
+            bom: false,
+            encoding: TextEncoding::Utf8,
+            encoding_source: EncodingSource::Valid,
+        },
+        trailing: Vec::new(),
+    }
+}
+
+#[test]
+fn a_file_operation_sets_the_encoding_facts_and_the_lines_after_e() {
+    let original = doc("\u{feff}#TITLE:a\nE\n\nnotes\n");
+    assert!(original.file.bom);
+    assert_eq!(original.trailing.len(), 2);
+    let patch = Patch {
+        label: String::from("Upgrade"),
+        ops: vec![RowOp::File {
+            before: file_state(&original),
+            after: utf8_lf(),
+        }],
+    };
+    let changed = applied(&patch, &original);
+    assert_eq!(file_state(&changed), utf8_lf());
+    assert_eq!(changed.rows, original.rows);
+    assert_eq!(restored(&patch, &original), original);
+}
+
+#[test]
+fn a_file_operation_for_another_state_fails_cleanly() {
+    let original = doc("#TITLE:a\nE\n");
+    let patch = Patch {
+        label: String::from("Upgrade"),
+        ops: vec![RowOp::File {
+            before: FileState {
+                meta: DecodedFileMeta {
+                    bom: true,
+                    ..original.file
+                },
+                trailing: Vec::new(),
+            },
+            after: utf8_lf(),
+        }],
+    };
+    let mut copy = original.clone();
+    assert!(matches!(
+        patch.apply(&mut copy),
+        Err(EditError::StalePatch(_))
+    ));
+    assert_eq!(copy, original);
 }

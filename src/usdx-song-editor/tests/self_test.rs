@@ -13,7 +13,8 @@
 //! here, the drag guides) and the main menu drawer. With audio it checks
 //! Shift+P, the repair page's A and the main menu's Export Anchors (round
 //! R-09), and the Song properties page (task P8-02: open, edit, undo, the
-//! tempo question, the checks, Esc).
+//! tempo question, the checks, Esc) with its format upgrade (task P8-01:
+//! the dialog, one undo step).
 
 use std::process::Command;
 
@@ -471,7 +472,7 @@ fn self_test_opens_the_settings_page_and_follows_the_playhead() {
     // the page's switch show one value, and while it is on the sheet
     // scrolls with the playhead at an unchanged zoom. A 60 s tone with lines
     // spread over it leaves the view room to scroll. The same run checks the
-    // Song properties page (task P8-02).
+    // Song properties page (task P8-02) and its format upgrade (task P8-01).
     let dir = tempfile::tempdir().expect("the temporary directory is created");
     let cache = tempfile::tempdir().expect("the temporary cache is created");
     usdx_audio::testmedia::tone_opus_repeated(&dir.path().join("tone.opus"), 12)
@@ -513,6 +514,10 @@ fn self_test_opens_the_settings_page_and_follows_the_playhead() {
             "song properties: button ok, form ok, edit ok, undo ok, tempo question ok, checks ok ("
         ),
         "the Song properties page must be checked, got: {stdout}\n{stderr}"
+    );
+    assert!(
+        stdout.contains("format upgrade: button ok, dialog ok, applied ok (2 changes), undo ok"),
+        "the format upgrade must be checked, got: {stdout}\n{stderr}"
     );
 }
 

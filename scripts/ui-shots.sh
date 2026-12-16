@@ -35,18 +35,22 @@ readonly SIZE="1280x800"
 
 # The demo states that exist so far; the task that builds a screen adds its
 # state here (UI_SPEC 8.1).
-readonly STATES=("start-screen" "shortcuts" "settings" "editor" "pitch" "pitch-detecting" "pitch-mix" "line-text" "repair-anchor" "repair-block" "gap-shift-start" "gap-shift" "gap-shift-range" "tap-along" "export-anchors" "latency-calibration" "song-properties" "audio-states-missing" "audio-states-loading" "audio-states-no-vocals")
+readonly STATES=("start-screen" "shortcuts" "settings" "editor" "pitch" "pitch-detecting" "pitch-mix" "line-text" "repair-anchor" "repair-block" "gap-shift-start" "gap-shift" "gap-shift-range" "tap-along" "export-anchors" "latency-calibration" "song-properties" "upgrade" "audio-states-missing" "audio-states-loading" "audio-states-no-vocals")
 
 # The reference songs of the audio states (user decisions recorded in
 # Plan/PROGRESS.md, task P4-04).
 readonly REALIZE_SONG="/home/ueda/workspace/karaoke-dashboard/songs-sample/aequitaS - Realize The Real Lies/aequitaS - Realize The Real Lies.txt"
 readonly NO_VOCALS_SONG="/home/ueda/workspace/USDX-Song-Factory/stack/output/new/Laserkraft 3D - Nein Mann/song.txt"
+# The upgrade state needs a song with changes: unversioned, CRLF endings,
+# #RELATIVE:No and no #AUDIO, like the UI_SPEC 5.6 mockup's example.
+readonly UPGRADE_SONG="/home/ueda/workspace/karaoke-dashboard/songs-sample/Aqua - Barbie Girl/BarbieGirl-484.txt"
 
 # song_for prints the song a demo state opens, empty for states without one.
 song_for() {
   case "$1" in
     editor|pitch|pitch-detecting|pitch-mix|line-text|repair-anchor|repair-block|gap-shift-start|gap-shift|gap-shift-range|tap-along|export-anchors|latency-calibration|song-properties|audio-states-missing|audio-states-loading) echo "$REALIZE_SONG" ;;
     audio-states-no-vocals) echo "$NO_VOCALS_SONG" ;;
+    upgrade) echo "$UPGRADE_SONG" ;;
     *) echo "" ;;
   esac
 }

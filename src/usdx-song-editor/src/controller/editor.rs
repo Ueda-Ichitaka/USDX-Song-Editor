@@ -9,7 +9,9 @@
 //! voices from 1, so moving past the last line of one voice continues into
 //! the next voice - and clamps at both ends. While the whole song plays, the
 //! playback follow moves the current line to the line being sung within the
-//! current voice (`line_at_ms`, `follow_playback`).
+//! current voice (`line_at_ms`, `follow_playback`). The loaded song keeps
+//! the format facts of the file on disk (`DiskFormat`), which the "On save"
+//! section compares with the document after a format upgrade.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -17,10 +19,10 @@ use std::path::{Path, PathBuf};
 
 use usdx_edit::History;
 use usdx_edit::changes::ChangeLog;
-use usdx_format::bytes::decode;
+use usdx_format::bytes::{Terminator, TextEncoding, decode};
 use usdx_format::headers::Version;
 use usdx_format::rows::{Document, RowId, classify};
-use usdx_format::serialize::serialize;
+use usdx_format::serialize::{dominant_terminator, serialize};
 use usdx_format::song::{Line, Song};
 
 use crate::controller::fingerprint::FileFingerprint;
@@ -29,6 +31,26 @@ use crate::controller::fingerprint::FileFingerprint;
 /// 0.3 s, the same padding the Play line button uses); the settings'
 /// "Time added before and after a played line" replaces it.
 pub const PLAY_PADDING_MS: f64 = 300.0;
+
+/// The format facts of a song file: encoding, BOM and the dominant line
+/// ending.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DiskFormat {
+    pub encoding: TextEncoding,
+    pub bom: bool,
+    pub ending: Terminator,
+}
+
+impl DiskFormat {
+    /// of reads the format facts the document writes.
+    pub fn of(doc: &Document) -> DiskFormat {
+        DiskFormat {
+            encoding: doc.file.encoding,
+            bom: doc.file.bom,
+            ending: dominant_terminator(doc),
+        }
+    }
+}
 
 /// The song a session has loaded: the document, its views, the undo history
 /// and the file facts the save service needs.
@@ -44,6 +66,8 @@ pub struct LoadedSong {
     /// The song loads read-only when the format version is not editable or
     /// the serializer self-check fails.
     pub read_only: bool,
+    /// The format facts of the file as read or last saved.
+    pub disk_format: DiskFormat,
 }
 
 /// The state of one editing session.
@@ -125,6 +149,7 @@ impl EditorController {
             &bytes,
         );
         let changes = ChangeLog::snapshot(&document, &song);
+        let disk_format = DiskFormat::of(&document);
         self.loaded = Some(LoadedSong {
             path: path.to_owned(),
             fingerprint,
@@ -133,6 +158,7 @@ impl EditorController {
             history: History::new(),
             changes,
             read_only,
+            disk_format,
         });
         self.current_line = 0;
         self.selection.clear();

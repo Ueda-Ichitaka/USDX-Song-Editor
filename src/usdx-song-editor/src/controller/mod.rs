@@ -13,7 +13,8 @@
 //! controller (anchor, block and tap mode with preview, apply, cancel
 //! and the anchors export), the tap-along session controller and the
 //! detected pitch overlay (the curve folded to the notes, its detection
-//! state) and the song properties page (form values, checks, header edits).
+//! state), the song properties page (form values, checks, header edits) and
+//! the format upgrade (its view for the page and the dialog, the upgrade).
 
 pub mod calibration;
 pub mod editing;
@@ -34,6 +35,7 @@ pub mod sheet;
 pub mod shell;
 pub mod song_end;
 pub mod tap;
+pub mod upgrade;
 pub mod view;
 pub mod viewport;
 pub mod waveform;

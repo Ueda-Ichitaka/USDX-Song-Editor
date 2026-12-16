@@ -100,6 +100,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "bstr"
+version = "1.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a680398c10c7bc0488067c4612226ea905a85f607134b69f3068d505d58c4214"
+dependencies = [
+ "memchr",
+ "serde_core",
+]
+
+[[package]]
 name = "bytemuck"
 version = "1.25.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -927,7 +937,7 @@ checksum = "b67d3d2e287e4b86c10b3f3b641033d1f89b74bdb39d05f34952e2b9a6fe21cd"
 dependencies = [
  "console",
  "once_cell",
- "similar",
+ "similar 2.7.0",
  "tempfile",
 ]
 
@@ -1678,6 +1688,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bbbb5d9659141646ae647b42fe094daf6c6192d1620870b449d9557f748b2daa"
 
 [[package]]
+name = "similar"
+version = "3.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2bfe70f49889649adf3570fc2c89c7c8a858f05539d5b5befe3707c66483f24e"
+dependencies = [
+ "bstr",
+]
+
+[[package]]
 name = "slab"
 version = "0.4.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1940,7 +1959,7 @@ checksum = "ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557"
 
 [[package]]
 name = "usdx-audio"
-version = "0.9.4"
+version = "0.9.5"
 dependencies = [
  "dirs",
  "gstreamer",
@@ -1953,9 +1972,10 @@ dependencies = [
 
 [[package]]
 name = "usdx-edit"
-version = "0.9.4"
+version = "0.9.5"
 dependencies = [
  "proptest",
+ "similar 3.3.0",
  "thiserror 2.0.21",
  "usdx-audio",
  "usdx-format",
@@ -1963,7 +1983,7 @@ dependencies = [
 
 [[package]]
 name = "usdx-format"
-version = "0.9.4"
+version = "0.9.5"
 dependencies = [
  "chardetng",
  "encoding_rs",
@@ -1975,7 +1995,7 @@ dependencies = [
 
 [[package]]
 name = "usdx-song-editor"
-version = "0.9.4"
+version = "0.9.5"
 dependencies = [
  "cxx",
  "cxx-qt",

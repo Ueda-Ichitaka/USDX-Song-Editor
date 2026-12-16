@@ -34,7 +34,7 @@ use usdx_song_editor::bridge::repair::{
     shortened_notes, tap_lines, utc_date,
 };
 use usdx_song_editor::controller::EditorController;
-use usdx_song_editor::controller::editor::LoadedSong;
+use usdx_song_editor::controller::editor::{DiskFormat, LoadedSong};
 use usdx_song_editor::controller::fingerprint::FileFingerprint;
 use usdx_song_editor::controller::repair::{RepairController, RepairMode};
 
@@ -404,6 +404,7 @@ fn loaded_song() -> (TempDir, LoadedSong) {
     let loaded = LoadedSong {
         path,
         fingerprint: FileFingerprint::new(bytes.len() as u64, None, &bytes),
+        disk_format: DiskFormat::of(&doc),
         document: doc,
         song,
         history: usdx_edit::history::History::new(),

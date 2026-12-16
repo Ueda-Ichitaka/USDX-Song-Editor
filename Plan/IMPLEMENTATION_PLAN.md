@@ -218,7 +218,7 @@ Kirigami `ApplicationWindow`, `GlobalDrawer`, `ContextDrawer`, `Page`, `Scrollab
 | serde | 1.0.229 | app (settings) |
 | toml | 1.2.1 | app (settings) |
 | dirs | 7.0.0 | app (config and cache directories) |
-| similar | 3.2.1 | usdx-edit (upgrade diff) |
+| similar | 3.3.0 (3.2.1 planned; 3.3.0 was the latest release when P8-01 added it) | usdx-edit (upgrade diff) |
 | log / env_logger | 0.4.35 / 0.11.11 | all / app |
 | proptest (dev) | 1.12.0 | tests |
 | insta (dev) | 1.49.0 | tests |
@@ -734,7 +734,10 @@ shows. Rules:
 - `#RELATIVE:no` is removed. `#RELATIVE:yes` is converted to absolute beats first (gate G-01).
 - `#BPM`/`#GAP` with a decimal comma stay valid in v1 and are not changed.
 - The upgrade is one undoable patch plus file-level changes (encoding, BOM, endings) that apply
-  on the next save; the properties page shows them as pending.
+  on the next save; the properties page shows them as pending. As built (task P8-01, user
+  decision 2026-12-16): the file-level changes are a file operation of the same patch
+  (`RowOp::File`), so one undo step reverts all of it; empty lines after `E` are removed,
+  lines with text after it are kept.
 
 ---
 

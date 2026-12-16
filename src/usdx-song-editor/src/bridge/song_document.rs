@@ -25,7 +25,8 @@
 //! the #VOCALS track's vocal activity (refreshHealth re-reads it). The
 //! Song properties page (P8-02) reads propertiesJson while it is shown and
 //! edits the header tags through setSongTag, changeBpm and
-//! setGapToPlayhead.
+//! setGapToPlayhead; upgradeSong applies the format upgrade the JSON
+//! describes as one undo step (P8-01).
 
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -1015,6 +1016,12 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "setGapToPlayhead"]
         fn set_gap_to_playhead(self: Pin<&mut SongDocument>, ms: f64) -> bool;
+
+        /// Upgrade the song to format 1.1.0 as one undo step. False when
+        /// refused or when there is nothing to upgrade.
+        #[qinvokable]
+        #[cxx_name = "upgradeSong"]
+        fn upgrade_song(self: Pin<&mut SongDocument>) -> bool;
     }
 
     extern "RustQt" {
@@ -3677,6 +3684,17 @@ impl qobject::SongDocument {
         }
         let result = self.as_mut().rust_mut().controller.set_gap_to_ms(ms);
         self.as_mut().finish_property_edit(result)
+    }
+
+    /// upgrade_song applies the format upgrade.
+    pub fn upgrade_song(mut self: Pin<&mut Self>) -> bool {
+        if !self.as_mut().edit_allowed() {
+            return false;
+        }
+        match self.as_mut().rust_mut().controller.upgrade_song() {
+            Ok(changed) => changed && self.as_mut().finish_edit(Ok(())),
+            Err(error) => self.as_mut().finish_edit(Err(error)),
+        }
     }
 
     /// rebuild_recents_if_stale rebuilds the recent songs model when the

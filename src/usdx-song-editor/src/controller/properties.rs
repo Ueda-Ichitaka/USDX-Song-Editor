@@ -6,7 +6,9 @@
 //! one beat, the other header tags (kept as they are), the checks list (the
 //! validator's issues, a row issue prefixed with its line, then one entry per
 //! run of unhealthy lines of the line health) and the facts of the "On save"
-//! section (backup name, encoding, BOM, line ending, changed rows). The
+//! section (backup name, encoding, BOM, line ending, whether these are the
+//! ones read from disk, changed rows), and the format upgrade's view for the
+//! UPGRADE section and the upgrade dialog (controller/upgrade.rs). The
 //! edits set or remove one tag as one undo step, check the number tags,
 //! change the tempo with or without keeping the note times and set #GAP to
 //! the playhead. It exists so the page stays a thin view over testable Rust.
@@ -14,16 +16,17 @@
 use std::fs;
 use std::path::Path;
 
+use usdx_edit::upgrade::{encoding_name, terminator_name};
 use usdx_edit::{EditError, header_ops};
-use usdx_format::bytes::{Terminator, TextEncoding};
 use usdx_format::headers::parse_decimal;
 use usdx_format::rows::{RowId, RowKind};
 use usdx_format::serialize::dominant_terminator;
 use usdx_format::validate::{Severity, validate};
 
-use crate::controller::editor::{EditorController, LoadedSong};
+use crate::controller::editor::{DiskFormat, EditorController, LoadedSong};
 use crate::controller::line_health::LineMark;
 use crate::controller::line_text::json_string;
+use crate::controller::upgrade::{UpgradeView, upgrade_json, upgrade_view};
 
 /// The tags of the form in the page's order: Song, Timing, Media.
 pub const FORM_TAGS: [&str; 12] = [
@@ -77,12 +80,15 @@ pub struct Check {
 
 /// The facts of the "On save" section: the save writes the file back in its
 /// own encoding, BOM and line endings, after a backup once per session.
+/// `as_read` tells whether these are the facts of the file on disk; a
+/// format upgrade changes them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct OnSave {
     pub backup: String,
     pub encoding: String,
     pub bom: bool,
     pub line_ending: String,
+    pub as_read: bool,
     pub changed_rows: usize,
     pub file_lines: usize,
 }
@@ -100,6 +106,7 @@ pub struct PropertiesView {
     pub other_tags: Vec<String>,
     pub checks: Vec<Check>,
     pub on_save: OnSave,
+    pub upgrade: UpgradeView,
 }
 
 /// properties_view builds the page's view of the loaded song; `marks` is the
@@ -141,6 +148,7 @@ pub fn properties_view(loaded: &LoadedSong, marks: &[LineMark]) -> PropertiesVie
         other_tags,
         checks,
         on_save: on_save(loaded),
+        upgrade: upgrade_view(loaded),
     }
 }
 
@@ -239,21 +247,12 @@ fn on_save(loaded: &LoadedSong) -> OnSave {
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default();
     backup.push_str(".bak");
-    let encoding = match doc.file.encoding {
-        TextEncoding::Utf8 => "UTF-8",
-        TextEncoding::Windows1252 => "Windows-1252",
-        TextEncoding::Windows1250 => "Windows-1250",
-    };
-    let line_ending = match dominant_terminator(doc) {
-        Terminator::CrLf => "CRLF",
-        Terminator::Cr => "CR",
-        Terminator::Lf | Terminator::None => "LF",
-    };
     OnSave {
         backup,
-        encoding: encoding.to_owned(),
+        encoding: encoding_name(doc.file.encoding).to_owned(),
         bom: doc.file.bom,
-        line_ending: line_ending.to_owned(),
+        line_ending: terminator_name(dominant_terminator(doc)).to_owned(),
+        as_read: DiskFormat::of(doc) == loaded.disk_format,
         changed_rows: doc.rows.iter().filter(|row| row.dirty).count(),
         file_lines: doc.rows.len() + doc.trailing.len(),
     }
@@ -261,8 +260,9 @@ fn on_save(loaded: &LoadedSong) -> OnSave {
 
 /// properties_json writes the view as the JSON object the page reads:
 /// values (tag to value), missing, beatMs (null without timing), otherTags,
-/// checks (level 0-2, text, line or -1) and onSave (backup, encoding, bom,
-/// lineEnding, changedRows, fileLines).
+/// checks (level 0-2, text, line or -1), onSave (backup, encoding, bom,
+/// lineEnding, asRead, changedRows, fileLines) and upgrade (the object of
+/// `upgrade_json`).
 pub fn properties_json(view: &PropertiesView) -> String {
     let values: Vec<String> = view
         .values
@@ -289,7 +289,8 @@ pub fn properties_json(view: &PropertiesView) -> String {
         concat!(
             "{{\"values\":{{{}}},\"missing\":[{}],\"beatMs\":{},\"otherTags\":[{}],",
             "\"checks\":[{}],\"onSave\":{{\"backup\":{},\"encoding\":{},\"bom\":{},",
-            "\"lineEnding\":{},\"changedRows\":{},\"fileLines\":{}}}}}"
+            "\"lineEnding\":{},\"asRead\":{},\"changedRows\":{},\"fileLines\":{}}},",
+            "\"upgrade\":{}}}"
         ),
         values.join(","),
         strings(&mut view.missing.iter().copied()),
@@ -301,8 +302,10 @@ pub fn properties_json(view: &PropertiesView) -> String {
         json_string(&save.encoding),
         save.bom,
         json_string(&save.line_ending),
+        save.as_read,
         save.changed_rows,
         save.file_lines,
+        upgrade_json(&view.upgrade),
     )
 }
 

@@ -5,7 +5,8 @@
 //! changes against the fingerprint of the load or last save, back the
 //! current on-disk file up once per session, then write atomically (temp
 //! file in the same folder, fsync, rename, best-effort folder fsync). On
-//! any error the original stays untouched and the temp file is removed. It
+//! any error the original stays untouched and the temp file is removed. A
+//! successful save records the format facts it wrote as the disk's. It
 //! exists so that a save either fully replaces the file or changes nothing.
 
 use std::collections::HashSet;
@@ -16,7 +17,7 @@ use std::path::{Path, PathBuf};
 use usdx_format::rows::Document;
 use usdx_format::serialize::serialize;
 
-use crate::controller::editor::LoadedSong;
+use crate::controller::editor::{DiskFormat, LoadedSong};
 use crate::controller::fingerprint::FileFingerprint;
 
 /// The errors a save can fail with.
@@ -132,6 +133,7 @@ impl SaveService {
         let bytes = produce(&loaded.document)?;
         write_atomic(target, &bytes)?;
         loaded.history.mark_saved();
+        loaded.disk_format = DiskFormat::of(&loaded.document);
         let metadata = fs::metadata(target).ok();
         loaded.fingerprint = FileFingerprint::new(
             metadata

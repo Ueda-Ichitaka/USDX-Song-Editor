@@ -971,7 +971,7 @@ pub fn preview_notes(doc: &Document, patch: &Patch) -> Vec<PreviewNote> {
                     pitch: new.pitch as i32 + crate::controller::notes::PITCH_C4_MIDI,
                 })
             }
-            RowOp::Insert { .. } | RowOp::Remove { .. } => None,
+            RowOp::Insert { .. } | RowOp::Remove { .. } | RowOp::File { .. } => None,
         })
         .collect()
 }
@@ -990,7 +990,7 @@ pub fn shortened_notes(patch: &Patch) -> usize {
                 };
                 new.length < old.length
             }
-            RowOp::Insert { .. } | RowOp::Remove { .. } => false,
+            RowOp::Insert { .. } | RowOp::Remove { .. } | RowOp::File { .. } => false,
         })
         .count()
 }

@@ -647,9 +647,10 @@ window.
 Page pushed from the editor. Layout: toolbar, then two columns: the form (rest, scrolls) and
 the checks panel (380 px, view background, 1 px border left).
 
-- Toolbar: `[Editor (go-previous)] <-> [Upgrade to format 1.1.0… (go-up)] [Save]`. Upgrade is
-  disabled with tooltip "Not available yet" until the upgrade planner (build plan P8-01) is
-  built; then it is disabled with tooltip "Nothing to upgrade" when the upgrade plan is empty.
+- Toolbar: `[Editor (go-previous)] <-> [Upgrade to format 1.1.0… (go-up)] [Save]`. Upgrade
+  opens the upgrade dialog (5.6). It is disabled with the tooltip "Nothing to upgrade" when
+  the upgrade plan is empty, and with "The upgrade applies to format 1 songs that can be
+  edited" for a song of another major version or a read-only song.
 - Form (gate G-05: Kirigami Addons `FormCard`, user decision 2026-12-16): one
   `FormCard.FormHeader` + `FormCard.FormCard` per section "Song", "Timing", "Media", the
   delegates separated by `FormCard.FormDelegateSeparator`; every field is a
@@ -673,10 +674,12 @@ the checks panel (380 px, view background, 1 px border left).
   issues of the lines pane (Warning for a warning line, Error for a racing one) with the health
   reason; clicking an issue with a line jumps to that line in the editor. "No problems found."
   (`disabledTextColor`) when there are none. Section "ON SAVE": "Backup"
-  `….txt.bak (once per session)`, "Encoding" `UTF-8, no BOM, LF (as read)`, "Changed rows"
-  `63 of 612 file lines`. The section "UPGRADE" ("Nothing to upgrade: format 1.2.0, UTF-8
-  without BOM, LF line endings, ends with E." or the list of pending upgrade changes) arrives
-  with the upgrade planner (build plan P8-01).
+  `….txt.bak (once per session)`, "Encoding" `UTF-8, no BOM, LF (as read)` (`(upgraded)`
+  instead of `(as read)` while the encoding facts differ from the file on disk, after an
+  upgrade), "Changed rows" `63 of 612 file lines`. Section "UPGRADE": the bullet list of the
+  changes the upgrade would make, or "Nothing to upgrade: format 1.2.0, UTF-8 without BOM, LF
+  line endings, ends with E." when the plan is empty ("The upgrade applies to format 1 songs
+  only." for another major version).
 
 ### 4.10 Settings (`settings`)
 
@@ -935,7 +938,16 @@ the lyrics lane's top; the notes stay visible above it.
   lines around each change, longer unchanged runs collapsed to one `disabledTextColor` line
   "… 412 unchanged lines …"; then "Nothing is written until you save. Undo reverts the
   upgrade." (`smallFont`, `disabledTextColor`).
-- Buttons: "Upgrade" (`go-up`, default), "Cancel".
+- Buttons: "Upgrade" (`go-up`, default), "Cancel". Upgrade applies the whole plan as one
+  undo step (the encoding, BOM and line endings included).
+- As built (task P8-01): the diff compares the text lines, so the encoding, BOM and line
+  ending changes appear only in the bullet list. The bullets, in this order: "Set #VERSION
+  to 1.1.0" / "Change #VERSION from 1.0.0 to 1.1.0", "Add #AUDIO with the value of #MP3
+  (#MP3 stays, format 1 still requires it)", "Remove #RELATIVE:no" / "Convert the relative
+  beats to absolute beats and remove #RELATIVE:yes", "Remove #ENCODING:CP1252", "Convert the
+  text from Windows-1252 to UTF-8", "Remove the byte order mark", "Change line endings from
+  CRLF to LF" / "Change the mixed line endings to LF", "Add the missing E at the end" / "Add
+  the line break after E", "Remove the 3 empty lines after E".
 
 ### 5.7 Measure tap latency (`latency-calibration`)
 

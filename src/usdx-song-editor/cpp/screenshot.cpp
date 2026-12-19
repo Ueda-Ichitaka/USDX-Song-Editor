@@ -17,6 +17,9 @@
 #include <QtCore/QJsonObject>
 #include <QtCore/QModelIndex>
 #include <QtCore/QTimer>
+#include <QtCore/QElapsedTimer>
+#include <QtCore/QUrl>
+#include <functional>
 #include <QtCore/QAbstractItemModel>
 #include <QtGui/QColor>
 #include <QtGui/QImage>
@@ -668,3 +671,165 @@ QString usdx_open_demo_upgrade(const QQmlApplicationEngine &engine) {
         .arg(upgrade.value(QStringLiteral("changes")).toArray().size())
         .arg(upgrade.value(QStringLiteral("diff")).toArray().size());
 }
+
+namespace {
+
+// The lyrics of the New song mock page plus one long line for the warning.
+const char *const kNewSongLyrics =
+    "Pa|per lan|terns on the ri|ver\n"
+    "car|ry ev|ery wish we made\n"
+    "float|ing slow|ly past the har|bor\n"
+    "where the morn|ing col|ours fade\n"
+    "\n"
+    "Hold on, hold on ~\n"
+    "to the light we gave a|way\n"
+    "Hold on, hold on ~\n"
+    "till the lan|terns drift a|way\n"
+    "\n"
+    "Ev|ery lit|tle flame is burn|ing\n"
+    "light|ing up the o|pen wa|ter\n"
+    "show|ing where the shad|ows hide\n"
+    "Hold on, hold on ~\n"
+    "to the light we gave a|way\n"
+    "and ev|ery sin|gle lan|tern glows a|bove the qui|et ri|ver bend";
+
+// waitUntil runs the event loop until `done` holds or `timeoutMs` passed.
+bool waitUntil(const std::function<bool()> &done, int timeoutMs) {
+    QElapsedTimer timer;
+    timer.start();
+    while (!done()) {
+        if (timer.elapsed() > timeoutMs) {
+            return false;
+        }
+        QEventLoop loop;
+        QTimer::singleShot(20, &loop, &QEventLoop::quit);
+        loop.exec();
+    }
+    return true;
+}
+
+// settle lets the window lay out and paint for `ms` milliseconds.
+void settle(int ms) {
+    QEventLoop loop;
+    QTimer::singleShot(ms, &loop, &QEventLoop::quit);
+    loop.exec();
+}
+
+// stepComplete asks the NewSong bridge whether a step is complete.
+bool stepComplete(QObject *newSong, int step) {
+    bool complete = false;
+    QMetaObject::invokeMethod(newSong, "complete", Q_RETURN_ARG(bool, complete),
+                              Q_ARG(int, step));
+    return complete;
+}
+
+}  // namespace
+
+QString usdx_open_demo_new_song(const QQmlApplicationEngine &engine, int variant,
+                                const QString &home) {
+    const auto roots = engine.rootObjects();
+    if (roots.isEmpty()) {
+        return {};
+    }
+    QObject *const root = roots.first();
+    if (variant == 0) {
+        QObject *const drawer = root->property("globalDrawer").value<QObject *>();
+        if (drawer == nullptr || !QMetaObject::invokeMethod(drawer, "open")) {
+            return {};
+        }
+        settle(500);
+        return QStringLiteral("new song demo: menu open");
+    }
+    QObject *const newSong = root->findChild<QObject *>(QStringLiteral("newSong"));
+    if (newSong == nullptr) {
+        return {};
+    }
+    const QString downloads = home + QStringLiteral("/Downloads/");
+    const QUrl audio = QUrl::fromLocalFile(downloads + QStringLiteral("Paper Lanterns (Official Audio).opus"));
+    QMetaObject::invokeMethod(root, "openNewSongPage", Q_ARG(QVariant, QVariant(audio)));
+    QMetaObject::invokeMethod(
+        newSong, "setMedia", Q_ARG(int, 1),
+        Q_ARG(QUrl, QUrl::fromLocalFile(downloads + QStringLiteral("Paper Lanterns [Vocals].opus"))));
+    QMetaObject::invokeMethod(
+        newSong, "setMedia", Q_ARG(int, 3),
+        Q_ARG(QUrl, QUrl::fromLocalFile(downloads + QStringLiteral("paper-lanterns-cover.jpg"))));
+    if (!waitUntil([newSong] { return stepComplete(newSong, 0); }, 15000)) {
+        return {};
+    }
+    // The vocals track's probe line is there too.
+    waitUntil(
+        [newSong] {
+            QString line;
+            QMetaObject::invokeMethod(newSong, "mediaLine", Q_RETURN_ARG(QString, line),
+                                      Q_ARG(int, 1));
+            return !line.isEmpty();
+        },
+        15000);
+    const auto hold = [newSong](double fraction) {
+        QMetaObject::invokeMethod(newSong, "holdPitch", Q_ARG(double, fraction));
+    };
+    if (variant == 1) {
+        hold(0.12);
+        settle(400);
+        return QStringLiteral("new song demo: step %1, audio ready, pitch 12 %")
+            .arg(newSong->property("step").toInt() + 1);
+    }
+    QMetaObject::invokeMethod(newSong, "setField", Q_ARG(int, 3), Q_ARG(QString, QStringLiteral("2024")));
+    QMetaObject::invokeMethod(newSong, "setField", Q_ARG(int, 4),
+                              Q_ARG(QString, QStringLiteral("Indie Pop")));
+    QMetaObject::invokeMethod(newSong, "setSongsFolder",
+                              Q_ARG(QUrl, QUrl::fromLocalFile(home + QStringLiteral("/Songs"))));
+    bool moved = false;
+    QMetaObject::invokeMethod(newSong, "goNext", Q_RETURN_ARG(bool, moved));
+    if (!moved) {
+        return {};
+    }
+    if (variant == 2) {
+        hold(0.47);
+        settle(400);
+        QString artist;
+        QString title;
+        QMetaObject::invokeMethod(newSong, "field", Q_RETURN_ARG(QString, artist), Q_ARG(int, 0));
+        QMetaObject::invokeMethod(newSong, "field", Q_RETURN_ARG(QString, title), Q_ARG(int, 1));
+        return QStringLiteral("new song demo: step %1, %2 - %3, pitch 47 %")
+            .arg(newSong->property("step").toInt() + 1)
+            .arg(artist, title);
+    }
+    QString shown;
+    QMetaObject::invokeMethod(newSong, "editLyrics", Q_RETURN_ARG(QString, shown),
+                              Q_ARG(QString, QString::fromUtf8(kNewSongLyrics)));
+    QMetaObject::invokeMethod(newSong, "goNext", Q_RETURN_ARG(bool, moved));
+    if (!moved) {
+        return {};
+    }
+    // The text cursor stands in "Ev|ery lit|tle", as in the mock.
+    if (QObject *const area = root->findChild<QObject *>(QStringLiteral("lyricsArea"))) {
+        const int at = shown.indexOf(QStringLiteral("Ev|ery")) + 6;
+        area->setProperty("cursorPosition", at);
+    }
+    QString preview;
+    QMetaObject::invokeMethod(newSong, "previewJson", Q_RETURN_ARG(QString, preview), Q_ARG(int, 0));
+    const int lines = int(QJsonDocument::fromJson(preview.toUtf8()).array().size());
+    if (variant == 3) {
+        hold(0.81);
+        settle(400);
+        return QStringLiteral("new song demo: step %1, %2 lines, pitch 81 %")
+            .arg(newSong->property("step").toInt() + 1)
+            .arg(lines);
+    }
+    for (int tap = 0;; tap++) {
+        bool pushed = false;
+        QMetaObject::invokeMethod(newSong, "pushTap", Q_RETURN_ARG(bool, pushed),
+                                  Q_ARG(double, 1000.0 + tap * 500.0),
+                                  Q_ARG(double, 1300.0 + tap * 500.0));
+        if (!pushed) {
+            break;
+        }
+    }
+    hold(0.81);
+    QMetaObject::invokeMethod(root, "requestNewSongCancel", Q_ARG(QVariant, QVariant()));
+    settle(500);
+    return QStringLiteral("new song demo: discard dialog, %1 taps")
+        .arg(newSong->property("tapCount").toInt());
+}
+

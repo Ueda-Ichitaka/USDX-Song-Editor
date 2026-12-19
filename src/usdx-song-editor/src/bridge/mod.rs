@@ -3,9 +3,10 @@
 //! controllers; the module starts with the self-test helper bridge, the
 //! SongDocument and LinesModel bridges, the playback logic of the Player
 //! bridge, the painted SheetBackground of the note sheet and the pure
-//! logic of the Repair and TapSession bridges, and the note list helpers of
-//! the detected pitch overlay.
+//! logic of the Repair and TapSession bridges, the note list helpers of
+//! the detected pitch overlay and the NewSong object of the new-song page.
 
+pub mod new_song;
 pub mod pitch_overlay;
 pub mod player;
 pub mod repair;

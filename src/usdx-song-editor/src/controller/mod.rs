@@ -16,7 +16,8 @@
 //! state), the song properties page (form values, checks, header edits) and
 //! the format upgrade (its view for the page and the dialog, the upgrade),
 //! and the new-song page's draft (its steps, the new folder's names and
-//! the creation of the song) and its tap session.
+//! the creation of the song), the page's state around it, its tap session
+//! and what its steps show.
 
 pub mod calibration;
 pub mod editing;
@@ -28,7 +29,9 @@ pub mod line_health;
 pub mod line_text;
 pub mod model_update;
 pub mod new_song;
+pub mod new_song_page;
 pub mod new_song_tap;
+pub mod new_song_view;
 pub mod notes;
 pub mod pitch_overlay;
 pub mod properties;

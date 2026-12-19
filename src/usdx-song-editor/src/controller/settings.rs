@@ -2,9 +2,9 @@
 //!
 //! About me: this module holds the persisted user preferences (plan section
 //! 8.8): the recent songs, the playback and tap-along values, the track the
-//! waveform lane shows, whether the detected pitch shows, the timing health thresholds and the analysis
-//! thresholds, as a plain-Rust struct
-//! with a TOML file backend. It exists so the QML settings page and the
+//! waveform lane shows, whether the detected pitch shows, the timing health
+//! thresholds, the analysis thresholds and the new-song lyrics step's
+//! syllable limit, as a plain-Rust struct with a TOML file backend. It exists so the QML settings page and the
 //! controllers read one tested source of defaults: a missing or broken
 //! settings file loads the defaults with a log warning, changes are written
 //! back at once, and restoring the defaults keeps the recent songs and the
@@ -158,6 +158,9 @@ pub struct Settings {
     pub show_pitch: bool,
     pub health: HealthThresholds,
     pub analysis: AnalysisThresholds,
+    /// The new-song lyrics step warns about a line with more syllables
+    /// than this (UI_SPEC 4.10, 4.13 step 3: 4-40).
+    pub lyrics_warn_syllables: u32,
     /// The last window size; `None` leaves the 1280 x 800 default
     /// (UI_SPEC 2.6).
     pub window_size: Option<[i32; 2]>,
@@ -178,6 +181,7 @@ impl Default for Settings {
             show_pitch: true,
             health: HealthThresholds::default(),
             analysis: AnalysisThresholds::default(),
+            lyrics_warn_syllables: 12,
             window_size: None,
         }
     }
@@ -349,6 +353,10 @@ impl Settings {
                 "analysis.activity_floor_db",
                 Number(self.analysis.activity_floor_db),
             ),
+            (
+                "lyrics_warn_syllables",
+                Number(f64::from(self.lyrics_warn_syllables)),
+            ),
         ]
     }
 
@@ -368,6 +376,18 @@ impl Settings {
                 max,
             }),
             _ => Err(SettingError::WrongKind(key.to_owned())),
+        };
+        // A whole number in the range; a fraction counts as out of range.
+        let whole = |value: &SettingValue, min: f64, max: f64| {
+            let whole = number(value, min, max)?;
+            if whole.fract() != 0.0 {
+                return Err(SettingError::OutOfRange {
+                    key: key.to_owned(),
+                    min,
+                    max,
+                });
+            }
+            Ok(whole as u32)
         };
         match key {
             "default_track" => {
@@ -401,17 +421,7 @@ impl Settings {
                 .ok_or_else(|| SettingError::UnknownChoice(text.clone()))?;
             }
             "show_pitch" => self.show_pitch = flag(&value)?,
-            "latency_ms" => {
-                let ms = number(&value, 0.0, 300.0)?;
-                if ms.fract() != 0.0 {
-                    return Err(SettingError::OutOfRange {
-                        key: key.to_owned(),
-                        min: 0.0,
-                        max: 300.0,
-                    });
-                }
-                self.latency_ms = ms as u32;
-            }
+            "latency_ms" => self.latency_ms = whole(&value, 0.0, 300.0)?,
             "preroll_s" => self.preroll_s = number(&value, 0.0, 10.0)?,
             "tap_speed" => {
                 let speed = number(&value, 0.5, 1.0)?;
@@ -434,6 +444,7 @@ impl Settings {
             "analysis.activity_floor_db" => {
                 self.analysis.activity_floor_db = number(&value, 1.0, 40.0)?;
             }
+            "lyrics_warn_syllables" => self.lyrics_warn_syllables = whole(&value, 4.0, 40.0)?,
             _ => return Err(SettingError::UnknownKey(key.to_owned())),
         }
         Ok(())

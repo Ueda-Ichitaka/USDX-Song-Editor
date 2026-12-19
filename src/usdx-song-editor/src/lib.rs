@@ -18,7 +18,9 @@
 //! settings. In debug builds, --screenshot renders a demo state of the
 //! UI_SPEC 8.1 harness to a PNG: --demo-state names the state, --song opens a
 //! copy of a song and --size resizes the window; the fixed offscreen
-//! environment is applied for values the caller did not set.
+//! environment is applied for values the caller did not set. The New song
+//! states run in a temporary fixture home folder (HOME and XDG_CACHE_HOME
+//! point into it).
 
 pub mod bridge;
 pub mod controller;
@@ -217,7 +219,7 @@ fn copy_song_with_audio(
 
 /// The demo states the harness knows (UI_SPEC 8.1); later tasks add theirs.
 #[cfg(debug_assertions)]
-const DEMO_STATES: [&str; 21] = [
+const DEMO_STATES: [&str; 26] = [
     "start-screen",
     "shortcuts",
     "settings",
@@ -239,7 +241,36 @@ const DEMO_STATES: [&str; 21] = [
     "audio-states-missing",
     "audio-states-loading",
     "audio-states-no-vocals",
+    "new-song-start",
+    "new-song-audio",
+    "new-song-info",
+    "new-song-lyrics",
+    "new-song-cancel",
 ];
+
+/// new_song_fixture writes the New song demo states' home folder (UI_SPEC
+/// 8.1, task P10-06): Downloads with a tagged test tone as the song audio
+/// ("Lumen Harbor", "Paper Lanterns", English), the tone as the vocals
+/// track and a cover file, and an empty Songs folder. The folder sits in
+/// the system temp folder under the process id; the run removes it.
+#[cfg(debug_assertions)]
+fn new_song_fixture() -> Result<std::path::PathBuf, String> {
+    let home = std::env::temp_dir().join(format!("usdx-new-song-demo-{}", std::process::id()));
+    let downloads = home.join("Downloads");
+    for folder in [&downloads, &home.join("Songs"), &home.join(".cache")] {
+        std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
+    }
+    usdx_audio::testmedia::tagged_tone_opus(
+        &downloads.join("Paper Lanterns (Official Audio).opus"),
+        "Lumen Harbor",
+        "Paper Lanterns",
+        "en",
+    )?;
+    usdx_audio::testmedia::tone_opus(&downloads.join("Paper Lanterns [Vocals].opus"))?;
+    std::fs::write(downloads.join("paper-lanterns-cover.jpg"), b"cover")
+        .map_err(|error| error.to_string())?;
+    Ok(home)
+}
 
 /// How long a demo state waits for the waveform analysis of its song.
 #[cfg(debug_assertions)]
@@ -291,6 +322,31 @@ fn apply_demo_state(
         let summary = bridge::screenshot::usdx_open_demo_shortcuts(engine).to_string();
         if summary.is_empty() {
             return Err(String::from("the shortcuts page could not be opened"));
+        }
+        println!("{summary}");
+        return Ok(());
+    }
+    if let Some(variant) = [
+        "new-song-start",
+        "new-song-audio",
+        "new-song-info",
+        "new-song-lyrics",
+        "new-song-cancel",
+    ]
+    .iter()
+    .position(|name| *name == state)
+    {
+        // UI_SPEC 4.13: the New song page from the fixture draft in the
+        // home folder run_screenshot made; it needs no song.
+        let home = std::env::var("HOME").unwrap_or_default();
+        let summary = bridge::screenshot::usdx_open_demo_new_song(
+            engine,
+            variant as i32,
+            &QString::from(home.as_str()),
+        )
+        .to_string();
+        if summary.is_empty() {
+            return Err(String::from("the new song demo could not be set up"));
         }
         println!("{summary}");
         return Ok(());
@@ -471,6 +527,27 @@ fn run_screenshot(screenshot: ScreenshotArgs) -> i32 {
         None => None,
     };
 
+    // The New song states run in a fixture home folder (paths show as
+    // "~/Downloads/…") with the analysis cache inside it.
+    let fixture_home = if state.starts_with("new-song-") && state != "new-song-start" {
+        match new_song_fixture() {
+            Ok(home) => {
+                // Single-threaded start-up, Qt has not read the environment yet.
+                unsafe {
+                    std::env::set_var("HOME", &home);
+                    std::env::set_var("XDG_CACHE_HOME", home.join(".cache"));
+                }
+                Some(home)
+            }
+            Err(error) => {
+                eprintln!("screenshot failed: the new song fixture could not be made: {error}");
+                return 1;
+            }
+        }
+    } else {
+        None
+    };
+
     let mut app = QApplication::new();
     if std::env::var_os("QT_QUICK_CONTROLS_STYLE").is_none() {
         QQuickStyle::set_style(&"org.kde.desktop".into());
@@ -524,6 +601,9 @@ fn run_screenshot(screenshot: ScreenshotArgs) -> i32 {
 
     if let Some((_, folder)) = &song_copy {
         let _ = std::fs::remove_dir_all(folder);
+    }
+    if let Some(home) = &fixture_home {
+        let _ = std::fs::remove_dir_all(home);
     }
     let _ = &mut app;
     0

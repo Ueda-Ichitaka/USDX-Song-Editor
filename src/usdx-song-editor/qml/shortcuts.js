@@ -79,6 +79,7 @@ const groups = [
     {
         title: "Files and window",
         entries: [
+            { keys: ["Ctrl+N"], action: "New song from an audio file", shortcut: true },
             { keys: ["Ctrl+O"], action: "Open a song", shortcut: true },
             { keys: ["Ctrl+S"], action: "Save", shortcut: true },
             { keys: ["Ctrl+Shift+S"], action: "Save as", shortcut: true },

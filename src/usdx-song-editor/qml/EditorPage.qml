@@ -5,8 +5,9 @@
 // Track combo picks the track that plays, the Waveform combo the track the
 // waveform lane shows (the playing one by default, remembered in the
 // settings), and the pitch switch draws that track's detected pitch over
-// the notes (on by default, remembered). Without a song the
-// page shows the start screen with the recent songs list (UI_SPEC 4.1). The
+// the notes (on by default, remembered); New opens the New song page. Without
+// a song the page shows the start screen with Open song…, New song… and the
+// recent songs list (UI_SPEC 4.1). The
 // playback controls drive the Player bridge: Play and Play line run the
 // audio, Loop replays the current line, Add note lets the next press on the
 // sheet place one note (Esc cancels, round R-07), and the shortcuts Space, P,
@@ -106,11 +107,12 @@ Kirigami.Page {
             id: toolbarRow
 
             // The toolbar fits the window (round R-07, user decision
-            // 2026-11-18): when the labelled buttons overflow, Play line,
-            // Loop, Add note, Repair timing and Song properties show their
-            // icons only; the overflowing width is remembered, and the
-            // labels return once the toolbar is that wide again. Decided
-            // imperatively, so the switch cannot feed back into a binding.
+            // 2026-11-18, New added 2026-12-19): when the labelled buttons
+            // overflow, New, Play line, Loop, Add note, Repair timing and
+            // Song properties show their icons only; the overflowing width
+            // is remembered, and the labels return once the toolbar is that
+            // wide again. Decided imperatively, so the switch cannot feed
+            // back into a binding.
             property bool compact: false
             property real labelledWidth: 0
 
@@ -136,6 +138,16 @@ Kirigami.Page {
                 display: QQC2.AbstractButton.IconOnly
                 onClicked: root.shell && root.shell.globalDrawer.open()
                 QQC2.ToolTip.text: qsTr("Main menu")
+                QQC2.ToolTip.visible: hovered
+            }
+
+            QQC2.ToolButton {
+                objectName: "newSongToolButton"
+                icon.name: "document-new"
+                text: qsTr("New")
+                display: toolbarRow.secondaryDisplay
+                onClicked: root.shell && root.shell.showNewSongPage("")
+                QQC2.ToolTip.text: qsTr("New song")
                 QQC2.ToolTip.visible: hovered
             }
 
@@ -868,11 +880,27 @@ Kirigami.Page {
                 anchors.topMargin: metrics.startPlaceholderTop
                 icon.name: "audio-x-generic"
                 text: qsTr("No song open")
-                explanation: qsTr("Open an UltraStar song file (.txt), or drop one onto this window.")
-                helpfulAction: Kirigami.Action {
-                    icon.name: "document-open"
-                    text: qsTr("Open song…")
-                    onTriggered: root.shell && root.shell.openFileDialog()
+                explanation: qsTr("Open an UltraStar song file (.txt), drop one onto this window, or create a new song from an audio file.")
+
+                // The two helpful actions side by side (UI_SPEC 4.1, 4.13).
+                RowLayout {
+                    Layout.alignment: Qt.AlignHCenter
+                    spacing: Kirigami.Units.smallSpacing
+
+                    QQC2.Button {
+                        objectName: "startOpenButton"
+                        highlighted: true
+                        icon.name: "document-open"
+                        text: qsTr("Open song…")
+                        onClicked: root.shell && root.shell.openFileDialog()
+                    }
+
+                    QQC2.Button {
+                        objectName: "startNewButton"
+                        icon.name: "document-new"
+                        text: qsTr("New song…")
+                        onClicked: root.shell && root.shell.showNewSongPage("")
+                    }
                 }
             }
 

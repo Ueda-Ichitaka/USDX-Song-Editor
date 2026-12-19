@@ -460,10 +460,11 @@ and the editor column, then the status bar.
   crosshair cursor over notes and empty space alike; a press there places one new note
   (3.5, "Adding a note"), then the button unchecks. Esc or a second click on the button
   unchecks it without a note.
-- The toolbar fits the window (user decision 2026-11-18, "Icon-only when narrow"): when the
-  labelled toolbar is wider than the window, Play line, Loop, Add note, Repair timing and
-  Song properties show their icons only (tooltips name them); the labels return once the
-  window is as wide as the labelled toolbar was.
+- The toolbar fits the window (user decision 2026-11-18, "Icon-only when narrow"; New added
+  2026-12-19, "New joins compact"): when the labelled toolbar is wider than the window, New,
+  Play line, Loop, Add note, Repair timing and Song properties show their icons only
+  (tooltips name them); the labels return once the window is as wide as the labelled toolbar
+  was.
 - "Track", "Waveform" and "Speed" are `QQC2.Label`s in `disabledTextColor`, `smallFont`. The
   track combo lists only existing tracks enabled; missing ones are listed but disabled.
 - The Waveform combo (user decision 2026-12-15) picks the track the waveform lane shows,
@@ -900,8 +901,11 @@ the step's body, footer.
   button (`edit-clear`).
 - Under an audio row, the probe result as its description: "Opus · 3:41 · 48 kHz stereo ·
   becomes #AUDIO and #MP3" for the song audio, "· gives the notes their pitch" for the vocals
-  track. A file that cannot be played shows the delegate's Error status "This file cannot be
-  played" instead.
+  track; the instrumental track shows the format and length only. The format is a short name
+  (user decision 2026-12-19, "Short names"): Opus, Vorbis, MP3, AAC, FLAC, WAV (any
+  uncompressed PCM), else GStreamer's codec description. The rate reads "48 kHz", "44.1 kHz",
+  "22.05 kHz"; the channels "mono", "stereo" or "6 channels". A file that cannot be played
+  shows the delegate's Error status "This file cannot be played" instead.
 - Under the cards a `FormSectionText`: "The files are copied into the new song folder when the
   song is created; the originals stay where they are. Drop files onto this page to fill the
   fields." Dropping a file fills the first empty row whose filter matches it (audio: song
@@ -913,7 +917,9 @@ the step's body, footer.
   "Use the new file", "Cancel". The tempo is detected again for the new file.
 - When the vocals track is set (else the song audio), the pitch detection of that file starts
   in the background (the R-13 detection and cache); a changed file restarts it. Without a
-  vocals track the job line adds " (no vocals track: the pitches will be less reliable)".
+  vocals track the job line adds " (no vocals track: the pitches will be less reliable)". A
+  failed detection reads "The pitch of the vocals track could not be detected: <reason>";
+  the song is then created without detected pitches (every note marked, P10-08).
 - Complete: the song audio is set and playable.
 
 **Step 2 Song info** (`new-song-info`):
@@ -925,7 +931,8 @@ the step's body, footer.
   #GENRE and #CREATOR in one row (placeholder "empty").
 - Artist and title come from the song audio's tags (`artist`, `title`) when it has them, else
   from its file name split at the first " - "; the language is preset from the tags'
-  `language-code` when present. Typed values are never overwritten.
+  `language-code` when present (a two-letter code; a code without a known language presets
+  nothing). A file name without " - " fills neither. Typed values are never overwritten.
 - Card "Song folder": "Songs folder" (field + "Browse…", a folder dialog; description "Chosen
   for each new song; starts empty"); then "The new folder and its files", a `fixedWidthFont`
   block listing the folder and every file it will hold, each followed by "new" or "copied"
@@ -958,8 +965,9 @@ the step's body, footer.
   "NOTES TO TAP · 42 LINES · 318 SYLLABLES" and the preview: one row per line, the line
   number (`smallFont`, `disabledTextColor`, 24 px), the syllables as chips (the note chip
   style of the lyrics lane, 3.6) with 6 px between words and 1 px inside a word, and the
-  syllable count right aligned. The row of the line under the text cursor has the
-  `highlightColor` at 15 % background.
+  syllable count right aligned. A held syllable (`~`) is a chip in the freestyle note colour
+  (2.3). The row of the line under the text cursor has the `highlightColor` at 15 %
+  background.
 - The syntax is the line text syntax of the line text editor (5.4, plan 6.5): white space
   separates words, `|` splits syllables, `~` starts a held syllable. Each non-empty line is one
   sung line.
@@ -973,10 +981,10 @@ the step's body, footer.
   an edit drops taps, an Information `InlineMessage` under the preview says so: "This change
   dropped 3 taps. Tapping goes on from the first changed syllable." (singular "1 tap"); it
   closes with the next edit that drops none.
-- A line with more syllables than the settings' "Warn above" (4.10, default 12) shows a
-  Warning `InlineMessage` under the preview for the first such line: "Line 23 has 15
-  syllables. Long lines are hard to read while singing; an Enter in the text splits it into
-  two lines." It does not block Next.
+- A line with more syllables than the setting "Warn when a lyrics line has more than" (4.10,
+  default 12) shows a Warning `InlineMessage` under the preview for the first such line:
+  "Line 23 has 15 syllables. Long lines are hard to read while singing; an Enter in the text
+  splits it into two lines." It does not block Next.
 - Complete: at least one syllable.
 
 **Step 4 Timing** (`new-song-timing`):

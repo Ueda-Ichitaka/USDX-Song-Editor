@@ -2,11 +2,12 @@
 // module io.github.ueda_ichitaka.UsdxSongEditor (the shell QML files, with the
 // shared format.js helper that is not a component and stays out of the qmldir),
 // runs the cxx-qt code generation for the bridge files (including the painted
-// SheetBackground and PitchOverlay items, QQuickPaintedItems from the Quick module), and compiles the small
+// SheetBackground and PitchOverlay items, QQuickPaintedItems from the Quick module,
+// and the NewSong object of the new-song page), and compiles the small
 // C++ helpers: the --self-test helpers, the relative-date formatter for the
 // recent songs list, the screenshot harness helpers (UI_SPEC 8.1) and the
-// text measuring helpers of the note sheet, which the cxx-qt-lib bindings
-// do not provide.
+// text measuring helpers of the note sheet and the split highlighter of the
+// new-song lyrics field, which the cxx-qt-lib bindings do not provide.
 
 use cxx_qt_build::{CxxQtBuilder, QmlModule};
 
@@ -38,6 +39,11 @@ fn main() {
         "qml/ExportAnchorsDialog.qml",
         "qml/CalibrationDialog.qml",
         "qml/StatusBar.qml",
+        "qml/NewSongPage.qml",
+        "qml/NewSongAudioStep.qml",
+        "qml/NewSongInfoStep.qml",
+        "qml/NewSongLyricsStep.qml",
+        "qml/DiscardNewSongDialog.qml",
         "qml/format.js",
         "qml/syllables.js",
         "qml/shortcuts.js",
@@ -53,12 +59,14 @@ fn main() {
                 "src/bridge/screenshot.rs",
                 "src/bridge/sheet_background.rs",
                 "src/bridge/pitch_overlay.rs",
+                "src/bridge/new_song.rs",
             ])
             .cpp_files([
                 "cpp/selftest.cpp",
                 "cpp/format.cpp",
                 "cpp/screenshot.cpp",
                 "cpp/textmetrics.cpp",
+                "cpp/highlighter.cpp",
             ])
             .cc_builder(|cc| {
                 cc.include("cpp");

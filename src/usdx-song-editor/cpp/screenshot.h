@@ -8,10 +8,9 @@
 // states: one pins it at a loading fraction, one waits for its analysis and
 // describes what it shows; the rest set up the other demo states (the
 // editor, the detected pitch, the line text editor, the repair page with
-// its shift #GAP mode,
-// tap-along, the export and
-// calibration dialogs, the Keyboard Shortcuts, the Settings, the Song
-// properties page and its upgrade dialog).
+// its shift #GAP mode, tap-along, the export and calibration dialogs, the
+// Keyboard Shortcuts, the Settings, the Song properties page and its
+// upgrade dialog, and the New song page with a fixture draft).
 
 #pragma once
 
@@ -131,3 +130,12 @@ QString usdx_open_demo_properties(const QQmlApplicationEngine &engine);
 // changes, diff of M lines". Empty when the dialog does not open or the
 // song has nothing to upgrade.
 QString usdx_open_demo_upgrade(const QQmlApplicationEngine &engine);
+
+// The New song demo states (UI_SPEC 4.13, 8.1, task P10-06): variant 0
+// opens the main menu over the start screen; 1 to 3 open the New song page
+// on steps 1 to 3 with the fixture draft from `home` (its Downloads and
+// Songs folders), the pitch job pinned at 12, 47 and 81 %; 4 adds a tap per
+// syllable and opens the Discard the new song? dialog. Returns a summary,
+// empty on failure.
+QString usdx_open_demo_new_song(const QQmlApplicationEngine &engine, int variant,
+                                const QString &home);

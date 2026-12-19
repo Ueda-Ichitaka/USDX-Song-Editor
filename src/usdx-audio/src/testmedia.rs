@@ -1,7 +1,8 @@
 //! About me: the test media helper for the audio tests of every crate (plan
 //! section 9.4, task P4-01). It generates the test audio the player and
 //! analysis tests run on: a 5 s 440 Hz tone with a 1 s silence in the middle
-//! (2 s tone, 1 s silence, 2 s tone), as Ogg/Opus and as MP3, into a
+//! (2 s tone, 1 s silence, 2 s tone), as Ogg/Opus (also with artist, title
+//! and language tags) and as MP3, into a
 //! per-test temporary directory - no audio fixtures are stored in the
 //! repository. The player bridge tests of the app crate use it through the
 //! public module. The encoder pipelines were verified with gst-launch-1.0
@@ -26,6 +27,17 @@ const SEGMENTS: &[(bool, u32)] = &[(true, 2), (false, 1), (true, 2)];
 /// 3 segment pattern (2 s tone, 1 s silence, 2 s tone) repeats `repeats`
 /// times.
 fn generate(path: &Path, encoder_chain: &str, repeats: usize) -> Result<(), String> {
+    generate_with(path, encoder_chain, repeats, |_| Ok(()))
+}
+
+/// generate_with is `generate` with `setup` run on the parsed pipeline
+/// before it starts (the tagged tone sets its tags there).
+fn generate_with(
+    path: &Path,
+    encoder_chain: &str,
+    repeats: usize,
+    setup: impl Fn(&gst::Element) -> Result<(), String>,
+) -> Result<(), String> {
     gst::init().map_err(|error| format!("gstreamer could not initialize: {error}"))?;
     // The verified pipeline shape: a rate-pinned source per segment into a
     // concat element, then the encoder chain to the filesink. The location
@@ -45,6 +57,7 @@ fn generate(path: &Path, encoder_chain: &str, repeats: usize) -> Result<(), Stri
     }
     let pipeline = gst::parse::launch_full(&description, None, gst::ParseFlags::empty())
         .map_err(|error| format!("the media pipeline does not parse: {error}"))?;
+    setup(&pipeline)?;
     pipeline
         .set_state(gst::State::Playing)
         .map_err(|error| format!("the media pipeline does not start: {error}"))?;
@@ -88,6 +101,40 @@ pub fn tone_opus_repeated(path: &Path, repeats: usize) -> Result<(), String> {
         path,
         "audioconvert ! audioresample ! audio/x-raw,rate=48000 ! opusenc ! oggmux ! filesink",
         repeats,
+    )
+}
+
+/// Generates the 5 s tone-with-silence media as Ogg/Opus at `path` with
+/// the artist, title and language-code tags set on the encoder (the probe
+/// tests and the new-song demo states read them back).
+pub fn tagged_tone_opus(
+    path: &Path,
+    artist: &str,
+    title: &str,
+    language_code: &str,
+) -> Result<(), String> {
+    generate_with(
+        path,
+        "audioconvert ! audioresample ! audio/x-raw,rate=48000 ! opusenc name=enc ! oggmux ! filesink",
+        1,
+        |pipeline| {
+            let encoder = pipeline
+                .downcast_ref::<gst::Bin>()
+                .and_then(|bin| bin.by_name("enc"))
+                .ok_or_else(|| String::from("the media pipeline has no encoder"))?;
+            let setter = encoder
+                .dynamic_cast::<gst::TagSetter>()
+                .map_err(|_| String::from("the encoder takes no tags"))?;
+            let mut tags = gst::TagList::new();
+            {
+                let tags = tags.get_mut().expect("a new tag list is writable");
+                tags.add::<gst::tags::Artist>(&artist, gst::TagMergeMode::Replace);
+                tags.add::<gst::tags::Title>(&title, gst::TagMergeMode::Replace);
+                tags.add::<gst::tags::LanguageCode>(&language_code, gst::TagMergeMode::Replace);
+            }
+            setter.merge_tags(&tags, gst::TagMergeMode::Replace);
+            Ok(())
+        },
     )
 }
 

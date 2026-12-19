@@ -10,7 +10,9 @@
 //! and the range and lists every page value (`values`, task P8-03),
 //! including the waveform lane's own track (`waveform_track`, which follows
 //! the playback by default) and the detected pitch switch (`show_pitch`, on
-//! by default, also for a settings file written before it existed).
+//! by default, also for a settings file written before it existed) and the
+//! syllable limit of the new-song lyrics step (`lyrics_warn_syllables`,
+//! 4-40, default 12, task P10-06).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -42,6 +44,7 @@ fn non_default() -> Settings {
         analysis: AnalysisThresholds {
             activity_floor_db: 10.0,
         },
+        lyrics_warn_syllables: 20,
         window_size: Some([1024, 768]),
         recent_files: vec![RecentFile {
             path: PathBuf::from("/music/a.txt"),
@@ -57,6 +60,7 @@ fn the_defaults_match_the_ui_spec() {
     assert_eq!(settings.latency_ms, 35);
     assert_eq!(settings.preroll_s, 2.0);
     assert_eq!(settings.tap_speed, 0.5);
+    assert_eq!(settings.lyrics_warn_syllables, 12);
     assert_eq!(settings.line_padding_s, 0.3);
     assert_eq!(settings.default_track, TrackDefault::VocalsIfPresentElseMix);
     assert!(!settings.autoplay);
@@ -306,6 +310,7 @@ fn set_value_changes_every_page_value() {
         ("health.coverage_warn", SettingValue::Number(0.5)),
         ("health.coverage_bad", SettingValue::Number(0.2)),
         ("analysis.activity_floor_db", SettingValue::Number(18.0)),
+        ("lyrics_warn_syllables", SettingValue::Number(16.0)),
     ];
     for (key, value) in changes {
         assert_eq!(settings.set_value(key, value), Ok(()), "{key} is accepted");
@@ -325,6 +330,7 @@ fn set_value_changes_every_page_value() {
     assert_eq!(settings.health.coverage_warn, 0.5);
     assert_eq!(settings.health.coverage_bad, 0.2);
     assert_eq!(settings.analysis.activity_floor_db, 18.0);
+    assert_eq!(settings.lyrics_warn_syllables, 16);
 }
 
 /// Values outside the page's ranges are refused and change nothing.
@@ -345,6 +351,9 @@ fn set_value_refuses_values_out_of_range() {
         ("analysis.activity_floor_db", 0.5),
         ("analysis.activity_floor_db", 41.0),
         ("line_padding_s", f64::NAN),
+        ("lyrics_warn_syllables", 3.0),
+        ("lyrics_warn_syllables", 41.0),
+        ("lyrics_warn_syllables", 12.5),
     ];
     for (key, number) in refused {
         let mut settings = Settings::default();
@@ -410,6 +419,7 @@ fn values_lists_every_page_value_and_round_trips() {
             "health.coverage_warn",
             "health.coverage_bad",
             "analysis.activity_floor_db",
+            "lyrics_warn_syllables",
         ]
     );
     assert!(values.contains(&("default_track", SettingValue::Text("mix".into()))));

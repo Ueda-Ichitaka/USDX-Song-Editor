@@ -1156,14 +1156,46 @@ window size, and the syllable limit of the new-song lyrics step (`lyrics_warn_sy
 - `controller/review_marks.rs`: the set of rows marked for review with their borrowed pitch;
   a row leaves the set when its pitch differs; feeds a `review` role of the notes and lines
   models and the editor's InlineMessage.
-- `bridge/new_song.rs`: the `NewSong` QObject for `NewSongPage.qml`, running the probe, the
-  pitch detection (R-13 code, cached) and the tempo detection on worker threads like the
-  existing analysis.
-- Audio probe and tags: `gstreamer-pbutils` `Discoverer` (already used by `duration.rs`) for
-  format, length, rate, channels and the `artist`, `title`, `language-code` tags.
-- QML: `NewSongPage.qml` (header, step bar, footer) with one file per step
-  (`NewSongAudioStep.qml` ... `NewSongCreateStep.qml`) and `DiscardNewSongDialog.qml`.
-- Settings (8.8): `lyrics_warn_syllables: u32 = 12`.
+- `controller/new_song_view.rs` (plain Rust, built in P10-06): the texts and previews of
+  steps 1 to 3 from a draft. `display_path` (`~` for the home folder), `probe_line(kind,
+  probe)`, `is_audio_file` and `drop_target` (the row a dropped file fills), `prefill` (tags,
+  else the file stem split at the first " - "; the language from the two-letter code),
+  `plan_preview` (`PlanPreview`: parent, folder, files with new/copied, the name clash or
+  existing folder error), `lyrics_preview` (`PreviewLine` of `PreviewSyllable` with
+  `word_end` and `held`), `counts_label`, `line_at_cursor` (sung lines only), `is_arrival`
+  and `arriving_lyrics` (a paste into the empty field), `split_again`, the message texts
+  (`dropped_taps_text`, `long_line_text`, `discard_text`, `audio_swap_text`) and `PitchJob`
+  (`Idle`, `Running(fraction)`, `Ready`, `Failed(reason)`) with `job_line`.
+- `controller/new_song_page.rs` (plain Rust, built in P10-06): `NewSongPage` holds the draft,
+  the probes by kind and which info fields the user typed. `set_media` returns a
+  `MediaChange` (the files to probe, the `PitchRequest` to start); `probe_finished` ignores
+  stale results and fills only untyped fields; `set_field`, `set_rules` (the user's pick
+  wins over #LANGUAGE), `edit_lyrics` (splits arriving text), `load_lyrics` (the byte layer's
+  decode), `pitch_progress`/`pitch_finished` by request id (a failure counts as done without
+  pitch), `hold_pitch` (the demo states), `step_marks`, `plan_json` and `preview_json` for
+  the QML.
+- `bridge/new_song.rs` (built in P10-06): the `NewSong` QObject over `NewSongPage`. The
+  probes and the pitch detection (R-13 code, cached, cancelled by a new source) run on
+  worker threads (`impl Threading`). Properties `revision`, `step`, `lyrics`, `jobLine`,
+  `hasInput`, `tapCount`, `languagesJson`; every change moves `revision` (0 or above), and a
+  QML binding that calls an invokable tests `revision >= 0` in its condition (a value that
+  is read and not used is dropped by the QML compiler, and the dependency with it). Media
+  rows are numbered as `MediaKind::ALL`, info fields as `FIELDS`, steps as `Step::ALL`.
+  `highlightSplits(textDocument, color)` attaches `cpp/highlighter.cpp`, a
+  `QSyntaxHighlighter` that draws the `|` bold in the colour. The tempo detection joins in
+  P10-07.
+- Audio probe and tags (`usdx-audio/src/probe.rs`, built in P10-06): `probe(path) ->
+  AudioProbe` with the `gstreamer-pbutils` `Discoverer` (5 s timeout): format (`format_name`:
+  the short names, else `pb_utils_get_codec_description`), length, rate, channels and the
+  `artist`, `title`, `language-code` tags. `testmedia::tagged_tone_opus` writes a tagged
+  test tone (the tags through `TagSetter`).
+- QML: `NewSongPage.qml` (header, step bar, footer, Esc) with one file per step
+  (`NewSongAudioStep.qml`, `NewSongInfoStep.qml`, `NewSongLyricsStep.qml`; steps 4 to 6 in
+  P10-07) and `DiscardNewSongDialog.qml`. `Main.qml` owns the `NewSong` object and the page:
+  `showNewSongPage(audio)` (behind the 5.1 guard), `requestNewSongCancel(after)` (5.8 while
+  `hasInput`), `closeNewSongPage`; closing the window and the window's DropArea go through
+  them.
+- Settings (8.8): `lyrics_warn_syllables: u32 = 12` (a whole number 4-40).
 
 ---
 

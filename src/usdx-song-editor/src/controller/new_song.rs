@@ -51,7 +51,7 @@ impl Step {
 }
 
 /// The media files of step 1, in the order their names are planned.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum MediaKind {
     Audio,
     Vocals,

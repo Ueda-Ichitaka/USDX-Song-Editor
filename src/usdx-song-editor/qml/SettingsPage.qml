@@ -1,11 +1,12 @@
-// About me: the Settings page (UI_SPEC 4.10, task P8-03). A form in four
-// sections (Playback, Tap-along, Timing health, Saving) shows the document's
+// About me: the Settings page (UI_SPEC 4.10, task P8-03). A form in five
+// sections (Playback, Tap-along, Timing health, New songs, Saving) shows the document's
 // settingValues and hands every change to setSetting, which saves it at once
 // and applies it: the track a song opens with, the line padding, autoplay
 // (the value Shift+A toggles), Follow Playhead (the main menu's entry), the
 // tap latency with its Calibrate button (the Measure tap latency dialog),
-// the pre-roll, the tap-along start speed, the timing health thresholds and
-// the noise-floor margin of the vocal activity. The header's back button and
+// the pre-roll, the tap-along start speed, the timing health thresholds,
+// the noise-floor margin of the vocal activity and the new-song lyrics
+// step's syllable limit. The header's back button and
 // Esc return to the editor; Restore defaults asks first.
 
 import QtQuick
@@ -245,6 +246,21 @@ Kirigami.ScrollablePage {
             to: 40
             step: 1
             unit: qsTr("dB")
+        }
+
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: qsTr("New songs")
+        }
+
+        Usdx.SettingSpinBox {
+            Kirigami.FormData.label: qsTr("Warn when a lyrics line has more than:")
+            document: page.document
+            key: "lyrics_warn_syllables"
+            from: 4
+            to: 40
+            step: 1
+            unit: qsTr("syllables")
         }
 
         Kirigami.Separator {

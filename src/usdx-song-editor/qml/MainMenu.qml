@@ -1,6 +1,7 @@
 // About me: the main menu of the shell (UI_SPEC 4.2): an isMenu
 // Kirigami.GlobalDrawer owned by the application window and opened by the
-// toolbar's Main menu button. It carries the file, edit and navigation
+// toolbar's Main menu button. New Song… (Ctrl+N) opens the New song page
+// (UI_SPEC 4.13) first. It carries the file, edit and navigation
 // actions with their shortcuts, the song end actions (End Song at Playhead
 // writes #END there and removes the notes after it, Remove Song End drops
 // #END; user decision 2026-11-15) and the Open Recent submenu, which rebuilds
@@ -63,6 +64,12 @@ Kirigami.GlobalDrawer {
     enabled: true
 
     actions: [
+        Kirigami.Action {
+            text: qsTr("New Song…")
+            icon.name: "document-new"
+            shortcut: "Ctrl+N"
+            onTriggered: drawer.shell.showNewSongPage("")
+        },
         Kirigami.Action {
             text: qsTr("Open…")
             icon.name: "document-open"

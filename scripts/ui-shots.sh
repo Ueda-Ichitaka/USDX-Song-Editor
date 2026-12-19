@@ -10,11 +10,13 @@
 # and song-properties states open the Realize sample song (tasks P5-04, P6-02, P7-08,
 # P8-02, round R-13). The start-screen state seeds the
 # recent list with songs from the approved USDX Song Factory test folders
-# (plan section 9.5); without those folders it renders the empty start screen.
+# (plan section 9.5), and so does new-song-start; without those folders they render
+# the empty start screen.
 # The audio states open their reference songs (read-only; the app opens a copy):
 # audio-states-missing and audio-states-loading the aequitaS - Realize The Real
 # Lies sample of the karaoke dashboard, audio-states-no-vocals a corpus song
 # without a #VOCALS track; a missing song skips that state with a message.
+# The new-song states build their own fixture draft in a temporary home folder.
 # Usage: scripts/ui-shots.sh [state ...]  (no arguments: every known state).
 
 set -euo pipefail
@@ -35,7 +37,7 @@ readonly SIZE="1280x800"
 
 # The demo states that exist so far; the task that builds a screen adds its
 # state here (UI_SPEC 8.1).
-readonly STATES=("start-screen" "shortcuts" "settings" "editor" "pitch" "pitch-detecting" "pitch-mix" "line-text" "repair-anchor" "repair-block" "gap-shift-start" "gap-shift" "gap-shift-range" "tap-along" "export-anchors" "latency-calibration" "song-properties" "upgrade" "audio-states-missing" "audio-states-loading" "audio-states-no-vocals")
+readonly STATES=("start-screen" "shortcuts" "settings" "editor" "pitch" "pitch-detecting" "pitch-mix" "line-text" "repair-anchor" "repair-block" "gap-shift-start" "gap-shift" "gap-shift-range" "tap-along" "export-anchors" "latency-calibration" "song-properties" "upgrade" "audio-states-missing" "audio-states-loading" "audio-states-no-vocals" "new-song-start" "new-song-audio" "new-song-info" "new-song-lyrics" "new-song-cancel")
 
 # The reference songs of the audio states (user decisions recorded in
 # Plan/PROGRESS.md, task P4-04).
@@ -135,7 +137,7 @@ render_one() {
   conf="$(mktemp -d)"
   trap 'rm -rf "$conf"' RETURN
   cp "$scheme" "$conf/kdeglobals"
-  if [[ "$state" == "start-screen" ]]; then
+  if [[ "$state" == "start-screen" || "$state" == "new-song-start" ]]; then
     # Best effort: with the Factory test folders present the recent list
     # matches the reference image, else the empty start screen renders.
     local songs

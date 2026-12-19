@@ -11,6 +11,11 @@
 // created once and pushed onto the page stack as items.
 // The Export anchors dialog (UI_SPEC 5.5) belongs to the window, so the main
 // menu opens it over any page and the repair page's button uses the same one.
+// The New song page (UI_SPEC 4.13) opens behind the Save changes? guard, from
+// the menu, the toolbars, the start screen and an audio file dropped on the
+// start screen; files dropped while it is shown fill its rows. Cancel, Esc
+// and closing the window ask with the Discard the new song? dialog (5.8)
+// while it holds lyrics or taps.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -85,6 +90,15 @@ Kirigami.ApplicationWindow {
         player: root.player
     }
 
+    // The new-song draft behind the New song page (task P10-06).
+    property Usdx.NewSong newSong: Usdx.NewSong {
+        objectName: "newSong"
+    }
+
+    // The action after the Discard the new song? dialog's Discard, else
+    // null (the page just closes).
+    property var afterDiscard: null
+
     // The action waiting behind a Save changes? or Song changed on disk
     // dialog; null while no transition is pending.
     property var pendingAction: null
@@ -93,7 +107,8 @@ Kirigami.ApplicationWindow {
     height: root.songDocument.windowHeight
     minimumWidth: 960
     minimumHeight: 600
-    title: root.songDocument.windowTitle
+    title: root.newSongPageItem && root.pageStack.currentItem === root.newSongPageItem
+           ? qsTr("New song · USDX Song Editor") : root.songDocument.windowTitle
 
     pageStack.globalToolBar.style: Kirigami.ApplicationHeaderStyle.None
     // The page stack must stay single-column: Kirigami's PageRow switches to
@@ -217,6 +232,58 @@ Kirigami.ApplicationWindow {
     property Item propertiesPageItem: null
     property Item repairPageItem: null
     property Item tapAlongPageItem: null
+    property Item newSongPageItem: null
+
+    // newSongShown tells whether the New song page is on top.
+    readonly property bool newSongShown: root.newSongPageItem !== null
+                                         && root.pageStack.currentItem === root.newSongPageItem
+
+    // showNewSongPage opens the New song page behind the Save changes?
+    // guard, with `audio` (a url, may be empty) as the song audio.
+    function showNewSongPage(audio) {
+        root.requestTransition(() => root.openNewSongPage(audio));
+    }
+
+    // openNewSongPage starts a new draft and pushes the page.
+    function openNewSongPage(audio) {
+        if (!root.newSongPageItem) {
+            root.newSongPageItem = newSongPageComponent.createObject(root.contentItem, {
+                visible: false
+            });
+        }
+        if (!root.newSongShown) {
+            root.newSong.reset();
+        }
+        if (audio && audio.toString().length > 0) {
+            root.newSongPageItem.dropFile(audio);
+        }
+        root.pushPageItem(root.newSongPageItem);
+    }
+
+    // requestNewSongCancel closes the New song page, asking first while it
+    // holds lyrics or taps (UI_SPEC 5.8); `after` runs once it is closed.
+    function requestNewSongCancel(after) {
+        root.afterDiscard = after || null;
+        if (root.newSong.hasInput) {
+            discardNewSongDialog.open();
+        } else {
+            root.closeNewSongPage();
+        }
+    }
+
+    // closeNewSongPage drops the draft and returns to where the workflow
+    // started (the start screen or the open song).
+    function closeNewSongPage() {
+        if (root.newSongShown) {
+            root.pageStack.pop();
+        }
+        root.newSong.reset();
+        const after = root.afterDiscard;
+        root.afterDiscard = null;
+        if (after) {
+            after();
+        }
+    }
 
     // pushPageItem pushes the page unless it is already the current page.
     function pushPageItem(page: Item) {
@@ -334,9 +401,13 @@ Kirigami.ApplicationWindow {
     Component.onCompleted: root.songDocument.refreshRecents()
 
     onClosing: (close) => {
-        // The close guard of UI_SPEC 5.1; the size is remembered only when
-        // the window really closes.
+        // The close guards of UI_SPEC 5.8 and 5.1; the size is remembered
+        // only when the window really closes.
         close.accepted = false;
+        if (root.newSongShown) {
+            root.requestNewSongCancel(() => root.requestTransition(() => root.quitNow()));
+            return;
+        }
         root.requestTransition(() => root.quitNow());
     }
 
@@ -362,9 +433,21 @@ Kirigami.ApplicationWindow {
     DropArea {
         anchors.fill: parent
         onDropped: (drop) => {
-            const url = Time.songUrlOf(drop.hasUrls ? drop.urls : []);
+            const urls = drop.hasUrls ? drop.urls : [];
+            // Files dropped on the New song page fill its rows.
+            if (root.newSongShown) {
+                for (const dropped of urls) {
+                    root.newSongPageItem.dropFile(dropped);
+                }
+                return;
+            }
+            const url = Time.songUrlOf(urls);
             if (url !== null) {
                 root.requestOpen(url);
+            } else if (!root.songDocument.isLoaded && urls.length > 0
+                       && root.newSong.isAudioFile(urls[0])) {
+                // An audio file on the start screen starts a new song.
+                root.showNewSongPage(urls[0]);
             } else {
                 root.showPassiveNotification(
                     qsTr("Only UltraStar song files (.txt) can be opened."), 4000);
@@ -538,6 +621,14 @@ Kirigami.ApplicationWindow {
         onRejected: root.pendingAction = null
     }
 
+    Usdx.DiscardNewSongDialog {
+        id: discardNewSongDialog
+
+        newSong: root.newSong
+        onDiscardChosen: root.closeNewSongPage()
+        onRejected: root.afterDiscard = null
+    }
+
     Kirigami.PromptDialog {
         id: openErrorDialog
 
@@ -621,6 +712,16 @@ Kirigami.ApplicationWindow {
             document: root.songDocument
             player: root.player
             tapSession: root.tapSession
+            shell: root
+        }
+    }
+
+    Component {
+        id: newSongPageComponent
+
+        Usdx.NewSongPage {
+            newSong: root.newSong
+            document: root.songDocument
             shell: root
         }
     }

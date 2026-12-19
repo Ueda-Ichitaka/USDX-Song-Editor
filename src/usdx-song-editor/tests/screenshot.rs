@@ -15,7 +15,9 @@
 //! pitch states (round R-13) show the detected pitch over the notes, the
 //! detecting badge at 42 % and the curve of the mix; the song-properties
 //! state (task P8-02) shows the Song properties page of the song; the
-//! upgrade state (task P8-01) shows the upgrade dialog over it.
+//! upgrade state (task P8-01) shows the upgrade dialog over it; the five
+//! new-song states (task P10-06) show the main menu and the New song page on
+//! steps 1 to 3 and with its discard dialog.
 
 use cxx_qt_lib::QString;
 use std::fs;
@@ -375,12 +377,13 @@ fn the_shortcuts_state_lists_every_group() {
 
 #[test]
 fn the_settings_state_shows_the_settings_page() {
-    // UI_SPEC 4.10 (task P8-03): the Settings page with its four sections;
+    // UI_SPEC 4.10 (task P8-03): the Settings page with its five sections;
     // it needs no song. The count is every value the settings publish,
-    // including the toolbar's waveform track.
+    // including the toolbar's waveform track and the new-song syllable
+    // limit (task P10-06).
     let (status, stdout, written) = audio_state_run("settings", None);
     assert!(status.success() && written, "the run failed:\n{stdout}");
-    assert!(stdout.contains("settings demo: 15 values"), "got: {stdout}");
+    assert!(stdout.contains("settings demo: 16 values"), "got: {stdout}");
 }
 
 #[test]
@@ -493,5 +496,33 @@ impl ExpectOrTimeout for Option<std::process::ExitStatus> {
         self.unwrap_or_else(|| {
             panic!("the screenshot run was killed by the test timeout: it never exited by itself")
         })
+    }
+}
+
+#[test]
+fn the_new_song_states_show_the_page_with_the_fixture_draft() {
+    // UI_SPEC 4.13 and 8.1 (task P10-06): the main menu with New Song…, and
+    // the New song page on steps 1 to 3 and with the discard dialog, from a
+    // fixture draft (a tagged test tone as song audio and vocals track, the
+    // lyrics of the mock page) in a temporary home folder.
+    for (state, expected) in [
+        ("new-song-start", "new song demo: menu open"),
+        (
+            "new-song-audio",
+            "new song demo: step 1, audio ready, pitch 12 %",
+        ),
+        (
+            "new-song-info",
+            "new song demo: step 2, Lumen Harbor - Paper Lanterns, pitch 47 %",
+        ),
+        (
+            "new-song-lyrics",
+            "new song demo: step 3, 14 lines, pitch 81 %",
+        ),
+        ("new-song-cancel", "new song demo: discard dialog, 105 taps"),
+    ] {
+        let (status, stdout, written) = audio_state_run(state, None);
+        assert!(status.success() && written, "{state} failed:\n{stdout}");
+        assert!(stdout.contains(expected), "{state} got: {stdout}");
     }
 }

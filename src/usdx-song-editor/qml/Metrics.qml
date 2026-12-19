@@ -133,4 +133,18 @@ QtObject {
     property real propertiesChecksWidth: 380
     property real propertiesChecksPadding: 10
     property real propertiesOnSaveLabelWidth: 120
+    // The New song page (UI_SPEC 4.13): the step bar and footer padding
+    // (8 / 16 px) and spacing, the 22 px step circles with the gap around
+    // the joining lines, the lyrics preview column (360 px) with its line
+    // number column (24 px) and the gaps between chips of one word (1 px)
+    // and between words (6 px).
+    property real newSongBarPaddingHorizontal: 16
+    property real newSongBarPaddingVertical: 8
+    property real newSongBarSpacing: 6
+    property real newSongBarLineGap: 6
+    property real newSongStepCircle: 22
+    property real newSongPreviewWidth: 360
+    property real newSongLineNumberWidth: 24
+    property real newSongSyllableGap: 1
+    property real newSongWordGap: 6
 }

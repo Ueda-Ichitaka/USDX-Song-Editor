@@ -1110,18 +1110,32 @@ window size, and the syllable limit of the new-song lyrics step (`lyrics_warn_sy
 
 ### 8.9 New song page
 
-- `controller/new_song.rs` (plain Rust): `NewSongDraft` holds the input of all steps (files,
-  headers, songs folder, lyrics text, rules, tempo, grid, taps), the current step, and
-  answers `complete(step)`, `folder_name()`, `file_plan()` (the target names of 4.13 step 2:
-  `Artist - Title` with the suffixes `[Vocals]`, `[Instrumental]`, `[CO]`, `[BG]`; the
-  characters `/ \ : * ? " < > |` and control characters become `_`; leading and trailing dots
-  and spaces are removed; a source used twice is copied once), `syllables()`,
-  `long_lines(limit)`, `has_input()` (for the discard dialog) and `create()`.
-- `create()`: builds the song (6.14), then writes into a hidden sibling folder
-  `<songs>/.<name>.partial` (copies, then the song file, each synced), then renames it to
-  `<songs>/<name>`; a failure at any point removes the partial folder and returns the cause;
-  the rename fails when the target exists. Then the editor opens the new file (recent songs,
-  pitch overlay on, review marks set).
+- `controller/new_song.rs` (plain Rust, built in P10-04): `NewSongDraft` holds the input of
+  all steps (the six media files by `MediaKind`, the probe result of the song audio, the
+  song information, the songs folder, the lyrics text, tempo, grid, the taps each with the
+  syllable it was made for, the detected pitch and whether its detection finished) and the
+  current `Step`. It answers `complete(step)` (the step's own needs), `can_open(step)` (every
+  step before is complete), `go_to`/`go_next`/`go_back`, `folder_name()`, `file_plan()`
+  (the song file first, then the copies in kind order: `Artist - Title` with the suffixes
+  `[Vocals]`, `[Instrumental]`, `[CO]`, `[BG]` and the source's extension; the characters
+  `/ \ : * ? " < > |` and control characters become `_`, dots and spaces are trimmed from
+  both ends; a source used for several kinds is copied once under its first kind's name,
+  different sources with one name are `PlanError::NameClash`), `header_name(kind)`,
+  `syllables()`, `long_lines(limit)`, `has_input()` and `create()`.
+- `set_media(Audio, ..)` with another file clears the probe result, the taps and the tempo;
+  another pitch source (the vocals, else the song audio) resets the pitch. `set_lyrics`
+  keeps the taps whose syllables lead the new text unchanged and returns how many it
+  dropped; `taps_dropped_by` previews that. `push_tap`/`undo_tap`/`next_untapped` serve the
+  tap session (P10-05).
+- `create()`: checks every step (`CreateError::Incomplete`, `Exists` for a taken folder),
+  builds the song (6.14) with `grid_bpm(tempo, grid)`, then writes into the hidden sibling
+  folder `<songs>/.<name>.partial` (a stale one is removed first; the copies, then the song
+  file, each synced), checks the target is still free and renames the folder into place; a
+  failure at any point removes the partial folder and returns `CreateError::Io` with the
+  reason worded for "Could not create the song: " (`no permission to write in "<folder>"`,
+  `the disk is full`, `"<file>" was not found`). It returns the song file and the borrowed
+  note indices. Then the editor opens the new file (recent songs, pitch overlay on, review
+  marks set; P10-07, P10-08).
 - `controller/new_song_tap.rs`: a tap session over the draft's syllables without note
   targets: `key_down/key_up/undo_tap/stop`, the resume point (the last tap's release, or the
   song start) minus the pre-roll, latency subtraction as `TapSession` (8.2).

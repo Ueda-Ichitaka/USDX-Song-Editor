@@ -904,6 +904,10 @@ the step's body, footer.
   fields." Dropping a file fills the first empty row whose filter matches it (audio: song
   audio, then vocals, then instrumental; a file name containing "[Vocals]" or
   "[Instrumental]" goes to that row).
+- Choosing another song audio while taps exist asks first (user decision 2026-12-19, "Drop
+  taps and tempo"): `PromptDialog` type Warning, title "Use another song audio?", text "The
+  112 taps and the detected tempo belong to the current song audio and are dropped.", buttons
+  "Use the new file", "Cancel". The tempo is detected again for the new file.
 - When the vocals track is set (else the song audio), the pitch detection of that file starts
   in the background (the R-13 detection and cache); a changed file restarts it. Without a
   vocals track the job line adds " (no vocals track: the pitches will be less reliable)".
@@ -927,7 +931,11 @@ the step's body, footer.
   `Artist - Title [CO].<ext>`, `Artist - Title [BG].<ext>`, `Artist - Title.<ext>` (video;
   user decisions 2026-12-19: the Factory's suffixes, `[BG]` for the background). The
   characters `/ \ : * ? " < > |` and control characters become `_`; leading and trailing dots
-  and spaces are removed. The preview follows every keystroke.
+  and spaces are removed. The preview follows every keystroke. A file chosen for two rows
+  (for example one video file as song audio and video) is copied once and both headers name
+  it; two different files that would get the same name (a song audio and a video that are
+  both `.mp4`) show the error line "The song audio and the video would get the same file
+  name." and Next stays disabled (user decision 2026-12-19, "Use one file").
 - When the folder exists, the card shows the error line "A folder with this name already
   exists in <songs folder>" and Next stays disabled.
 - Complete: artist, title and songs folder set, the folder does not exist yet.
@@ -957,6 +965,11 @@ the step's body, footer.
   written into the text. Split again removes every `|` and splits the whole text anew; it asks
   first when the text already has splits ("Split all words again? Your own splits
   are replaced.", Split / Cancel). Typing never splits on its own.
+- Changing the lyrics after tapping keeps the taps up to the first changed syllable (user
+  decision 2026-12-19, "Keep up to the change"; a new line break changes no syllable). When
+  an edit drops taps, an Information `InlineMessage` under the preview says so: "This change
+  dropped 3 taps. Tapping goes on from the first changed syllable." (singular "1 tap"); it
+  closes with the next edit that drops none.
 - A line with more syllables than the settings' "Warn above" (4.10, default 12) shows a
   Warning `InlineMessage` under the preview for the first such line: "Line 23 has 15
   syllables. Long lines are hard to read while singing; an Enter in the text splits it into

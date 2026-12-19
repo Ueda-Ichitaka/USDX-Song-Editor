@@ -14,7 +14,9 @@
 //! and the anchors export), the tap-along session controller and the
 //! detected pitch overlay (the curve folded to the notes, its detection
 //! state), the song properties page (form values, checks, header edits) and
-//! the format upgrade (its view for the page and the dialog, the upgrade).
+//! the format upgrade (its view for the page and the dialog, the upgrade),
+//! and the new-song page's draft (its steps, the new folder's names and
+//! the creation of the song).
 
 pub mod calibration;
 pub mod editing;
@@ -25,6 +27,7 @@ pub mod lanes;
 pub mod line_health;
 pub mod line_text;
 pub mod model_update;
+pub mod new_song;
 pub mod notes;
 pub mod pitch_overlay;
 pub mod properties;

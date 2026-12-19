@@ -95,6 +95,8 @@ fn loaded_song() -> (TempDir, LoadedSong) {
         history: usdx_edit::history::History::new(),
         changes,
         read_only: false,
+        marks: Default::default(),
+        pitch_forced: false,
     };
     (dir, loaded)
 }

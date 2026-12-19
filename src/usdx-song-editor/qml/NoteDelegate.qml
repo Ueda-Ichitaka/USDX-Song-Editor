@@ -18,7 +18,9 @@
 // (user decision 2026-11-15). A double click opens the sheet's inline
 // syllable field for the note. The note shows its syllable inside (user
 // decision 2026-11-18). A host sheet that marks racing notes (the repair
-// sheet, through racingNote) gets them in the negative colour.
+// sheet, through racingNote) gets them in the negative colour. A note marked
+// for review (UI_SPEC 4.13 "After Create", task P10-08) carries a 1.5 px
+// dashed outline in neutralTextColor inside its own border.
 
 import QtQuick
 import QtQuick.Shapes
@@ -37,6 +39,9 @@ Rectangle {
     required property string text
     required property int lineOffset
     required property bool selected
+    // Whether the note is marked for review (its pitch was borrowed when
+    // the song was created; task P10-08).
+    required property bool review
     required property real ghostStart
     required property int ghostLength
 
@@ -422,5 +427,49 @@ Rectangle {
         height: 12
         radius: 1
         color: Kirigami.Theme.textColor
+    }
+
+    // The review outline (UI_SPEC 4.13 "After Create"): 1.5 px dashed in
+    // neutralTextColor, inside the note's own border.
+    Shape {
+        id: reviewOutline
+
+        // The outline's stroke width (UI_SPEC 4.13: 1.5 px).
+        readonly property real lineWidth: 1.5
+        readonly property real inset: (note.selected ? note.border.width : 0)
+                                      + reviewOutline.lineWidth / 2
+
+        objectName: "reviewOutline"
+        visible: note.review
+        anchors.fill: parent
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            strokeColor: Kirigami.Theme.neutralTextColor
+            strokeWidth: reviewOutline.lineWidth
+            strokeStyle: ShapePath.DashLine
+            dashPattern: [3, 2]
+            capStyle: ShapePath.FlatCap
+            fillColor: "transparent"
+            startX: reviewOutline.inset
+            startY: reviewOutline.inset
+
+            PathLine {
+                x: reviewOutline.width - reviewOutline.inset
+                y: reviewOutline.inset
+            }
+            PathLine {
+                x: reviewOutline.width - reviewOutline.inset
+                y: reviewOutline.height - reviewOutline.inset
+            }
+            PathLine {
+                x: reviewOutline.inset
+                y: reviewOutline.height - reviewOutline.inset
+            }
+            PathLine {
+                x: reviewOutline.inset
+                y: reviewOutline.inset
+            }
+        }
     }
 }

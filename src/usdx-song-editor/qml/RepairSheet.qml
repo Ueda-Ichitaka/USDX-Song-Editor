@@ -436,7 +436,8 @@ Rectangle {
                 anchors.fill: parent
                 audioPath: sheet.audioPath
                 showPitch: root.document !== null
-                           && root.document.settingValues.show_pitch === true
+                           && (root.document.settingValues.show_pitch === true
+                               || root.document.pitchForced)
                 bpm: sheet.bpm
                 gapMs: sheet.gapMs
                 startBeat: sheet.startBeat

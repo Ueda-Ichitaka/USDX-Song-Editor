@@ -24,6 +24,9 @@ QtObject {
     property real lineColumnGap: 6
     property real lineHealthWidth: 16
     property real healthDotSize: 9
+    // The review dot of a line with notes marked for review (UI_SPEC 4.13
+    // "After Create", task P10-08).
+    property real reviewDotSize: 6
     property real racingBarWidth: 3
 
     // Search field margin above the list.

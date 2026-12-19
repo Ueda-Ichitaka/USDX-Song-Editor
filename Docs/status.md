@@ -3,7 +3,7 @@
 Where the application stands, task by task. The work plan is `Plan/IMPLEMENTATION_PLAN.md`,
 the task checklist `Plan/PROGRESS.md`; this page translates them into user-visible terms.
 
-Version 0.9.5, development build (16 December 2026).
+Version 0.9.6, development build (19 December 2026).
 
 ## In the current build
 
@@ -38,6 +38,7 @@ Version 0.9.5, development build (16 December 2026).
 | Detected pitch over the notes: the waveform track's pitch (pyin, cached) as a line folded to the notes' octaves, faded by confidence; "Detecting the pitch... N %" badge; one toolbar switch, remembered, also on the repair sheet | toolbar |
 | Song properties page (Kirigami Addons FormCard): Song, Timing and Media tags, one undo step per edit, #BPM with the keep-times question, #GAP set to the playhead, missing media files flagged, other tags kept; checks panel with the format check and the line health (click jumps to the line) and the On save facts | toolbar, main menu |
 | Upgrade to format 1.1.0: #VERSION, #AUDIO from #MP3, #ENCODING and #RELATIVE removed (relative beats made absolute), UTF-8 without BOM, LF, the closing E; a dialog with the change list and the line diff, one undo step; the page's Upgrade section lists the pending changes | song properties page |
+| New song from an audio file in six steps: audio and media files (probe line, drop to fill), song info from the tags with the new folder's file names, lyrics split by hyphenation rules with a syllable preview, tempo detection with clicks, Tap tempo and the note grid, the tap step over the whole song (speed, track, latency), and Create song (folder, copies, song file, opened in the editor); the pitch per note from the detected vocals, notes without one marked for review in the editor (dashed outline, lines pane dot, header pill, Previous / Next / Clear marks) | main menu, Ctrl+N, toolbar New, start screen |
 | Repair timing page: overview strip, anchor + stretch with preview (A pins a line start), block move/scale with snapping, one undo step per Apply | Ctrl+R |
 | Shift #GAP repair mode: the first note's true time moves the whole song (#GAP) or a range of lines chosen on the overview strip (whole beats) | repair page, A |
 | Tap-along page (line starts or syllables, 0.5x to 1x, latency correction) and the Measure tap latency dialog | T, repair page |

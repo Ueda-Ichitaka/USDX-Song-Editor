@@ -292,43 +292,26 @@ impl EditorController {
         self.commit(patch)
     }
 
-    /// undo takes the last edit step back and rebuilds the song view.
+    /// undo takes the last edit step back, moves the review marks and
+    /// rebuilds the song view.
     pub fn undo(&mut self) -> Option<String> {
-        let label = {
-            let loaded = self.loaded.as_mut()?;
-            loaded.history.undo(&mut loaded.document)?
-        };
-        self.rebuild_song();
-        Some(label)
+        self.loaded.as_mut()?.undo()
     }
 
-    /// redo re-applies the last undone edit step and rebuilds the song
-    /// view.
+    /// redo re-applies the last undone edit step, moves the review marks
+    /// and rebuilds the song view.
     pub fn redo(&mut self) -> Option<String> {
-        let label = {
-            let loaded = self.loaded.as_mut()?;
-            loaded.history.redo(&mut loaded.document)?
-        };
-        self.rebuild_song();
-        Some(label)
+        self.loaded.as_mut()?.redo()
     }
 
-    /// commit applies a built patch as one history step and rebuilds the
-    /// song view, so the lines, notes and times follow the edit.
+    /// commit applies a built patch as one history step, moves the review
+    /// marks and rebuilds the song view, so the lines, notes and times
+    /// follow the edit.
     pub(crate) fn commit(&mut self, patch: Patch) -> Result<(), EditError> {
         let Some(loaded) = self.loaded.as_mut() else {
             return Ok(());
         };
-        loaded.history.commit(&mut loaded.document, patch)?;
-        self.rebuild_song();
-        Ok(())
-    }
-
-    /// rebuild_song rebuilds the derived song view from the document.
-    fn rebuild_song(&mut self) {
-        if let Some(loaded) = self.loaded.as_mut() {
-            loaded.song = Song::from_document(&loaded.document);
-        }
+        loaded.commit(patch)
     }
 
     /// require_loaded returns the loaded song or a stale-patch error, so

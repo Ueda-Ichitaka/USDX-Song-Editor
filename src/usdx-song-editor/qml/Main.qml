@@ -94,11 +94,17 @@ Kirigami.ApplicationWindow {
     property Usdx.NewSong newSong: Usdx.NewSong {
         objectName: "newSong"
 
-        // Create song wrote the song: the page closes without asking and
-        // the editor opens it (the Save changes? guard ran before the
-        // page opened).
-        onSongCreated: (url) => {
-            root.afterDiscard = () => root.songDocument.open(url);
+        // Create song wrote the song: the page closes without asking, the
+        // editor opens it (the Save changes? guard ran before the page
+        // opened), marks the notes with a borrowed pitch for review and
+        // shows the pitch overlay for this song (UI_SPEC 4.13 "After
+        // Create").
+        onSongCreated: (url, borrowed) => {
+            root.afterDiscard = () => {
+                if (root.songDocument.open(url)) {
+                    root.songDocument.markForReview(borrowed);
+                }
+            };
             root.closeNewSongPage();
         }
     }

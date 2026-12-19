@@ -11,14 +11,19 @@
 //! playback follow moves the current line to the line being sung within the
 //! current voice (`line_at_ms`, `follow_playback`). The loaded song keeps
 //! the format facts of the file on disk (`DiskFormat`), which the "On save"
-//! section compares with the document after a format upgrade.
+//! section compares with the document after a format upgrade, and the notes
+//! marked for review after Create song (task P10-08): every step goes
+//! through `LoadedSong::commit`, `undo` and `redo`, so the marks follow the
+//! row ops, and Previous / Next marked note select a mark and go to its
+//! line; the created song also shows the pitch overlay until another song
+//! opens (`pitch_forced`).
 
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use usdx_edit::History;
 use usdx_edit::changes::ChangeLog;
+use usdx_edit::{EditError, History, Patch, RowOp};
 use usdx_format::bytes::{Terminator, TextEncoding, decode};
 use usdx_format::headers::Version;
 use usdx_format::rows::{Document, RowId, classify};
@@ -26,6 +31,7 @@ use usdx_format::serialize::{dominant_terminator, serialize};
 use usdx_format::song::{Line, Song};
 
 use crate::controller::fingerprint::FileFingerprint;
+use crate::controller::review_marks::ReviewMarks;
 
 /// The default line padding of the autoplay play range in ms (plan 8.6:
 /// 0.3 s, the same padding the Play line button uses); the settings'
@@ -68,6 +74,47 @@ pub struct LoadedSong {
     pub read_only: bool,
     /// The format facts of the file as read or last saved.
     pub disk_format: DiskFormat,
+    /// The notes marked for review after Create song (task P10-08); they
+    /// follow every step `commit`, `undo` and `redo` apply.
+    pub marks: ReviewMarks,
+    /// Whether the pitch overlay shows for this song whatever the setting
+    /// says (Create song; user decision 2026-12-19, "This song only").
+    pub pitch_forced: bool,
+}
+
+impl LoadedSong {
+    /// commit applies a patch as one history step, lets the review marks
+    /// follow its row ops and rebuilds the song view.
+    pub fn commit(&mut self, patch: Patch) -> Result<(), EditError> {
+        let ops = patch.ops.clone();
+        self.history.commit(&mut self.document, patch)?;
+        self.changed(&ops);
+        Ok(())
+    }
+
+    /// undo takes the last step back (the marks follow its inverse) and
+    /// returns its label.
+    pub fn undo(&mut self) -> Option<String> {
+        let ops = self.history.next_undo()?.inverse().ops;
+        let label = self.history.undo(&mut self.document)?;
+        self.changed(&ops);
+        Some(label)
+    }
+
+    /// redo applies the last undone step again and returns its label.
+    pub fn redo(&mut self) -> Option<String> {
+        let ops = self.history.next_redo()?.ops.clone();
+        let label = self.history.redo(&mut self.document)?;
+        self.changed(&ops);
+        Some(label)
+    }
+
+    /// changed follows one applied step: the marks move with its row ops
+    /// and the song view is rebuilt.
+    fn changed(&mut self, ops: &[RowOp]) {
+        self.marks.follow(ops, &self.document);
+        self.song = Song::from_document(&self.document);
+    }
 }
 
 /// The state of one editing session.
@@ -159,6 +206,8 @@ impl EditorController {
             changes,
             read_only,
             disk_format,
+            marks: ReviewMarks::default(),
+            pitch_forced: false,
         });
         self.current_line = 0;
         self.selection.clear();
@@ -408,6 +457,126 @@ impl EditorController {
             offset += voice.lines.len();
         }
         None
+    }
+}
+
+impl EditorController {
+    /// mark_for_review marks the notes at the borrowed indices (song order)
+    /// of the loaded song (Create song, task P10-08).
+    pub fn mark_for_review(&mut self, borrowed: &[usize]) {
+        if let Some(loaded) = self.loaded.as_mut() {
+            loaded.marks = ReviewMarks::from_borrowed(&loaded.document, borrowed);
+        }
+    }
+
+    /// force_pitch shows the pitch overlay for the loaded song whatever
+    /// the setting says, or ends that.
+    pub fn force_pitch(&mut self, on: bool) {
+        if let Some(loaded) = self.loaded.as_mut() {
+            loaded.pitch_forced = on;
+        }
+    }
+
+    /// pitch_forced tells whether the loaded song shows the pitch overlay
+    /// whatever the setting says.
+    pub fn pitch_forced(&self) -> bool {
+        self.loaded
+            .as_ref()
+            .is_some_and(|loaded| loaded.pitch_forced)
+    }
+
+    /// clear_review_marks removes every mark (Clear marks).
+    pub fn clear_review_marks(&mut self) {
+        if let Some(loaded) = self.loaded.as_mut() {
+            loaded.marks.clear();
+        }
+    }
+
+    /// review_count is the number of marked notes.
+    pub fn review_count(&self) -> usize {
+        self.loaded.as_ref().map_or(0, |loaded| loaded.marks.len())
+    }
+
+    /// is_marked tells whether a note is marked for review.
+    pub fn is_marked(&self, id: RowId) -> bool {
+        self.loaded
+            .as_ref()
+            .is_some_and(|loaded| loaded.marks.contains(id))
+    }
+
+    /// line_review_counts counts the marks of every line in the lines
+    /// pane's global order.
+    pub fn line_review_counts(&self) -> Vec<usize> {
+        let Some(loaded) = self.loaded.as_ref() else {
+            return Vec::new();
+        };
+        loaded
+            .song
+            .voices
+            .iter()
+            .flat_map(|voice| voice.lines.iter())
+            .map(|line| loaded.marks.count_in(line))
+            .collect()
+    }
+
+    /// has_next_marked tells whether a mark follows the selection.
+    pub fn has_next_marked(&self) -> bool {
+        self.next_marked().is_some()
+    }
+
+    /// has_previous_marked tells whether a mark comes before the selection.
+    pub fn has_previous_marked(&self) -> bool {
+        self.previous_marked().is_some()
+    }
+
+    /// select_next_marked selects the next marked note and goes to its
+    /// line; false at the last mark.
+    pub fn select_next_marked(&mut self) -> bool {
+        let next = self.next_marked();
+        self.select_marked(next)
+    }
+
+    /// select_previous_marked selects the previous marked note and goes to
+    /// its line; false at the first mark.
+    pub fn select_previous_marked(&mut self) -> bool {
+        let previous = self.previous_marked();
+        self.select_marked(previous)
+    }
+
+    /// next_marked is the first mark after the last selected note.
+    fn next_marked(&self) -> Option<RowId> {
+        let loaded = self.loaded.as_ref()?;
+        loaded.marks.next_after(self.selection.last().copied())
+    }
+
+    /// previous_marked is the last mark before the first selected note.
+    fn previous_marked(&self) -> Option<RowId> {
+        let loaded = self.loaded.as_ref()?;
+        loaded
+            .marks
+            .previous_before(self.selection.first().copied())
+    }
+
+    /// select_marked makes the note the selection and its line current.
+    fn select_marked(&mut self, id: Option<RowId>) -> bool {
+        let Some(id) = id else {
+            return false;
+        };
+        let line = self.loaded.as_ref().and_then(|loaded| {
+            loaded
+                .song
+                .voices
+                .iter()
+                .flat_map(|voice| voice.lines.iter())
+                .position(|line| line.notes.contains(&id))
+        });
+        self.selection.clear();
+        self.selection.insert(id);
+        self.anchor = Some(id);
+        if let Some(line) = line {
+            self.go_to_line(line);
+        }
+        true
     }
 }
 

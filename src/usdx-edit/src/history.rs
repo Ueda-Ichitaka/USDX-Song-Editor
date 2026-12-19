@@ -9,6 +9,8 @@
 //! `is_dirty` and `unsaved_steps` compare the current history position
 //! against the saved file. It exists so the UI's undo and redo commands and
 //! the unsaved-changes guard work on patches instead of document snapshots.
+//! The next undo and redo patches can be read, so a caller can follow the
+//! row ops a step applies.
 
 use usdx_format::rows::Document;
 
@@ -113,6 +115,17 @@ impl History {
     /// unsaved changes" pill and dialog texts.
     pub fn unsaved_steps(&self) -> usize {
         self.undo_stack.len().abs_diff(self.saved) + self.saved_detour
+    }
+
+    /// next_undo returns the patch `undo` would take back; its inverse is
+    /// what undo applies (the review marks follow the row ops).
+    pub fn next_undo(&self) -> Option<&Patch> {
+        self.undo_stack.last()
+    }
+
+    /// next_redo returns the patch `redo` would apply again.
+    pub fn next_redo(&self) -> Option<&Patch> {
+        self.redo_stack.last()
     }
 
     /// undo_label returns the label of the step `undo` would perform.

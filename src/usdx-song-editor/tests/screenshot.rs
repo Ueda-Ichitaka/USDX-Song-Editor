@@ -501,9 +501,9 @@ impl ExpectOrTimeout for Option<std::process::ExitStatus> {
 
 #[test]
 fn the_new_song_states_show_the_page_with_the_fixture_draft() {
-    // UI_SPEC 4.13 and 8.1 (tasks P10-06 and P10-07): the main menu with New
-    // Song…, and the New song page on steps 1 to 6 and with the discard
-    // dialog, from a fixture draft (a 30 s tagged test tone as song audio
+    // UI_SPEC 4.13 and 8.1 (tasks P10-06 to P10-08): the main menu with New
+    // Song…, the New song page on steps 1 to 6 and with the discard dialog,
+    // and the editor with the created song's review marks, from a fixture draft (a 30 s tagged test tone as song audio
     // and vocals track, the lyrics of the mock page) in a temporary home
     // folder.
     for (state, expected) in [
@@ -532,6 +532,10 @@ fn the_new_song_states_show_the_page_with_the_fixture_draft() {
         (
             "new-song-create",
             "new song demo: step 6, Lumen Harbor - Paper Lanterns, pitch ready",
+        ),
+        (
+            "new-song-editor",
+            "new song demo: editor, Paper Lanterns, saved, 19 notes to review, pitch shown",
         ),
     ] {
         let (status, stdout, written) = audio_state_run(state, None);

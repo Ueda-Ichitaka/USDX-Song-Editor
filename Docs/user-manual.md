@@ -5,7 +5,7 @@ part of the current development build yet (see `Docs/status.md` for the exact li
 Everything described here follows the binding specification in `Plan/UI_SPEC.md`.
 
 - Application: USDX Song Editor (`io.github.ueda_ichitaka.UsdxSongEditor`)
-- Version this manual describes: 0.9.5
+- Version this manual describes: 0.9.6
 
 ## Contents
 
@@ -23,6 +23,7 @@ Everything described here follows the binding specification in `Plan/UI_SPEC.md`
 12. Settings
 13. The About page
 14. Where the settings live
+15. Creating a new song
 
 ## 1. Starting and quitting
 
@@ -50,7 +51,9 @@ really closes.
 ## 2. The start screen
 
 Without a song the editor page shows a placeholder: "No song open" with the hint "Open an
-UltraStar song file (.txt), or drop one onto this window" and an **Open song...** action.
+UltraStar song file (.txt), drop one onto this window, or create a new song from an audio
+file." and the buttons **Open song...** and **New song...** (section 15). Dropping an audio
+file on the start screen opens the New song page with it.
 
 Below it sits the recent songs list (up to 10 entries). Each row shows:
 
@@ -87,6 +90,7 @@ Left to right:
 | Control | Does |
 |---|---|
 | Main menu (icon) | opens the main menu drawer (section 10) |
+| New | opens the New song page (Ctrl+N, section 15) |
 | Open | opens the file dialog |
 | Save | saves to the song's own file (enabled with unsaved changes on an editable song) |
 | Undo / Redo | undo and redo of every edit step, unlimited |
@@ -96,13 +100,13 @@ Left to right:
 | Add note | the next click or drag on the note sheet places one new note (Esc cancels) |
 | Track | picks Mix, Vocals or Instrumental; missing tracks are greyed out (V). A newly opened song starts on the track the settings choose (Vocals when the song has a vocals file) |
 | Waveform | the track the waveform lane under the notes shows: **Same as playback** (default) or a fixed Mix, Vocals or Instrumental, for example the vocals while the mix plays. Remembered; a song without that file shows the playing track |
-| Detected pitch (curve icon) | draws the pitch sung in the waveform track as a line over the notes (on by default, remembered; section 4.4) |
+| Detected pitch (curve icon) | draws the pitch sung in the waveform track as a line over the notes (on by default, remembered; section 4.4). A song you just created shows it whatever the setting says; pressing the button then saves your choice as usual |
 | Speed | 0.5x, 0.75x or 1x ([ and ]) |
 | Repair timing | opens the repair page (Ctrl+R, section 5) |
 | Song properties | opens the song properties page (section 4.6) |
 
 Without a song the toolbar keeps only Play of the playback controls. When the window is too
-narrow for every label, Play line, Loop, Add note, Repair timing and Song properties show
+narrow for every label, New, Play line, Loop, Add note, Repair timing and Song properties show
 only their icons (hover them for the name); the labels come back on a wider window.
 
 ### 4.2 The lines pane (left)
@@ -116,6 +120,8 @@ The pane lists every lyric line of all voices with:
 - the joined syllable text, elided when too long
 - a health dot on the right: green "timing looks plausible", amber "suspicious", red
   "racing" with a red bar at the row's left edge; hovering shows the reason
+- after creating a song (section 15): a small amber dot before the health dot on lines with
+  notes marked for review; hovering shows "2 notes to review"
 
 The search field filters the rows case-insensitively by lyric text. The current line is
 highlighted and the list follows it; clicking a row jumps to that line.
@@ -124,7 +130,8 @@ highlighted and the list follows it; clicking a row jumps to that line.
 
 Shows for the current line: its position ("Line 5 of 23"), the time span in m:ss.ss, the
 duration, the note count, the syllable rate (syllables per second), the timing health as a
-coloured pill and the line type selector. The line's text is edited in the lyrics lane (see
+coloured pill, an amber "2 notes to review" pill on a line with notes marked for review
+(section 15) and the line type selector. The line's text is edited in the lyrics lane (see
 "Editing text" below).
 
 ### 4.4 The note sheet (right, centre)
@@ -510,6 +517,7 @@ The toolbar's leftmost button opens the menu drawer:
 
 | Item | Shortcut | Notes |
 |---|---|---|
+| New Song... | Ctrl+N | the New song page (section 15) |
 | Open... | Ctrl+O | |
 | Open Recent | | submenu with one entry per recent song plus Clear List |
 | Save | Ctrl+S | enabled with unsaved changes on an editable song |
@@ -556,6 +564,7 @@ dialog, leaves a pushed page, ends Add note, stops playback, or clears the selec
 | A | on the repair page: pin the current line's start at the playhead (Anchor + stretch), set the first note at the playhead (Shift #GAP) |
 | F1 / Ctrl+? | the Keyboard Shortcuts page |
 | Ctrl+Z / Ctrl+Shift+Z | undo / redo |
+| Ctrl+N | new song from an audio file (section 15) |
 
 With the mouse: Shift+drag on empty sheet space draws a new note, Shift+click there adds a
 4-beat note (section 4.4).
@@ -563,7 +572,7 @@ With the mouse: Shift+drag on empty sheet space draws a new note, Shift+click th
 ## 12. Settings
 
 The Settings page (Ctrl+, or **Settings** in the main menu) has the sections Playback,
-Tap-along, Timing health and Saving. The **Editor** button or Esc returns to the editor.
+Tap-along, Timing health, New songs and Saving. The **Editor** button or Esc returns to the editor.
 Everything applies and is saved at once; **Restore defaults** asks first and keeps the
 recent songs and the window size. Defaults:
 
@@ -582,6 +591,7 @@ recent songs and the window size. Defaults:
 | Suspicious when vocals are heard less than | 40 % of the note time |
 | Racing when vocals are heard less than | 0 % of the note time (0 turns it off) |
 | Vocals count as heard above the noise floor by | 12 dB |
+| Warn when a lyrics line has more than | 12 syllables (4-40) |
 
 What the values do:
 
@@ -604,3 +614,88 @@ version, the MIT licence and the repository URL. The **Editor** button (or Esc) 
 `~/.config/io.github.ueda_ichitaka.UsdxSongEditor/settings.toml`. It is read at start (a
 missing or broken file gives the defaults with a warning in the log) and written on every
 change. The recent songs list and the window size live there too.
+
+## 15. Creating a new song
+
+**New Song...** in the main menu (Ctrl+N), the **New** button of the toolbar, **New song...**
+on the start screen, or an audio file dropped on the start screen opens the New song page.
+With unsaved changes the Save changes? dialog asks first. The page leads through six steps;
+the step bar on top shows where you are, and a step already done is a link back to it.
+**Next** is enabled once the step has what it needs, **Back** and the links keep everything
+you entered, and nothing is written to disk before **Create song**. **Cancel** (or Esc)
+leaves the page; once you typed lyrics or tapped, the Discard the new song? dialog asks
+first. The footer line shows the pitch detection running in the background.
+
+### 15.1 Audio
+
+Choose the **Song audio** (required) and, if you have them, a **Vocals track**, an
+**Instrumental track**, a **Cover**, a **Background** and a **Video**. Each audio row shows
+its format, length and rate under it. You can also drop files onto the page: a file goes to
+the first empty row it fits (a name with "[Vocals]" or "[Instrumental]" goes to that row).
+The files are copied into the new song folder at the end; the originals stay where they are.
+
+The pitch of the vocals track (else of the song audio) is detected in the background from
+here on; the notes get their pitch from it. Without a vocals track the pitches are less
+reliable.
+
+### 15.2 Song info
+
+Artist and title come from the song audio's tags, else from its file name ("Artist -
+Title"); the language from the tags when they name one. Fill in or correct #ARTIST, #TITLE,
+#LANGUAGE, #YEAR, #GENRE and #CREATOR, and choose the **Songs folder**. The card below lists
+the new folder "Artist - Title" and every file it will hold, marked "new" or "copied". A
+folder that already exists, or two files that would get the same name, block Next.
+
+### 15.3 Lyrics
+
+Paste or type the lyrics, one sung line per text line (or **Load from file...**). Pasted text
+is split into syllables with the hyphenation rules of the **Rules** language; `|` marks a
+syllable break: type one to split, delete one to join. A `~` after a word holds its vowel on
+one more note. **Split again** splits the whole text anew (it asks when you made your own
+splits). The preview on the right shows the notes you will tap, line by line. A line with
+more syllables than the settings allow (12 by default) gets a warning; it does not block
+Next. Changing the lyrics after tapping keeps the taps up to the first changed syllable.
+
+### 15.4 Timing
+
+The tempo of the song audio is detected when the step opens. Check it: **Play with clicks**
+plays 10 s from the first beat with a click on every beat. If the clicks are off, pick half
+or double the tempo, type it (30.0 to 300.0), or press **Tap tempo** and press Space on
+eight beats; the tapped tempo then becomes the middle button and the first beat moves to
+your first press. The strip under it shows the waveform with a tick per beat.
+
+**Note grid** decides how finely the tapped notes snap: Coarse, **Fine** (default) or Very
+fine, each with the length of one beat. The text under it names the #BPM written. #GAP comes
+from your first tap in the next step.
+
+### 15.5 Tap
+
+The tap-along of section 5.4 for the whole song. Press Space: the song plays from a short
+pre-roll, then press Space at the start of each highlighted syllable and hold it for the note
+length. Backspace takes the last tap back (also across a line start); **Stop** or Esc stops,
+and Space goes on where you stopped. The taps stay when you go back or forward. **Speed**
+(0.5x, 0.75x, 1x), **Track** (song audio, vocals, instrumental) and **Calibrate...** (the tap
+latency) change whenever nothing plays. The lane at the bottom shows your taps around the
+playhead; the footer counts them ("Taps 19 / 318"). The step is complete when every syllable
+has its tap.
+
+### 15.6 Create
+
+The summary shows the song (lines, notes, the tapped span), #BPM and #GAP, how many notes got
+their pitch from the detection and how many borrowed the pitch of the note before (no pitch
+detected under them), and the new folder with the file sizes. While the pitch detection still
+runs, Create song waits. **Create song** makes the folder, copies the files, writes the song
+file (format 1.1.0, UTF-8) and opens it in the editor, saved and added to the recent songs.
+If something fails, nothing is left on disk and the reason shows at the top; your input stays.
+
+### 15.7 Notes marked for review
+
+In the editor, the notes that borrowed their pitch carry a dashed amber outline, their lines
+an amber dot in the lines pane and a "2 notes to review" pill in the line header. The message
+on top ("27 notes got the pitch of a neighbour...") has **Previous** and **Next marked note**
+(they select the note and show its line; they stop at the first and the last mark) and
+**Clear marks**. A mark goes away as soon as the note gets another pitch, by an edit or an
+undo, and does not come back; the message goes with the last mark. The marks are never
+written to the file and are gone when another song opens. The detected pitch line shows for
+the new song so you can match the marked notes to it.
+

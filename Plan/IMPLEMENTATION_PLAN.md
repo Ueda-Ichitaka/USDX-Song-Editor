@@ -1153,9 +1153,21 @@ window size, and the syllable limit of the new-song lyrics step (`lyrics_warn_sy
   `line_position` gives the line and syllable of the next tap. Both tap sessions subtract
   `tap::audio_latency_ms(latency, rate)` = latency x rate (user decision 2026-12-19, "Scale
   by speed, both").
-- `controller/review_marks.rs`: the set of rows marked for review with their borrowed pitch;
-  a row leaves the set when its pitch differs; feeds a `review` role of the notes and lines
-  models and the editor's InlineMessage.
+- `controller/review_marks.rs` (built in P10-08): `ReviewMarks`, the rows marked for review
+  with their borrowed pitch (`from_borrowed` maps the song-order indices of `CreatedSong` to
+  note rows). Row ids are row indices, so `follow(ops, doc)` moves the marks through every
+  applied step's row ops (an insert shifts the rows from its place, a removal drops its row
+  and shifts the rows after it back) and drops a row whose pitch differs; a mark never comes
+  back (user decision 2026-12-19, "Follow row ops"). `next_after`/`previous_before` stop at
+  the ends; `count_in(line)`, `review_message`, `review_pill`. `LoadedSong` holds the marks
+  and the per-song `pitch_forced`; every change goes through `LoadedSong::commit`, `undo`
+  and `redo` (the editor's edits and the repair page's apply), which read the step's ops
+  through `History::next_undo`/`next_redo`. The `NotesModel` and `LinesModel` get a
+  `review` role; the `SongDocument` adds `reviewCount`, `currentLineReview`,
+  `reviewMessage`, `currentLineReviewText`, `hasNextMarked`, `hasPreviousMarked`,
+  `pitchForced` and `markForReview(list)`, `clearReviewMarks`, `selectNextMarked`,
+  `selectPreviousMarked`, `releasePitch`. `NewSong.songCreated(url, borrowed)`; Main opens
+  the song and calls `markForReview`.
 - `controller/new_song_view.rs` (plain Rust, built in P10-06): the texts and previews of
   steps 1 to 3 from a draft. `display_path` (`~` for the home folder), `probe_line(kind,
   probe)`, `is_audio_file` and `drop_target` (the row a dropped file fills), `prefill` (tags,

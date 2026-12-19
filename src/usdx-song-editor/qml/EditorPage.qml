@@ -1,11 +1,14 @@
 // About me: the editor page (UI_SPEC 4.3): the toolbar with the playback and
 // edit controls, the horizontal split of the lines pane and the editor
-// column with the banners, the line header, the note sheet area and the
-// note inspector, and the status bar in the page footer. The toolbar's
+// column with the banners (read-only, missing audio, save error and the
+// review message of a created song with Previous, Next marked note and
+// Clear marks), the line header, the note sheet area and the note
+// inspector, and the status bar in the page footer. The toolbar's
 // Track combo picks the track that plays, the Waveform combo the track the
 // waveform lane shows (the playing one by default, remembered in the
 // settings), and the pitch switch draws that track's detected pitch over
-// the notes (on by default, remembered); New opens the New song page. Without
+// the notes (on by default, remembered; a created song shows it whatever
+// the setting says); New opens the New song page. Without
 // a song the page shows the start screen with Open song…, New song… and the
 // recent songs list (UI_SPEC 4.1). The
 // playback controls drive the Player bridge: Play and Play line run the
@@ -382,7 +385,10 @@ Kirigami.Page {
 
             // The detected pitch switch (round R-13): the pitch of the
             // waveform lane's track draws over the notes; remembered in the
-            // settings, on by default.
+            // settings, on by default. A created song shows it whatever the
+            // setting says (pitchForced, user decision 2026-12-19, "This
+            // song only"); pressing the switch writes the setting and ends
+            // that.
             QQC2.ToolButton {
                 id: pitchButton
 
@@ -392,11 +398,17 @@ Kirigami.Page {
                 text: qsTr("Detected pitch")
                 display: QQC2.AbstractButton.IconOnly
                 checkable: true
-                checked: root.document !== null && root.document.settingValues.show_pitch === true
+                checked: root.document !== null
+                         && (root.document.settingValues.show_pitch === true || root.document.pitchForced)
                 onToggled: {
                     root.document.setSetting("show_pitch", checked);
+                    if (root.document.pitchForced) {
+                        root.document.releasePitch();
+                    }
                     pitchButton.checked = Qt.binding(function() {
-                        return root.document !== null && root.document.settingValues.show_pitch === true;
+                        return root.document !== null
+                               && (root.document.settingValues.show_pitch === true
+                                   || root.document.pitchForced);
                     });
                 }
                 QQC2.ToolTip.text: qsTr("Show the detected pitch of the waveform track")
@@ -1073,6 +1085,40 @@ Kirigami.Page {
                             icon.name: "document-save-as"
                             text: qsTr("Save as…")
                             onTriggered: root.shell && root.shell.openSaveAsDialog()
+                        }
+                    ]
+                }
+
+                // The review message of a created song (UI_SPEC 4.13 "After
+                // Create", task P10-08): it goes with the last mark or with
+                // Clear marks. Previous and Next stop at the ends (user
+                // decision 2026-12-19, "Stop at the ends").
+                Kirigami.InlineMessage {
+                    id: reviewBanner
+
+                    objectName: "reviewBanner"
+                    position: Kirigami.InlineMessage.Position.Header
+                    Layout.fillWidth: true
+                    visible: root.document !== null && root.document.reviewCount > 0
+                    type: Kirigami.MessageType.Information
+                    text: root.document ? root.document.reviewMessage : ""
+                    actions: [
+                        Kirigami.Action {
+                            icon.name: "go-previous"
+                            text: qsTr("Previous")
+                            enabled: root.document !== null && root.document.hasPreviousMarked
+                            onTriggered: root.document.selectPreviousMarked()
+                        },
+                        Kirigami.Action {
+                            icon.name: "go-next"
+                            text: qsTr("Next marked note")
+                            enabled: root.document !== null && root.document.hasNextMarked
+                            onTriggered: root.document.selectNextMarked()
+                        },
+                        Kirigami.Action {
+                            icon.name: "edit-clear-all"
+                            text: qsTr("Clear marks")
+                            onTriggered: root.document.clearReviewMarks()
                         }
                     ]
                 }

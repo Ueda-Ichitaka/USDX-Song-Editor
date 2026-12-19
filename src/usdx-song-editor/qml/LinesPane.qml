@@ -3,7 +3,9 @@
 // 29 px row per line of all voices with the 1-based global number, the
 // start time, the optional type chip, the text and the health dot with the
 // health reason as its tooltip, and a racing line carries a 3 px bar on its
-// left edge (the health analysis, task P7-09). The current line is
+// left edge (the health analysis, task P7-09). A line with notes marked for
+// review carries a 6 px dot in neutralTextColor before the health dot (task
+// P10-08; user decision 2026-12-19, "Second dot"). The current line is
 // highlighted and the view follows it. On the repair page's shift #GAP
 // mode (UI_SPEC 4.12) the range's first line carries a "G" chip, the lines
 // outside the range draw at half opacity and the first line after it
@@ -94,6 +96,8 @@ ColumnLayout {
             required property int health
             required property string healthReason
             required property bool isCurrent
+            // The line's notes marked for review (task P10-08).
+            required property int review
 
             width: ListView.view.width
             height: metrics.lineRowHeight
@@ -207,6 +211,33 @@ ColumnLayout {
                     color: row.isCurrent
                            ? Kirigami.Theme.highlightedTextColor
                            : Kirigami.Theme.textColor
+                }
+
+                // The review dot of a line with marked notes (UI_SPEC 4.13
+                // "After Create"), with the count as its tooltip.
+                Item {
+                    objectName: "lineReviewDot"
+                    visible: row.review > 0
+                    Layout.preferredWidth: metrics.lineHealthWidth
+
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: metrics.reviewDotSize
+                        height: width
+                        radius: width / 2
+                        color: Kirigami.Theme.neutralTextColor
+
+                        QQC2.ToolTip.visible: reviewDotArea.containsMouse
+                        QQC2.ToolTip.text: row.review === 1 ? qsTr("1 note to review")
+                                                            : qsTr("%1 notes to review").arg(row.review)
+                    }
+
+                    MouseArea {
+                        id: reviewDotArea
+
+                        anchors.fill: parent
+                        hoverEnabled: true
+                    }
                 }
 
                 Item {

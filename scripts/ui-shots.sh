@@ -37,7 +37,7 @@ readonly SIZE="1280x800"
 
 # The demo states that exist so far; the task that builds a screen adds its
 # state here (UI_SPEC 8.1).
-readonly STATES=("start-screen" "shortcuts" "settings" "editor" "pitch" "pitch-detecting" "pitch-mix" "line-text" "repair-anchor" "repair-block" "gap-shift-start" "gap-shift" "gap-shift-range" "tap-along" "export-anchors" "latency-calibration" "song-properties" "upgrade" "audio-states-missing" "audio-states-loading" "audio-states-no-vocals" "new-song-start" "new-song-audio" "new-song-info" "new-song-lyrics" "new-song-cancel" "new-song-timing" "new-song-tap" "new-song-create")
+readonly STATES=("start-screen" "shortcuts" "settings" "editor" "pitch" "pitch-detecting" "pitch-mix" "line-text" "repair-anchor" "repair-block" "gap-shift-start" "gap-shift" "gap-shift-range" "tap-along" "export-anchors" "latency-calibration" "song-properties" "upgrade" "audio-states-missing" "audio-states-loading" "audio-states-no-vocals" "new-song-start" "new-song-audio" "new-song-info" "new-song-lyrics" "new-song-cancel" "new-song-timing" "new-song-tap" "new-song-create" "new-song-editor")
 
 # The reference songs of the audio states (user decisions recorded in
 # Plan/PROGRESS.md, task P4-04).

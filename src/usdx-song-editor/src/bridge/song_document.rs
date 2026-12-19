@@ -53,6 +53,7 @@ use crate::controller::notes::{
 use crate::controller::pitch_overlay::fold_notes;
 use crate::controller::properties::{properties_json, properties_view};
 use crate::controller::repair::{RepairController, RepairMode};
+use crate::controller::review_marks::{review_message, review_pill};
 use crate::controller::save::SaveError;
 use crate::controller::settings::{SettingValue, Settings, settings_path};
 use crate::controller::sheet::{LineNotes, line_notes};
@@ -162,6 +163,8 @@ pub mod qobject {
         Anchor,
         /// Whether the row is the current line.
         IsCurrent,
+        /// The number of notes of the line marked for review (P10-08).
+        Review,
     }
 
     extern "RustQt" {
@@ -321,6 +324,8 @@ pub mod qobject {
         GhostStart,
         /// The dragged preview length, -1 when the note is not dragged.
         GhostLength,
+        /// Whether the note is marked for review (P10-08).
+        Review,
     }
 
     extern "RustQt" {
@@ -530,6 +535,18 @@ pub mod qobject {
             cxx_name = "currentLineHealthReason"
         )]
         #[qproperty(QString, current_line_type, cxx_name = "currentLineType")]
+        // The review marks of a created song (UI_SPEC 4.13 "After Create",
+        // task P10-08): the count of marked notes, those of the current
+        // line, the message text, whether Previous and Next find a mark,
+        // and whether the pitch overlay shows for this song whatever the
+        // setting says (user decision 2026-12-19, "This song only").
+        #[qproperty(i32, review_count, cxx_name = "reviewCount")]
+        #[qproperty(i32, current_line_review, cxx_name = "currentLineReview")]
+        #[qproperty(QString, review_message, cxx_name = "reviewMessage")]
+        #[qproperty(QString, current_line_review_text, cxx_name = "currentLineReviewText")]
+        #[qproperty(bool, has_next_marked, cxx_name = "hasNextMarked")]
+        #[qproperty(bool, has_previous_marked, cxx_name = "hasPreviousMarked")]
+        #[qproperty(bool, pitch_forced, cxx_name = "pitchForced")]
         // The lyric notes of the current line and its global neighbours for
         // the sheet's lyrics lane (UI_SPEC 3.6, task P5-02), as parallel
         // lists of start beats, texts and current flags; the pitch range of
@@ -869,6 +886,34 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "selectNextNote"]
         fn select_next_note(self: Pin<&mut SongDocument>);
+
+        /// Mark the notes at the borrowed indices (song order) for review
+        /// and show the pitch overlay for this song (Create song, task
+        /// P10-08).
+        #[qinvokable]
+        #[cxx_name = "markForReview"]
+        fn mark_for_review(self: Pin<&mut SongDocument>, borrowed: QList_i32);
+
+        /// Remove every review mark (Clear marks).
+        #[qinvokable]
+        #[cxx_name = "clearReviewMarks"]
+        fn clear_review_marks(self: Pin<&mut SongDocument>);
+
+        /// Select the next marked note and go to its line.
+        #[qinvokable]
+        #[cxx_name = "selectNextMarked"]
+        fn select_next_marked(self: Pin<&mut SongDocument>);
+
+        /// Select the previous marked note and go to its line.
+        #[qinvokable]
+        #[cxx_name = "selectPreviousMarked"]
+        fn select_previous_marked(self: Pin<&mut SongDocument>);
+
+        /// End the pitch overlay of this song only (the toolbar's pitch
+        /// button writes the setting then).
+        #[qinvokable]
+        #[cxx_name = "releasePitch"]
+        fn release_pitch(self: Pin<&mut SongDocument>);
 
         /// Select the note before the selection's focus in the current line
         /// (the Left key); Left at the first note selects the whole line.
@@ -1824,6 +1869,7 @@ pub struct LineRow {
     health_reason: QString,
     anchor: QString,
     is_current: bool,
+    review: i32,
 }
 
 /// The Rust side of the LinesModel.
@@ -1858,6 +1904,7 @@ pub struct RecentSongsModelRust {
 pub struct NoteRow {
     note: VisibleNote,
     selected: bool,
+    review: bool,
 }
 
 /// The Rust side of the NotesModel (plan section 8.3): the notes of the
@@ -1951,6 +1998,13 @@ pub struct SongDocumentRust {
     current_line_health: i32,
     current_line_health_reason: QString,
     current_line_type: QString,
+    review_count: i32,
+    current_line_review: i32,
+    review_message: QString,
+    current_line_review_text: QString,
+    has_next_marked: bool,
+    has_previous_marked: bool,
+    pitch_forced: bool,
     sheet_note_starts: QVariantList,
     sheet_note_texts: QVariantList,
     sheet_note_currents: QVariantList,
@@ -2057,6 +2111,13 @@ impl Default for SongDocumentRust {
             current_line_health: snapshot.current_line_health,
             current_line_health_reason: snapshot.current_line_health_reason,
             current_line_type: snapshot.current_line_type,
+            review_count: snapshot.review_count,
+            current_line_review: snapshot.current_line_review,
+            review_message: snapshot.review_message,
+            current_line_review_text: snapshot.current_line_review_text,
+            has_next_marked: snapshot.has_next_marked,
+            has_previous_marked: snapshot.has_previous_marked,
+            pitch_forced: snapshot.pitch_forced,
             sheet_note_starts: QVariantList::default(),
             sheet_note_texts: QVariantList::default(),
             sheet_note_currents: QVariantList::default(),
@@ -2096,6 +2157,7 @@ impl qobject::LinesModel {
             Roles::HealthReason => QVariant::from(&row.health_reason),
             Roles::Anchor => QVariant::from(&row.anchor),
             Roles::IsCurrent => QVariant::from(&row.is_current),
+            Roles::Review => QVariant::from(&row.review),
             _ => QVariant::default(),
         }
     }
@@ -2113,6 +2175,7 @@ impl qobject::LinesModel {
         roles.insert(Roles::HealthReason.repr, QByteArray::from("healthReason"));
         roles.insert(Roles::Anchor.repr, QByteArray::from("anchor"));
         roles.insert(Roles::IsCurrent.repr, QByteArray::from("isCurrent"));
+        roles.insert(Roles::Review.repr, QByteArray::from("review"));
         roles
     }
 
@@ -2254,6 +2317,7 @@ impl qobject::NotesModel {
             NoteRoles::Text => QVariant::from(&QString::from(note.text.as_str())),
             NoteRoles::LineOffset => QVariant::from(&note.line_offset),
             NoteRoles::Selected => QVariant::from(&row.selected),
+            NoteRoles::Review => QVariant::from(&row.review),
             NoteRoles::GhostStart => {
                 let (ghost_id, ghost_start, _) = self.ghost.unwrap_or((-1, -1.0, -1));
                 let beat = if ghost_id == note.row_id.0 as i64 {
@@ -2289,6 +2353,7 @@ impl qobject::NotesModel {
         roles.insert(NoteRoles::Selected.repr, QByteArray::from("selected"));
         roles.insert(NoteRoles::GhostStart.repr, QByteArray::from("ghostStart"));
         roles.insert(NoteRoles::GhostLength.repr, QByteArray::from("ghostLength"));
+        roles.insert(NoteRoles::Review.repr, QByteArray::from("review"));
         roles
     }
 
@@ -2312,6 +2377,7 @@ impl qobject::NotesModel {
                             .into_iter()
                             .map(|note| NoteRow {
                                 selected: selection.contains(&note.row_id),
+                                review: loaded.marks.contains(note.row_id),
                                 note,
                             })
                             .collect()
@@ -2949,6 +3015,43 @@ impl qobject::SongDocument {
         self.as_mut().finish_edit(result)
     }
 
+    /// mark_for_review marks the borrowed notes (song-order indices) and
+    /// shows the pitch overlay for this song (task P10-08).
+    pub fn mark_for_review(mut self: Pin<&mut Self>, borrowed: QList<i32>) {
+        let borrowed: Vec<usize> = borrowed
+            .iter()
+            .filter_map(|index| usize::try_from(*index).ok())
+            .collect();
+        let controller = &mut self.as_mut().rust_mut().controller;
+        controller.mark_for_review(&borrowed);
+        controller.force_pitch(true);
+        self.as_mut().refresh();
+    }
+
+    /// clear_review_marks removes every review mark (Clear marks).
+    pub fn clear_review_marks(mut self: Pin<&mut Self>) {
+        self.as_mut().rust_mut().controller.clear_review_marks();
+        self.as_mut().refresh();
+    }
+
+    /// select_next_marked selects the next marked note (Next marked note).
+    pub fn select_next_marked(mut self: Pin<&mut Self>) {
+        self.as_mut().rust_mut().controller.select_next_marked();
+        self.as_mut().refresh();
+    }
+
+    /// select_previous_marked selects the previous marked note (Previous).
+    pub fn select_previous_marked(mut self: Pin<&mut Self>) {
+        self.as_mut().rust_mut().controller.select_previous_marked();
+        self.as_mut().refresh();
+    }
+
+    /// release_pitch ends this song's pitch overlay override.
+    pub fn release_pitch(mut self: Pin<&mut Self>) {
+        self.as_mut().rust_mut().controller.force_pitch(false);
+        self.as_mut().refresh();
+    }
+
     /// select_next_note applies the Right key (task P5-06).
     pub fn select_next_note(mut self: Pin<&mut Self>) {
         self.as_mut().rust_mut().controller.navigate_right();
@@ -3565,6 +3668,16 @@ impl qobject::SongDocument {
             .set_current_line_health_reason(snapshot.current_line_health_reason);
         self.as_mut()
             .set_current_line_type(snapshot.current_line_type);
+        self.as_mut().set_review_count(snapshot.review_count);
+        self.as_mut()
+            .set_current_line_review(snapshot.current_line_review);
+        self.as_mut().set_review_message(snapshot.review_message);
+        self.as_mut()
+            .set_current_line_review_text(snapshot.current_line_review_text);
+        self.as_mut().set_has_next_marked(snapshot.has_next_marked);
+        self.as_mut()
+            .set_has_previous_marked(snapshot.has_previous_marked);
+        self.as_mut().set_pitch_forced(snapshot.pitch_forced);
         self.as_mut().set_recent_count(snapshot.recent_count);
     }
 
@@ -3809,6 +3922,13 @@ struct Snapshot {
     current_line_health: i32,
     current_line_health_reason: QString,
     current_line_type: QString,
+    review_count: i32,
+    current_line_review: i32,
+    review_message: QString,
+    current_line_review_text: QString,
+    has_next_marked: bool,
+    has_previous_marked: bool,
+    pitch_forced: bool,
     recent_count: i32,
 }
 
@@ -3902,7 +4022,19 @@ fn build_snapshot(
         snapshot.current_line_health = current.health;
         snapshot.current_line_health_reason = current.health_reason;
         snapshot.current_line_type = current.type_summary;
+        snapshot.current_line_review = current.review;
+        if current.review > 0 {
+            snapshot.current_line_review_text = QString::from(review_pill(current.review as usize));
+        }
     }
+    let review_count = controller.review_count();
+    snapshot.review_count = review_count as i32;
+    if review_count > 0 {
+        snapshot.review_message = QString::from(review_message(review_count));
+    }
+    snapshot.has_next_marked = controller.has_next_marked();
+    snapshot.has_previous_marked = controller.has_previous_marked();
+    snapshot.pitch_forced = controller.pitch_forced();
     snapshot
 }
 
@@ -3969,6 +4101,7 @@ fn line_rows(
                     .unwrap_or_default(),
                 anchor: QString::default(),
                 is_current: global == current,
+                review: loaded.marks.count_in(line) as i32,
             });
             global += 1;
         }

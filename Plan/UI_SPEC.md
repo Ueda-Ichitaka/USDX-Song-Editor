@@ -1085,21 +1085,32 @@ the step's body, footer.
   without asking (the input is in the song now) and the editor opens the song.
 
 **After Create** (`new-song-editor`): the editor (4.3) with the new song, saved and with an
-empty undo history; the pitch overlay is switched on for this song.
+empty undo history; the pitch overlay is switched on for this song: it shows whatever the
+`show_pitch` setting says until another song opens, the toolbar's pitch switch shows it on,
+and pressing the switch writes the setting as usual and ends the override (user decision
+2026-12-19, "This song only").
 
 - Notes whose pitch was borrowed are "marked for review": a 1.5 px dashed outline in
   `neutralTextColor` around the note (inside the note's own border), and their lines a 6 px
-  dot in `neutralTextColor` right of the line text in the lines pane. The line header shows a
-  pill "2 notes to review" (`neutralTextColor`).
+  dot in `neutralTextColor` right of the line text in the lines pane, before the health dot,
+  which stays (tooltip "2 notes to review"; user decision 2026-12-19, "Second dot"). The line
+  header shows a pill "2 notes to review" (`neutralTextColor` on `neutralBackgroundColor`,
+  as the health pill) after the health pill, which stays (user decision 2026-12-19, "Both
+  pills").
 - An Information `InlineMessage` at the top of the editor column: "27 notes got the pitch of a
   neighbour because no pitch was detected under them. They are outlined until you change
   them." with actions "Previous" (`go-previous`), "Next marked note" (`go-next`) and "Clear
   marks" (`edit-clear-all`). Previous and Next select the marked note and bring its line into
-  view.
+  view; they go in song order from the selection (Next from its last note, Previous from its
+  first; without a selection Next starts at the first mark and Previous at the last) and stop
+  at the ends, where the action is disabled (user decision 2026-12-19, "Stop at the ends").
+  Above the line header, with the editor column's other banners.
 - A mark goes away when that note's pitch changes (any edit or undo that leaves the note with
-  another pitch than the borrowed one); the message goes away with the last mark or Clear
-  marks. Marks last for the session only and are never written to the file (user decision
-  2026-12-19).
+  another pitch than the borrowed one) and does not come back when the pitch returns; a
+  deleted note takes its mark with it, a split keeps it on the left part, and inserts and
+  deletes before a mark move it with its note (also the repair page's Apply). The message
+  goes away with the last mark or Clear marks. Marks last for the session only and are never
+  written to the file (user decision 2026-12-19).
 
 ---
 

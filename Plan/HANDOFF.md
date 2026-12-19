@@ -49,6 +49,9 @@ songs only as copies; never write to the user's files.
   Upgrade button and UPGRADE section (PROGRESS P8-01). The file-level part (encoding, BOM,
   lines after E) is `RowOp::File` in the same patch, so one undo step reverts everything.
   Version 0.9.5.
+- Phase 10 (2026-12-19): the New song workflow (P10-01 to P10-08): the New song page in six
+  steps and the review marks of the created song in the editor (PROGRESS P10-01 to P10-08).
+  One version bump for the phase: 0.9.6.
 - Last full `scripts/dev.sh check`: green, 931 passed, 0 failed, 11 ignored (2026-12-16).
 - `scripts/dev.sh corpus` fails at its first step since 2026-12-16: the Factory folders now
   hold 87 song files and `usdx-format/tests/corpus.rs` wants at least 136 (the folders

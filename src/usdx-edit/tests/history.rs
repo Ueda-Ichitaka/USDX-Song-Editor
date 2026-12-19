@@ -1,8 +1,9 @@
 //! About me: tests for the undo history (task P2-02, plan section 6.2). They
 //! assert that commit applies the patch, undo and redo return the step labels
 //! and restore the document, a refused commit leaves the stacks and the
-//! document unchanged, a new commit clears the redo stack, and the saved
-//! position drives `is_dirty` across undo and redo.
+//! document unchanged, a new commit clears the redo stack, the saved
+//! position drives `is_dirty` across undo and redo, and the next undo and
+//! redo patches can be read (the review marks follow their row ops).
 
 use usdx_edit::{EditError, History, Patch, RowOp};
 use usdx_format::bytes::decode;
@@ -245,4 +246,19 @@ fn unsaved_steps_counts_the_edits_between_here_and_the_saved_file() {
     assert_eq!(history.unsaved_steps(), 1);
     history.redo(&mut d);
     assert_eq!(history.unsaved_steps(), 0);
+}
+
+#[test]
+fn the_next_undo_and_redo_patches_can_be_read() {
+    let mut d = doc(": 0 4 0 la\nE\n");
+    let mut history = History::new();
+    assert!(history.next_undo().is_none());
+    assert!(history.next_redo().is_none());
+    let patch = replace_patch(&d, "move");
+    history.commit(&mut d, patch.clone()).expect("applies");
+    assert_eq!(history.next_undo(), Some(&patch));
+    assert!(history.next_redo().is_none());
+    history.undo(&mut d);
+    assert!(history.next_undo().is_none());
+    assert_eq!(history.next_redo(), Some(&patch));
 }

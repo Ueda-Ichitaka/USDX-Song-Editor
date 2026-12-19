@@ -388,9 +388,7 @@ impl RepairController {
         if patch.ops.is_empty() {
             return Ok(());
         }
-        loaded.history.commit(&mut loaded.document, patch)?;
-        loaded.song = Song::from_document(&loaded.document);
-        Ok(())
+        loaded.commit(patch)
     }
 
     /// cancel clears the pending preview; the document stays unchanged.

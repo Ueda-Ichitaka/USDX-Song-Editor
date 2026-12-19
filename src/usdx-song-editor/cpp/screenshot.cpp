@@ -912,11 +912,46 @@ QString usdx_open_demo_new_song(const QQmlApplicationEngine &engine, int variant
             return QJsonDocument::fromJson(json.toUtf8()).object().value(QStringLiteral("pitch")).isObject();
         },
         60000);
-    settle(400);
-    const QJsonObject summary = QJsonDocument::fromJson(json.toUtf8()).object();
-    return QStringLiteral("new song demo: step %1, %2, pitch %3")
-        .arg(newSong->property("step").toInt() + 1)
-        .arg(summary.value(QStringLiteral("name")).toString(),
-             ready ? QStringLiteral("ready") : QStringLiteral("waiting"));
+    if (variant == 7) {
+        settle(400);
+        const QJsonObject summary = QJsonDocument::fromJson(json.toUtf8()).object();
+        return QStringLiteral("new song demo: step %1, %2, pitch %3")
+            .arg(newSong->property("step").toInt() + 1)
+            .arg(summary.value(QStringLiteral("name")).toString(),
+                 ready ? QStringLiteral("ready") : QStringLiteral("waiting"));
+    }
+    // After Create: the song is written into the fixture's Songs folder and
+    // opens in the editor with its review marks; the line of the first
+    // mark is current, nothing selected.
+    QObject *const document = root->property("songDocument").value<QObject *>();
+    if (document == nullptr || !ready) {
+        return {};
+    }
+    QMetaObject::invokeMethod(newSong, "createSong");
+    if (!waitUntil(
+            [document] {
+                return document->property("isLoaded").toBool()
+                       && document->property("reviewCount").toInt() > 0;
+            },
+            30000)) {
+        return {};
+    }
+    QMetaObject::invokeMethod(document, "selectNextMarked");
+    QMetaObject::invokeMethod(document, "clearSelection");
+    // The overlay detects the pitch of the copied vocals track.
+    if (QObject *const overlay = root->findChild<QObject *>(QStringLiteral("pitchOverlay"))) {
+        waitUntil([overlay] { return !overlay->property("detecting").toBool(); }, 60000);
+    }
+    settle(1500);
+    const int count = document->property("reviewCount").toInt();
+    return QStringLiteral("new song demo: editor, %1, %2, %3 notes to review, pitch %4 (line %5, %6)")
+        .arg(document->property("title").toString(),
+             document->property("dirty").toBool() ? QStringLiteral("unsaved")
+                                                   : QStringLiteral("saved"))
+        .arg(count)
+        .arg(document->property("pitchForced").toBool() ? QStringLiteral("shown")
+                                                         : QStringLiteral("hidden"))
+        .arg(document->property("currentLine").toInt() + 1)
+        .arg(document->property("currentLineReviewText").toString());
 }
 

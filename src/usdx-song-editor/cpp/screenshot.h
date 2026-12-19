@@ -131,7 +131,7 @@ QString usdx_open_demo_properties(const QQmlApplicationEngine &engine);
 // song has nothing to upgrade.
 QString usdx_open_demo_upgrade(const QQmlApplicationEngine &engine);
 
-// The New song demo states (UI_SPEC 4.13, 8.1, tasks P10-06 and P10-07):
+// The New song demo states (UI_SPEC 4.13, 8.1, tasks P10-06 to P10-08):
 // variant 0 opens the main menu over the start screen; 1 to 3 open the New
 // song page on steps 1 to 3 with the fixture draft from `home` (its
 // Downloads and Songs folders), the pitch job pinned at 12, 47 and 81 %; 4
@@ -139,6 +139,8 @@ QString usdx_open_demo_upgrade(const QQmlApplicationEngine &engine);
 // 7 let the tempo and pitch detections run for real: 5 shows step 4 with
 // the tempo pinned at 112.0 from 0:12.0, 6 step 5 recording at 0.75x with
 // 18 taps and a held press, 7 step 6 with every syllable tapped once the
-// pitch is ready. Returns a summary, empty on failure.
+// pitch is ready; 8 presses Create song and shows the editor with the new
+// song's review marks (task P10-08), the first mark's line current.
+// Returns a summary, empty on failure.
 QString usdx_open_demo_new_song(const QQmlApplicationEngine &engine, int variant,
                                 const QString &home);

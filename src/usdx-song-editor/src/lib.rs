@@ -219,7 +219,7 @@ fn copy_song_with_audio(
 
 /// The demo states the harness knows (UI_SPEC 8.1); later tasks add theirs.
 #[cfg(debug_assertions)]
-const DEMO_STATES: [&str; 29] = [
+const DEMO_STATES: [&str; 30] = [
     "start-screen",
     "shortcuts",
     "settings",
@@ -249,6 +249,7 @@ const DEMO_STATES: [&str; 29] = [
     "new-song-timing",
     "new-song-tap",
     "new-song-create",
+    "new-song-editor",
 ];
 
 /// new_song_fixture writes the New song demo states' home folder (UI_SPEC
@@ -340,6 +341,7 @@ fn apply_demo_state(
         "new-song-timing",
         "new-song-tap",
         "new-song-create",
+        "new-song-editor",
     ]
     .iter()
     .position(|name| *name == state)

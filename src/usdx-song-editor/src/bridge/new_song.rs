@@ -23,7 +23,8 @@
 //! frame from QML while something plays) polls both players, feeds the
 //! position to the tap session and stops a run at the audio end. Create
 //! song writes the song on a worker thread and emits `songCreated` with
-//! the song file, or shows the error on step 6.
+//! the song file and the notes whose pitch was borrowed (task P10-08 marks
+//! them for review), or shows the error on step 6.
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -36,6 +37,9 @@ pub mod qobject {
 
         include!("cxx-qt-lib/qcolor.h");
         type QColor = cxx_qt_lib::QColor;
+
+        include!("cxx-qt-lib/core/qlist/qlist_i32.h");
+        type QList_i32 = cxx_qt_lib::QList<i32>;
     }
 
     unsafe extern "C++" {
@@ -77,10 +81,12 @@ pub mod qobject {
         #[qproperty(i32, tap_track, cxx_name = "tapTrack")]
         type NewSong = super::NewSongRust;
 
-        /// The song was created; `url` is its song file.
+        /// The song was created; `url` is its song file, `borrowed` the
+        /// song-order indices of the notes whose pitch was borrowed (the
+        /// review marks).
         #[qsignal]
         #[cxx_name = "songCreated"]
-        fn song_created(self: Pin<&mut NewSong>, url: QUrl);
+        fn song_created(self: Pin<&mut NewSong>, url: QUrl, borrowed: QList_i32);
 
         /// The timing step as JSON, the strip in `columns` peaks.
         #[qinvokable]
@@ -384,7 +390,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use cxx_qt::{CxxQtType, Threading};
-use cxx_qt_lib::{QString, QUrl};
+use cxx_qt_lib::{QList, QString, QUrl};
 use usdx_audio::pitch::analyze_pitch;
 use usdx_audio::player::{Player as AudioPlayer, PlayerEvent};
 use usdx_audio::probe::probe;
@@ -1084,8 +1090,12 @@ impl qobject::NewSong {
                 let url = QUrl::from_local_file(&QString::from(
                     created.song_file.to_string_lossy().as_ref(),
                 ));
+                let mut borrowed = QList::<i32>::default();
+                for index in &created.borrowed {
+                    borrowed.append(i32::try_from(*index).unwrap_or(i32::MAX));
+                }
                 self.as_mut().publish();
-                self.as_mut().song_created(url);
+                self.as_mut().song_created(url, borrowed);
             }
             Err(message) => {
                 self.as_mut()

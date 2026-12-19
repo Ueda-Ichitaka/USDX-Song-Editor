@@ -17,7 +17,7 @@
 //! the format upgrade (its view for the page and the dialog, the upgrade),
 //! and the new-song page's draft (its steps, the new folder's names and
 //! the creation of the song), the page's state around it, its tap session
-//! and what its steps show.
+//! and what its steps show, and the review marks of a created song.
 
 pub mod calibration;
 pub mod editing;
@@ -39,6 +39,7 @@ pub mod notes;
 pub mod pitch_overlay;
 pub mod properties;
 pub mod repair;
+pub mod review_marks;
 pub mod save;
 pub mod settings;
 pub mod sheet;

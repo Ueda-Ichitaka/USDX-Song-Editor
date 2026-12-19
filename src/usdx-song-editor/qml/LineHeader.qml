@@ -4,7 +4,9 @@
 // P5-06), note count and syllable rate, the timing health pill and the line
 // type combo. The combo shows the line's type and sets it for every note of
 // the line; the line text is edited in the lyrics lane (UI_SPEC 5.4). The
-// health pill shows the current line's health analysis (task P7-09).
+// health pill shows the current line's health analysis (task P7-09); the
+// review pill after it counts the line's notes marked for review (task
+// P10-08).
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -106,6 +108,33 @@ Rectangle {
                        : document && document.currentLineHealth === 1
                          ? Kirigami.Theme.neutralTextColor
                          : Kirigami.Theme.positiveTextColor
+            }
+        }
+
+        Rectangle {
+            id: reviewPill
+
+            // The review pill "2 notes to review" (UI_SPEC 4.13 "After
+            // Create", task P10-08) after the health pill (user decision
+            // 2026-12-19, "Both pills").
+            objectName: "lineReviewPill"
+            visible: document !== null && document.currentLineReview > 0
+            Layout.alignment: Qt.AlignVCenter
+            radius: height / 2
+            color: Kirigami.Theme.neutralBackgroundColor
+            implicitWidth: reviewPillLabel.implicitWidth
+                + 2 * metrics.pillPaddingHorizontal
+            implicitHeight: reviewPillLabel.implicitHeight
+                + 2 * metrics.pillPaddingVertical
+
+            QQC2.Label {
+                id: reviewPillLabel
+
+                anchors.centerIn: parent
+                text: document ? document.currentLineReviewText : ""
+                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                font.bold: true
+                color: Kirigami.Theme.neutralTextColor
             }
         }
 

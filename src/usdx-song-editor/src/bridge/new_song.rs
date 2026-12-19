@@ -12,6 +12,18 @@
 //! `highlightSplits` attaches the C++ highlighter (cpp/highlighter.cpp) that
 //! draws the lyrics' "|". Media rows and info fields are numbered as
 //! `MediaKind::ALL` and `FIELDS`, steps as `Step::ALL`.
+//!
+//! Steps 4 to 6 (task P10-07): opening the timing step starts the tempo
+//! detection of the song audio on a worker thread (once per song audio).
+//! The bridge owns two players: the song player (a `PlayerCore` over the
+//! song audio, or the tap step's chosen track) for Tap tempo and the tap
+//! runs, and the clicks player for "Play with clicks", which plays the
+//! clicks excerpt written as a WAV into the cache folder. A player loads
+//! synchronously on first use, as the calibration clicks do. `tick` (every
+//! frame from QML while something plays) polls both players, feeds the
+//! position to the tap session and stops a run at the audio end. Create
+//! song writes the song on a worker thread and emits `songCreated` with
+//! the song file, or shows the error on step 6.
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -54,7 +66,138 @@ pub mod qobject {
         #[qproperty(i32, tap_count, cxx_name = "tapCount")]
         // The names of the languages with hyphenation rules, as JSON.
         #[qproperty(QString, languages_json, cxx_name = "languagesJson")]
+        // The song player's position in milliseconds (the tap step).
+        #[qproperty(f64, position_ms, cxx_name = "positionMs")]
+        // Whether the song player or the clicks play.
+        #[qproperty(bool, playing)]
+        #[qproperty(bool, clicks_playing, cxx_name = "clicksPlaying")]
+        // While Create song writes the song.
+        #[qproperty(bool, creating)]
+        // The tap step's track: 0 song audio, 1 vocals, 2 instrumental.
+        #[qproperty(i32, tap_track, cxx_name = "tapTrack")]
         type NewSong = super::NewSongRust;
+
+        /// The song was created; `url` is its song file.
+        #[qsignal]
+        #[cxx_name = "songCreated"]
+        fn song_created(self: Pin<&mut NewSong>, url: QUrl);
+
+        /// The timing step as JSON, the strip in `columns` peaks.
+        #[qinvokable]
+        #[cxx_name = "timingJson"]
+        fn timing_json(self: &NewSong, columns: i32) -> QString;
+
+        /// Choose the tempo of a half / detected / double button.
+        #[qinvokable]
+        #[cxx_name = "chooseTempo"]
+        fn choose_tempo(self: Pin<&mut NewSong>, tempo: f64);
+
+        /// Take the typed tempo; false when it is not 30.0 to 300.0.
+        #[qinvokable]
+        #[cxx_name = "typeTempo"]
+        fn type_tempo(self: Pin<&mut NewSong>, text: &QString) -> bool;
+
+        /// Set the note grid (0 coarse, 1 fine, 2 very fine).
+        #[qinvokable]
+        #[cxx_name = "setGrid"]
+        fn set_grid(self: Pin<&mut NewSong>, grid: i32);
+
+        /// Play or stop the clicks excerpt.
+        #[qinvokable]
+        #[cxx_name = "playClicks"]
+        fn play_clicks(self: Pin<&mut NewSong>, on: bool);
+
+        /// Start Tap tempo: the song audio plays from the first beat.
+        #[qinvokable]
+        #[cxx_name = "startTapTempo"]
+        fn start_tap_tempo(self: Pin<&mut NewSong>);
+
+        /// Record a Tap tempo press; `latency_ms` is the key latency.
+        #[qinvokable]
+        #[cxx_name = "tapTempoPress"]
+        fn tap_tempo_press(self: Pin<&mut NewSong>, latency_ms: f64);
+
+        /// Stop Tap tempo without a change.
+        #[qinvokable]
+        #[cxx_name = "stopTapTempo"]
+        fn stop_tap_tempo(self: Pin<&mut NewSong>);
+
+        /// Open the tap session at a speed with the settings' latency and
+        /// pre-roll (milliseconds).
+        #[qinvokable]
+        #[cxx_name = "openTap"]
+        fn open_tap(self: Pin<&mut NewSong>, rate: f64, latency_ms: f64, preroll_ms: f64);
+
+        /// Choose the tap step's track (0 song audio, 1 vocals, 2
+        /// instrumental).
+        #[qinvokable]
+        #[cxx_name = "chooseTapTrack"]
+        fn choose_tap_track(self: Pin<&mut NewSong>, track: i32);
+
+        /// Whether a track of the tap step has a file.
+        #[qinvokable]
+        #[cxx_name = "trackAvailable"]
+        fn track_available(self: &NewSong, track: i32) -> bool;
+
+        /// Space pressed on the tap step.
+        #[qinvokable]
+        #[cxx_name = "tapKeyDown"]
+        fn tap_key_down(self: Pin<&mut NewSong>, auto_repeat: bool);
+
+        /// Space released on the tap step.
+        #[qinvokable]
+        #[cxx_name = "tapKeyUp"]
+        fn tap_key_up(self: Pin<&mut NewSong>);
+
+        /// Backspace on the tap step.
+        #[qinvokable]
+        #[cxx_name = "tapUndo"]
+        fn tap_undo(self: Pin<&mut NewSong>);
+
+        /// Stop the run (Stop, Esc, Back, Next); the taps stay.
+        #[qinvokable]
+        #[cxx_name = "tapStop"]
+        fn tap_stop(self: Pin<&mut NewSong>);
+
+        /// Whether a tap run plays (pre-roll or recording).
+        #[qinvokable]
+        #[cxx_name = "tapRunning"]
+        fn tap_running(self: &NewSong) -> bool;
+
+        /// The tap step as JSON, the lane over `span_ms`.
+        #[qinvokable]
+        #[cxx_name = "tapJson"]
+        fn tap_json(self: &NewSong, span_ms: f64) -> QString;
+
+        /// Follow the playback (every frame while something plays).
+        #[qinvokable]
+        fn tick(self: Pin<&mut NewSong>);
+
+        /// Stop every playback (the page closes or the step changes).
+        #[qinvokable]
+        #[cxx_name = "stopPlayback"]
+        fn stop_playback(self: Pin<&mut NewSong>);
+
+        /// The Create step as JSON.
+        #[qinvokable]
+        #[cxx_name = "createJson"]
+        fn create_json(self: &NewSong) -> QString;
+
+        /// Create the song on a worker thread.
+        #[qinvokable]
+        #[cxx_name = "createSong"]
+        fn create_song(self: Pin<&mut NewSong>);
+
+        /// Pin a found tempo (the screenshot demo states).
+        #[qinvokable]
+        #[cxx_name = "holdTempo"]
+        fn hold_tempo(self: Pin<&mut NewSong>, bpm: f64, first_beat_ms: f64);
+
+        /// Pin a tap run recording at a position with the next syllable
+        /// held (the screenshot demo states).
+        #[qinvokable]
+        #[cxx_name = "holdTapRecording"]
+        fn hold_tap_recording(self: Pin<&mut NewSong>, rate: f64, position_ms: f64);
 
         /// Start a new draft; the running jobs become stale.
         #[qinvokable]
@@ -243,14 +386,21 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QString, QUrl};
 use usdx_audio::pitch::analyze_pitch;
+use usdx_audio::player::{Player as AudioPlayer, PlayerEvent};
 use usdx_audio::probe::probe;
+use usdx_audio::tempo::{TEMPO_RATE, Tempo, decode_for_tempo, tempo_of_samples};
+use usdx_audio::wav::write_wav;
 use usdx_edit::syllabify::languages;
 
+use crate::bridge::player::{CoreSignal, PlayerCore};
 use crate::bridge::song_document::qurl_to_path;
-use crate::controller::new_song::{MediaKind, Step};
+use crate::controller::new_song::{CreatedSong, MediaKind, Step};
 use crate::controller::new_song_page::{
-    InfoField, MediaChange, NewSongPage, PitchRequest, StepMark,
+    InfoField, MediaChange, NewSongPage, PitchRequest, StepMark, TempoRequest,
 };
+use crate::controller::new_song_summary::create_error_text;
+use crate::controller::new_song_tap::NewTapState;
+use crate::controller::new_song_timing::GRIDS;
 use crate::controller::new_song_view::{
     audio_swap_text, discard_text, drop_target, is_audio_file, line_at_cursor, long_line_text,
 };
@@ -265,8 +415,14 @@ pub const FIELDS: [InfoField; 6] = [
     InfoField::Creator,
 ];
 
-/// The Rust side of the NewSong: the property storage, the page state and
-/// the cancel flag of the running pitch detection.
+/// The media kinds of the tap step's Track combo.
+const TAP_TRACKS: [MediaKind; 3] = [MediaKind::Audio, MediaKind::Vocals, MediaKind::Instrumental];
+
+/// The application id: the cache folder of the clicks excerpt.
+const APP_ID: &str = "io.github.ueda_ichitaka.UsdxSongEditor";
+
+/// The Rust side of the NewSong: the property storage, the page state, the
+/// cancel flags of the running detections and the two players.
 pub struct NewSongRust {
     revision: i32,
     step: i32,
@@ -275,8 +431,20 @@ pub struct NewSongRust {
     has_input: bool,
     tap_count: i32,
     languages_json: QString,
+    position_ms: f64,
+    playing: bool,
+    clicks_playing: bool,
+    creating: bool,
+    tap_track: i32,
     page: NewSongPage,
     pitch_cancel: Option<Arc<AtomicBool>>,
+    tempo_cancel: Option<Arc<AtomicBool>>,
+    /// The song player and the file it holds.
+    song_player: PlayerCore,
+    song_file: Option<PathBuf>,
+    clicks_player: Option<AudioPlayer>,
+    /// A position the demo states pin instead of the player's.
+    held_position: Option<f64>,
 }
 
 impl Default for NewSongRust {
@@ -290,16 +458,30 @@ impl Default for NewSongRust {
             has_input: false,
             tap_count: 0,
             languages_json: QString::from(page.languages_json().as_str()),
+            position_ms: 0.0,
+            playing: false,
+            clicks_playing: false,
+            creating: false,
+            tap_track: 0,
             page,
             pitch_cancel: None,
+            tempo_cancel: None,
+            song_player: PlayerCore::new(),
+            song_file: None,
+            clicks_player: None,
+            held_position: None,
         }
     }
 }
 
 impl Drop for NewSongRust {
-    /// A destroyed page stops its detection; the result has nowhere to go.
+    /// A destroyed page stops its detections; the results have nowhere to
+    /// go.
     fn drop(&mut self) {
-        if let Some(cancel) = &self.pitch_cancel {
+        for cancel in [&self.pitch_cancel, &self.tempo_cancel]
+            .into_iter()
+            .flatten()
+        {
             cancel.store(true, Ordering::Relaxed);
         }
     }
@@ -322,7 +504,12 @@ fn step_of(step: i32) -> Option<Step> {
 impl qobject::NewSong {
     pub fn reset(mut self: Pin<&mut Self>) {
         self.as_mut().cancel_pitch();
+        self.as_mut().cancel_tempo();
+        self.as_mut().stop_playback();
         self.as_mut().rust_mut().page.reset();
+        self.as_mut().rust_mut().held_position = None;
+        self.as_mut().set_tap_track(0);
+        self.as_mut().set_creating(false);
         self.as_mut().set_lyrics(QString::default());
         self.as_mut().publish();
     }
@@ -512,21 +699,420 @@ impl qobject::NewSong {
         let Some(step) = step_of(step) else {
             return false;
         };
+        self.as_mut().stop_playback();
         let moved = self.as_mut().rust_mut().page.go_to(step);
-        self.as_mut().publish();
+        self.as_mut().follow_step();
         moved
     }
 
     pub fn go_next(mut self: Pin<&mut Self>) -> bool {
+        self.as_mut().stop_playback();
         let moved = self.as_mut().rust_mut().page.go_next();
-        self.as_mut().publish();
+        self.as_mut().follow_step();
         moved
     }
 
     pub fn go_back(mut self: Pin<&mut Self>) -> bool {
+        self.as_mut().stop_playback();
         let moved = self.as_mut().rust_mut().page.go_back();
-        self.as_mut().publish();
+        self.as_mut().follow_step();
         moved
+    }
+
+    /// follow_step starts what the step on screen needs (the tempo
+    /// detection on the timing step) and publishes.
+    fn follow_step(mut self: Pin<&mut Self>) {
+        if self.rust().page.step() == Step::Timing
+            && let Some(request) = self.as_mut().rust_mut().page.tempo_request()
+        {
+            self.as_mut().start_tempo(request);
+        }
+        self.as_mut().publish();
+    }
+
+    /// cancel_tempo raises the running tempo detection's cancel flag.
+    fn cancel_tempo(mut self: Pin<&mut Self>) {
+        if let Some(cancel) = self.as_mut().rust_mut().tempo_cancel.take() {
+            cancel.store(true, Ordering::Relaxed);
+        }
+    }
+
+    /// start_tempo decodes the song audio and detects its tempo on a worker
+    /// thread; progress (whole percents) and the result come back through
+    /// the queue with the samples for the strip and the clicks.
+    fn start_tempo(mut self: Pin<&mut Self>, request: TempoRequest) {
+        self.as_mut().cancel_tempo();
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.as_mut().rust_mut().tempo_cancel = Some(Arc::clone(&cancel));
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let id = request.id;
+            let last_percent = Cell::new(-1);
+            let progress_thread = thread.clone();
+            let report = |fraction: f32| {
+                let percent = (fraction * 100.0) as i32;
+                if percent != last_percent.get() {
+                    last_percent.set(percent);
+                    let _ = progress_thread.queue(move |item| {
+                        item.tempo_progress(id, f64::from(fraction));
+                    });
+                }
+            };
+            let (samples, result) =
+                match decode_for_tempo(&request.path, &cancel, &|f| report(0.9 * f)) {
+                    Ok(samples) => {
+                        let result = tempo_of_samples(&samples).map_err(|e| e.to_string());
+                        (samples, result)
+                    }
+                    Err(error) => (Vec::new(), Err(error.to_string())),
+                };
+            if cancel.load(Ordering::Relaxed) {
+                return;
+            }
+            let _ = thread.queue(move |item| item.tempo_finished(id, samples, result));
+        });
+    }
+
+    fn tempo_progress(mut self: Pin<&mut Self>, id: u64, fraction: f64) {
+        self.as_mut().rust_mut().page.tempo_progress(id, fraction);
+        self.as_mut().publish();
+    }
+
+    fn tempo_finished(
+        mut self: Pin<&mut Self>,
+        id: u64,
+        samples: Vec<f32>,
+        result: Result<Option<Tempo>, String>,
+    ) {
+        if let Err(reason) = &result {
+            log::info!("No tempo found in the song audio: {reason}");
+        }
+        self.as_mut()
+            .rust_mut()
+            .page
+            .tempo_finished(id, samples, result);
+        self.as_mut().publish();
+    }
+
+    pub fn timing_json(&self, columns: i32) -> QString {
+        let columns = usize::try_from(columns).unwrap_or(0).min(4000);
+        QString::from(self.rust().page.timing_json(columns).as_str())
+    }
+
+    pub fn choose_tempo(mut self: Pin<&mut Self>, tempo: f64) {
+        self.as_mut().rust_mut().page.choose_tempo(tempo);
+        self.as_mut().publish();
+    }
+
+    pub fn type_tempo(mut self: Pin<&mut Self>, text: &QString) -> bool {
+        let taken = self
+            .as_mut()
+            .rust_mut()
+            .page
+            .type_tempo(&String::from(text));
+        self.as_mut().publish();
+        taken
+    }
+
+    pub fn set_grid(mut self: Pin<&mut Self>, grid: i32) {
+        if let Some(grid) = usize::try_from(grid)
+            .ok()
+            .and_then(|index| GRIDS.get(index))
+        {
+            self.as_mut().rust_mut().page.set_grid(*grid);
+            self.as_mut().publish();
+        }
+    }
+
+    pub fn play_clicks(mut self: Pin<&mut Self>, on: bool) {
+        self.as_mut().stop_clicks();
+        if on {
+            self.as_mut().stop_song();
+            self.as_mut().rust_mut().page.cancel_tap_tempo();
+            let samples = {
+                let page = &self.rust().page;
+                page.timing().click_samples(page.draft())
+            };
+            match play_wav(&samples) {
+                Ok(player) => {
+                    self.as_mut().rust_mut().clicks_player = Some(player);
+                    self.as_mut().set_clicks_playing(true);
+                }
+                Err(error) => log::warn!("The clicks cannot play: {error}"),
+            }
+        }
+        self.as_mut().publish();
+    }
+
+    /// stop_clicks stops and drops the clicks player.
+    fn stop_clicks(mut self: Pin<&mut Self>) {
+        if let Some(mut player) = self.as_mut().rust_mut().clicks_player.take() {
+            player.pause();
+        }
+        self.as_mut().set_clicks_playing(false);
+    }
+
+    pub fn start_tap_tempo(mut self: Pin<&mut Self>) {
+        self.as_mut().stop_clicks();
+        let start = self.as_mut().rust_mut().page.start_tap_tempo();
+        if !self.as_mut().play_song(MediaKind::Audio, 1.0, start) {
+            self.as_mut().rust_mut().page.cancel_tap_tempo();
+        }
+        self.as_mut().publish();
+    }
+
+    pub fn tap_tempo_press(mut self: Pin<&mut Self>, latency_ms: f64) {
+        if !self.rust().page.timing().tapping() {
+            return;
+        }
+        let position = self.rust().song_player.position_ms() - latency_ms.max(0.0);
+        if self.as_mut().rust_mut().page.tap_tempo_press(position) {
+            self.as_mut().stop_song();
+        }
+        self.as_mut().publish();
+    }
+
+    pub fn stop_tap_tempo(mut self: Pin<&mut Self>) {
+        self.as_mut().rust_mut().page.cancel_tap_tempo();
+        self.as_mut().stop_song();
+        self.as_mut().publish();
+    }
+
+    pub fn open_tap(mut self: Pin<&mut Self>, rate: f64, latency_ms: f64, preroll_ms: f64) {
+        if self.rust().page.tap_running() {
+            return;
+        }
+        self.as_mut()
+            .rust_mut()
+            .page
+            .open_tap(rate, latency_ms, preroll_ms);
+        self.as_mut().publish();
+    }
+
+    pub fn choose_tap_track(mut self: Pin<&mut Self>, track: i32) {
+        if self.rust().page.tap_running() || !self.track_available(track) {
+            return;
+        }
+        // The next run loads the new track's file and seeks anyway.
+        self.as_mut().set_tap_track(track);
+        self.as_mut().stop_song();
+        self.as_mut().publish();
+    }
+
+    pub fn track_available(&self, track: i32) -> bool {
+        usize::try_from(track)
+            .ok()
+            .and_then(|index| TAP_TRACKS.get(index))
+            .is_some_and(|kind| self.rust().page.draft().media(*kind).is_some())
+    }
+
+    pub fn tap_key_down(mut self: Pin<&mut Self>, auto_repeat: bool) {
+        let position = self.rust().song_player.position_ms();
+        let seek = self
+            .as_mut()
+            .rust_mut()
+            .page
+            .tap_key_down(position, auto_repeat);
+        if let Some(start) = seek {
+            let kind = TAP_TRACKS
+                .get(usize::try_from(self.rust().tap_track).unwrap_or(0))
+                .copied()
+                .unwrap_or(MediaKind::Audio);
+            let rate = self.rust().page.tap().map_or(1.0, |tap| tap.rate());
+            if !self.as_mut().play_song(kind, rate, start) {
+                self.as_mut().rust_mut().page.tap_stop(position);
+            }
+        }
+        self.as_mut().publish();
+    }
+
+    pub fn tap_key_up(mut self: Pin<&mut Self>) {
+        let position = self.rust().song_player.position_ms();
+        self.as_mut().rust_mut().page.tap_key_up(position);
+        if self
+            .rust()
+            .page
+            .tap()
+            .is_some_and(|tap| tap.state() == NewTapState::Finished)
+        {
+            self.as_mut().stop_song();
+        }
+        self.as_mut().publish();
+    }
+
+    pub fn tap_undo(mut self: Pin<&mut Self>) {
+        self.as_mut().rust_mut().page.tap_undo();
+        self.as_mut().publish();
+    }
+
+    pub fn tap_stop(mut self: Pin<&mut Self>) {
+        let position = self.rust().song_player.position_ms();
+        self.as_mut().rust_mut().page.tap_stop(position);
+        self.as_mut().stop_song();
+        self.as_mut().publish();
+    }
+
+    pub fn tap_running(&self) -> bool {
+        self.rust().page.tap_running()
+    }
+
+    pub fn tap_json(&self, span_ms: f64) -> QString {
+        QString::from(
+            self.rust()
+                .page
+                .tap_json(self.rust().position_ms, span_ms.max(1.0))
+                .as_str(),
+        )
+    }
+
+    pub fn tick(mut self: Pin<&mut Self>) {
+        let mut clicks_ended = false;
+        if let Some(player) = self.as_mut().rust_mut().clicks_player.as_mut() {
+            clicks_ended = player
+                .poll()
+                .iter()
+                .any(|event| matches!(event, PlayerEvent::EndOfStream));
+        }
+        if clicks_ended {
+            self.as_mut().stop_clicks();
+            self.as_mut().publish();
+        }
+        if self.rust().held_position.is_some() || !self.rust().song_player.has_player() {
+            return;
+        }
+        let signals = self.as_mut().rust_mut().song_player.tick();
+        for signal in signals {
+            if let CoreSignal::Error(message) = signal {
+                log::warn!("The new song's playback failed: {message}");
+            }
+        }
+        let position = self.rust().song_player.position_ms();
+        let playing = self.rust().song_player.playing();
+        let was_running = self.rust().page.tap_running();
+        self.as_mut().rust_mut().page.tap_tick(position);
+        if !playing && was_running {
+            // The audio ended during a run: it stops there, the taps stay.
+            self.as_mut().rust_mut().page.tap_stop(position);
+        }
+        if !playing && self.rust().page.timing().tapping() {
+            self.as_mut().rust_mut().page.cancel_tap_tempo();
+        }
+        self.as_mut().set_position_ms(position);
+        self.as_mut().set_playing(playing);
+        if was_running != self.rust().page.tap_running() || !playing {
+            self.as_mut().publish();
+        }
+    }
+
+    pub fn stop_playback(mut self: Pin<&mut Self>) {
+        self.as_mut().stop_clicks();
+        if self.rust().page.tap_running() {
+            let position = self.rust().song_player.position_ms();
+            self.as_mut().rust_mut().page.tap_stop(position);
+        }
+        self.as_mut().rust_mut().page.cancel_tap_tempo();
+        self.as_mut().stop_song();
+    }
+
+    /// play_song plays a file of the draft at a rate from a position; the
+    /// player loads the file on first use (synchronously, the file is
+    /// local). False when the file is missing or does not load.
+    fn play_song(mut self: Pin<&mut Self>, kind: MediaKind, rate: f64, from_ms: f64) -> bool {
+        let Some(path) = self.rust().page.draft().media(kind).map(PathBuf::from) else {
+            return false;
+        };
+        if self.rust().song_file.as_ref() != Some(&path) {
+            let mut player = match AudioPlayer::new() {
+                Ok(player) => player,
+                Err(error) => {
+                    log::warn!("The new song cannot play: {error}");
+                    return false;
+                }
+            };
+            if let Err(error) = player.load(&path) {
+                log::warn!("The new song cannot play {}: {error}", path.display());
+                return false;
+            }
+            let core = &mut self.as_mut().rust_mut().song_player;
+            core.reset();
+            core.attach_player(player, 0, false);
+            self.as_mut().rust_mut().song_file = Some(path);
+        }
+        self.as_mut().rust_mut().held_position = None;
+        let core = &mut self.as_mut().rust_mut().song_player;
+        core.set_rate(rate);
+        core.seek_ms(from_ms);
+        core.play();
+        let position = core.position_ms();
+        self.as_mut().set_position_ms(position);
+        self.as_mut().set_playing(true);
+        true
+    }
+
+    /// stop_song pauses the song player.
+    fn stop_song(mut self: Pin<&mut Self>) {
+        if self.rust().song_player.has_player() {
+            self.as_mut().rust_mut().song_player.pause();
+        }
+        self.as_mut().set_playing(false);
+    }
+
+    pub fn create_json(&self) -> QString {
+        QString::from(self.rust().page.create_json().as_str())
+    }
+
+    pub fn create_song(mut self: Pin<&mut Self>) {
+        if self.rust().creating {
+            return;
+        }
+        self.as_mut().stop_playback();
+        self.as_mut().rust_mut().page.set_create_error(None);
+        self.as_mut().set_creating(true);
+        let draft = self.rust().page.draft().clone();
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let result = draft.create().map_err(|error| create_error_text(&error));
+            let _ = thread.queue(move |item| item.create_finished(result));
+        });
+        self.as_mut().publish();
+    }
+
+    fn create_finished(mut self: Pin<&mut Self>, result: Result<CreatedSong, String>) {
+        self.as_mut().set_creating(false);
+        match result {
+            Ok(created) => {
+                let url = QUrl::from_local_file(&QString::from(
+                    created.song_file.to_string_lossy().as_ref(),
+                ));
+                self.as_mut().publish();
+                self.as_mut().song_created(url);
+            }
+            Err(message) => {
+                self.as_mut()
+                    .rust_mut()
+                    .page
+                    .set_create_error(Some(message));
+                self.as_mut().publish();
+            }
+        }
+    }
+
+    pub fn hold_tempo(mut self: Pin<&mut Self>, bpm: f64, first_beat_ms: f64) {
+        self.as_mut().cancel_tempo();
+        self.as_mut().rust_mut().page.hold_tempo(bpm, first_beat_ms);
+        self.as_mut().publish();
+    }
+
+    pub fn hold_tap_recording(mut self: Pin<&mut Self>, rate: f64, position_ms: f64) {
+        let page = &mut self.as_mut().rust_mut().page;
+        page.open_tap(rate, 0.0, 0.0);
+        let resume = page.tap().map_or(0.0, |tap| tap.resume_ms(page.draft()));
+        page.tap_key_down(resume, false);
+        page.tap_tick(resume);
+        page.tap_key_down(position_ms - 400.0, false);
+        self.as_mut().rust_mut().held_position = Some(position_ms);
+        self.as_mut().set_position_ms(position_ms);
+        self.as_mut().publish();
     }
 
     pub fn discard_text(&self) -> QString {
@@ -665,4 +1251,21 @@ impl qobject::NewSong {
         self.as_mut().set_tap_count(tap_count);
         self.as_mut().set_revision(revision);
     }
+}
+
+/// play_wav writes mono samples at the tempo rate as a WAV into the cache
+/// folder and plays it from the start.
+fn play_wav(samples: &[f32]) -> Result<AudioPlayer, String> {
+    let path = dirs::cache_dir()
+        .ok_or_else(|| String::from("no cache folder"))?
+        .join(APP_ID)
+        .join("new-song-clicks.wav");
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
+    }
+    write_wav(&path, TEMPO_RATE, samples).map_err(|error| error.to_string())?;
+    let mut player = AudioPlayer::new().map_err(|error| error.to_string())?;
+    player.load(&path).map_err(|error| error.to_string())?;
+    player.play();
+    Ok(player)
 }

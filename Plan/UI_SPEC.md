@@ -997,7 +997,9 @@ the step's body, footer.
   decision 2026-12-19: no beat pill; the detector's confidence does not tell a right tempo
   from a wrong one, plan 7.3). Under it a 60 px strip: the song audio's waveform
   of the first 10 s from the first beat with a 1 px tick per beat (every fourth tick full
-  height in `textColor`, the others half height in `disabledTextColor`).
+  height in `textColor`, the others half height in `disabledTextColor`) and time labels
+  every 2 s on even seconds under it, the strip's start included ("0:12.0"; `smallFont`,
+  `disabledTextColor`; a label that does not fit is left out).
 - While the tempo is detected (when the step opens the first time and when the song audio
   changes): a `Kirigami.LoadingPlaceholder` "Detecting the tempo…" with progress replaces the
   card.
@@ -1015,10 +1017,12 @@ the step's body, footer.
   decimal), the playback stops and the button unchecks. The description shows "Tap tempo:
   press Space on every beat · 5 of 8" meanwhile. Esc or pressing the button again stops
   without a change. The beat ticks of the strip then follow the tapped tempo from the first
-  press.
+  press, and the half / detected / double buttons follow it too (the tapped tempo is the
+  middle one; user decision 2026-12-19, "Follow the tap").
 - Card "Note grid": description "How finely the tapped notes snap"; three exclusive buttons
   "Coarse · 133.9 ms", "Fine · 67.0 ms", "Very fine · 33.5 ms" (the length of one UltraStar
-  beat at the chosen tempo; user decision 2026-12-19: Fine is the default). Under it:
+  beat at the chosen tempo, one decimal, a tie rounded up: "31.3 ms" at 120.0; user decision
+  2026-12-19: Fine is the default). Under it:
   "Writes #BPM:224 (two grid beats per sixteenth note). Fine suits most songs; very fine keeps
   fast syllables apart." (Coarse: #BPM = tempo, "one grid beat per sixteenth note"; Fine: 2 x
   tempo; Very fine: 4 x tempo, "four grid beats per sixteenth note"; the #BPM written with up
@@ -1030,6 +1034,10 @@ the step's body, footer.
 
 - Toolbar items: `"Speed" [0.5x | 0.75x | 1x] "Track" [ComboBox: Song audio, Vocals,
   Instrumental (missing ones disabled)] <-> "Latency" [field, read-only] [Calibrate…]`.
+  Speed starts at the settings' tap speed. Speed, Track and Calibrate change whenever no
+  run plays, also with taps (the taps stay; user decision 2026-12-19, "Whenever not
+  playing"); during a run they are disabled. Calibrate opens the Measure tap latency dialog
+  (5.7); a used latency applies to the next run.
 - Main area as in 4.8: status line "Line 3 of 42 · 0:18.4 · recording" (states "ready -
   press Space to start", "pre-roll", "recording", "stopped - press Space to go on",
   "finished"); the current line in 22 pt with the next syllable highlighted; "next: …"; the
@@ -1037,8 +1045,9 @@ the step's body, footer.
   hold it for the note length. Backspace takes the last tap back. Esc stops; the taps are
   kept."
 - Lane (70 px, as 4.8): the tapped notes as 10 px high bars in `highlightColor` on a time
-  axis around the playhead, a line break as a 1 px vertical line in the strong grid colour,
-  time labels every 2 s.
+  axis of 18 s centred on the playhead (a 1 px line in `negativeTextColor`; the held press
+  is a bar up to it), a line break as a 1 px dashed vertical line in the strong grid colour
+  at the midpoint between the lines, time labels every 2 s.
 - Space starts the playback 2 s (the settings' pre-roll) before the first untapped
   syllable's expected place: the song start for the first syllable, else the last tap's
   release. Every press starts the highlighted syllable at the press time, the release ends it.
@@ -1048,8 +1057,9 @@ the step's body, footer.
   subtracted as in 4.8 (times the playback speed). Presses during the pre-roll record
   nothing; Backspace while Space is held drops that press; Stop while Space is held ends the
   syllable at the stop.
-- Status bar: "Taps 19 / 318", "Playback 0.75x, pitch kept", `<->`, [Stop]; Back and Next in
-  the footer.
+- Status bar: "Taps 19 / 318" (a held press counts), "Playback 0.75x, pitch kept", `<->`,
+  [Stop] (enabled during a run); Back and Next in the footer. A run stops at the end of the
+  audio with the taps kept; leaving the step stops it too.
 - Complete: every syllable has a tap (user decision 2026-12-19).
 
 **Step 6 Create** (`new-song-create`): three cards.
@@ -1063,12 +1073,16 @@ the step's body, footer.
   marked for review in the editor". While the detection still runs: "Waiting for the pitch
   detection… 81 %" and Create song stays disabled.
 - "Files": the folder path (`fixedWidthFont`) and "1 new song file (format 1.1.0, UTF-8, LF)
-  and 3 copied files, 9.8 MB".
+  and 3 copied files, 9.8 MB" (the size of the copies and the song file in SI units: kB
+  below 1 MB, one decimal, floored to the tenth; user decision 2026-12-19, "1 MB = 1,000,000
+  bytes").
 - Footer left: "The song is saved and opened in the editor." Create song: makes the folder,
   copies the files, writes the song file and opens it (user decision 2026-12-19: saved at
   once). It is added to the recent songs. A failed step removes everything already written
   (the folder included), shows the Error `InlineMessage` "Could not create the song: <reason>.
   Nothing was written; your input is still here." at the top of the step, and stays on step 6.
+  While the song is written, Back and Create song are disabled. On success the page closes
+  without asking (the input is in the song now) and the editor opens the song.
 
 **After Create** (`new-song-editor`): the editor (4.3) with the new song, saved and with an
 empty undo history; the pitch overlay is switched on for this song.

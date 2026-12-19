@@ -9,7 +9,7 @@
 use gstreamer as gst;
 use usdx_audio::AudioError;
 use usdx_audio::probe::{format_name, probe};
-use usdx_audio::testmedia::{tagged_tone_opus, tone_mp3};
+use usdx_audio::testmedia::{tagged_tone_opus, tagged_tone_opus_repeated, tone_mp3};
 
 /// caps parses a caps string.
 fn caps(text: &str) -> gst::Caps {
@@ -64,6 +64,22 @@ fn a_tagged_opus_file_gives_its_format_length_and_tags() {
     assert_eq!(probe.channels, 1);
     assert_eq!(probe.artist.as_deref(), Some("Lumen Harbor"));
     assert_eq!(probe.title.as_deref(), Some("Paper Lanterns"));
+    assert_eq!(probe.language_code.as_deref(), Some("en"));
+}
+
+#[test]
+fn a_repeated_tagged_tone_is_longer_and_keeps_its_tags() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let path = dir.path().join("song.opus");
+    tagged_tone_opus_repeated(&path, "Lumen Harbor", "Paper Lanterns", "en", 3)
+        .expect("the media is made");
+    let probe = probe(&path).expect("the probe reads the file");
+    assert!(
+        (probe.duration_ms - 15000.0).abs() < 100.0,
+        "{}",
+        probe.duration_ms
+    );
+    assert_eq!(probe.artist.as_deref(), Some("Lumen Harbor"));
     assert_eq!(probe.language_code.as_deref(), Some("en"));
 }
 

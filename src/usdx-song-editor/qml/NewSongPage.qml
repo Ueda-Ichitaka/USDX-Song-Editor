@@ -8,8 +8,14 @@
 // NewSong bridge, whose `revision` moves after every change; a binding
 // tests `revision >= 0` in its condition to depend on it. Cancel and
 // Esc ask the window to close the page, which asks with the Discard the
-// new song? dialog while the page holds lyrics or taps. Steps 4 to 6 are
-// task P10-07.
+// new song? dialog while the page holds lyrics or taps; while a tap run
+// or Tap tempo plays, Esc stops it instead. Steps 4 to 6 (task P10-07):
+// the tap step's toolbar holds Speed, Track, Latency and Calibrate (Speed
+// and Track change whenever no run plays) and its footer the tap counts,
+// the playback speed and Stop; the Create step's footer names what Create
+// song does. A frame loop feeds the bridge while something plays, and
+// leaving a step stops its playback (the bridge does that on every step
+// change).
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -30,6 +36,19 @@ Kirigami.Page {
     readonly property var stepNames: [qsTr("Audio"), qsTr("Song info"), qsTr("Lyrics"),
         qsTr("Timing"), qsTr("Tap"), qsTr("Create")]
     readonly property int step: page.newSong ? page.newSong.step : 0
+    // The tap step's speed, from the settings when the page opens.
+    property real tapRate: 1.0
+    readonly property var tapSpeeds: [0.5, 0.75, 1.0]
+    readonly property var trackNames: [qsTr("Song audio"), qsTr("Vocals"), qsTr("Instrumental")]
+    readonly property var settings: page.document ? page.document.settingValues : ({})
+    readonly property real latencyMs: page.settings.latency_ms !== undefined
+                                      ? page.settings.latency_ms : 0
+    // The tap step's state for the footer; the conditions keep it following
+    // every change and the playback position.
+    readonly property var tapState: page.step === 4 && page.newSong && page.newSong.revision >= 0
+                                    && page.newSong.positionMs >= 0
+                                    ? JSON.parse(page.newSong.tapJson(1)) : null
+    readonly property bool tapRunning: page.tapState !== null && page.tapState.running
     // The strong grid colour (UI_SPEC 2.3) of the rings and lines.
     readonly property color strongGrid: Kirigami.ColorUtils.linearInterpolation(
         Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.20)
@@ -40,14 +59,77 @@ Kirigami.Page {
     function dropFile(url: url): bool {
         return audioStep.dropFile(url);
     }
+
+    // openTap (re)opens the tap session with the speed and the settings'
+    // latency and pre-roll; the taps stay in the draft.
+    function openTap() {
+        if (!page.newSong) {
+            return;
+        }
+        const preroll = page.settings.preroll_s !== undefined ? page.settings.preroll_s : 2;
+        page.newSong.openTap(page.tapRate, page.latencyMs, preroll * 1000);
+    }
+
+    // followStep gives the shown step the keyboard and opens the tap
+    // session on step 5.
+    function followStep() {
+        if (page.step === 3) {
+            timingStep.forceActiveFocus();
+        } else if (page.step === 4) {
+            page.openTap();
+            tapStep.forceActiveFocus();
+        }
+    }
+
+    // stopOrCancel stops what plays, else asks to close the page.
+    function stopOrCancel() {
+        if (page.tapRunning) {
+            page.newSong.tapStop();
+        } else if (page.step === 3 && timingStep.timing && timingStep.timing.tapping) {
+            page.newSong.stopTapTempo();
+        } else if (page.newSong && page.newSong.clicksPlaying) {
+            page.newSong.playClicks(false);
+        } else if (page.shell) {
+            page.shell.requestNewSongCancel();
+        }
+    }
+
+    Component.onCompleted: {
+        if (page.settings.tap_speed !== undefined) {
+            page.tapRate = page.settings.tap_speed;
+        }
+    }
+    onVisibleChanged: {
+        if (page.visible) {
+            page.followStep();
+        } else if (page.newSong) {
+            page.newSong.stopPlayback();
+        }
+    }
+
+    Connections {
+        target: page.newSong
+
+        function onStepChanged() {
+            page.followStep();
+        }
+    }
+
+    // The bridge follows the players every frame while something plays.
+    FrameAnimation {
+        running: page.newSong !== null && (page.newSong.playing || page.newSong.clicksPlaying)
+        onTriggered: page.newSong.tick()
+    }
     title: qsTr("New song")
     padding: 0
 
-    // Esc asks to close the page (UI_SPEC 5.8) while no dialog is open.
+    // Esc stops what plays, else asks to close the page (UI_SPEC 5.8),
+    // while no dialog is open.
     Shortcut {
         sequence: "Esc"
         enabled: page.visible && !lyricsStep.dialogOpen && !audioStep.dialogOpen
-        onActivated: page.shell && page.shell.requestNewSongCancel()
+                 && !calibrationDialog.visible
+        onActivated: page.stopOrCancel()
     }
 
     Usdx.Metrics {
@@ -116,8 +198,106 @@ Kirigami.Page {
                     index === rulesCombo.count - 1 ? -1 : index)
             }
 
+            // The tap step's own items (UI_SPEC 4.13 step 5).
+            Kirigami.Separator {
+                visible: page.step === 4
+                Layout.fillHeight: true
+                Layout.topMargin: Kirigami.Units.smallSpacing
+                Layout.bottomMargin: Kirigami.Units.smallSpacing
+            }
+
+            QQC2.Label {
+                visible: page.step === 4
+                text: qsTr("Speed")
+                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                color: Kirigami.Theme.disabledTextColor
+            }
+
+            RowLayout {
+                visible: page.step === 4
+                spacing: 0
+
+                Repeater {
+                    model: page.tapSpeeds
+
+                    QQC2.Button {
+                        required property real modelData
+
+                        objectName: "newTapSpeed" + modelData
+                        text: modelData + "x"
+                        checkable: true
+                        checked: page.tapRate === modelData
+                        enabled: !page.tapRunning
+                        focusPolicy: Qt.NoFocus
+                        onClicked: {
+                            page.tapRate = modelData;
+                            checked = Qt.binding(() => page.tapRate === modelData);
+                            page.openTap();
+                        }
+                    }
+                }
+            }
+
+            QQC2.Label {
+                visible: page.step === 4
+                text: qsTr("Track")
+                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                color: Kirigami.Theme.disabledTextColor
+            }
+
+            QQC2.ComboBox {
+                id: trackCombo
+
+                objectName: "newTapTrackCombo"
+                visible: page.step === 4
+                enabled: !page.tapRunning
+                focusPolicy: Qt.NoFocus
+                model: page.trackNames
+                currentIndex: page.newSong ? page.newSong.tapTrack : 0
+                delegate: QQC2.ItemDelegate {
+                    required property int index
+                    required property string modelData
+
+                    width: trackCombo.width
+                    text: modelData
+                    enabled: page.newSong && page.newSong.revision >= 0
+                             ? page.newSong.trackAvailable(index) : false
+                }
+                onActivated: (index) => {
+                    page.newSong.chooseTapTrack(index);
+                    trackCombo.currentIndex = Qt.binding(() => page.newSong ? page.newSong.tapTrack : 0);
+                    tapStep.forceActiveFocus();
+                }
+            }
+
             Item {
                 Layout.fillWidth: true
+            }
+
+            QQC2.Label {
+                visible: page.step === 4
+                text: qsTr("Latency")
+                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                color: Kirigami.Theme.disabledTextColor
+            }
+
+            QQC2.TextField {
+                objectName: "newTapLatencyField"
+                visible: page.step === 4
+                implicitWidth: Kirigami.Units.gridUnit * 4
+                readOnly: true
+                focusPolicy: Qt.NoFocus
+                text: qsTr("%1 ms").arg(Math.round(page.latencyMs))
+            }
+
+            QQC2.ToolButton {
+                objectName: "newTapCalibrateButton"
+                visible: page.step === 4
+                enabled: !page.tapRunning
+                icon.name: "input-keyboard"
+                text: qsTr("Calibrate…")
+                display: QQC2.AbstractButton.TextBesideIcon
+                onClicked: calibrationDialog.open()
             }
 
             QQC2.Label {
@@ -248,12 +428,22 @@ Kirigami.Page {
                 document: page.document
             }
 
-            // Steps 4 to 6 (task P10-07).
-            Item {}
+            Usdx.NewSongTimingStep {
+                id: timingStep
 
-            Item {}
+                newSong: page.newSong
+                document: page.document
+            }
 
-            Item {}
+            Usdx.NewSongTapStep {
+                id: tapStep
+
+                newSong: page.newSong
+            }
+
+            Usdx.NewSongCreateStep {
+                newSong: page.newSong
+            }
         }
 
         // The footer (UI_SPEC 4.13 "The page").
@@ -280,18 +470,49 @@ Kirigami.Page {
 
                 QQC2.Label {
                     objectName: "newSongJobLine"
+                    visible: page.step !== 4
                     Layout.fillWidth: true
-                    text: page.newSong ? page.newSong.jobLine : ""
+                    text: page.step === 5 ? qsTr("The song is saved and opened in the editor.")
+                                          : page.newSong ? page.newSong.jobLine : ""
+                    elide: Text.ElideRight
+                    font.pointSize: Kirigami.Theme.smallFont.pointSize
+                    color: Kirigami.Theme.disabledTextColor
+                }
+
+                // The tap step's counts and playback speed.
+                QQC2.Label {
+                    objectName: "newTapTapsLabel"
+                    visible: page.step === 4
+                    text: page.tapState ? page.tapState.taps : ""
+                    font.pointSize: Kirigami.Theme.smallFont.pointSize
+                }
+
+                QQC2.Label {
+                    objectName: "newTapPlaybackLabel"
+                    visible: page.step === 4
+                    Layout.fillWidth: true
+                    text: page.tapState ? page.tapState.playback : ""
                     elide: Text.ElideRight
                     font.pointSize: Kirigami.Theme.smallFont.pointSize
                     color: Kirigami.Theme.disabledTextColor
                 }
 
                 QQC2.Button {
+                    objectName: "newTapStopButton"
+                    visible: page.step === 4
+                    icon.name: "media-playback-stop"
+                    text: qsTr("Stop")
+                    enabled: page.tapRunning
+                    focusPolicy: Qt.NoFocus
+                    onClicked: page.newSong.tapStop()
+                }
+
+                QQC2.Button {
                     objectName: "newSongBackButton"
                     icon.name: "go-previous"
                     text: qsTr("Back")
-                    enabled: page.step > 0
+                    enabled: page.step > 0 && !(page.newSong && page.newSong.creating)
+                    focusPolicy: page.step === 4 ? Qt.NoFocus : Qt.StrongFocus
                     onClicked: page.newSong.goBack()
                 }
 
@@ -300,11 +521,36 @@ Kirigami.Page {
                     highlighted: true
                     text: page.step === 5 ? qsTr("Create song") : qsTr("Next")
                     icon.name: page.step === 5 ? "dialog-ok-apply" : ""
-                    enabled: page.newSong && page.newSong.revision >= 0
+                    enabled: page.newSong && page.newSong.revision >= 0 && !page.newSong.creating
                              ? (page.newSong.complete(page.step)) : false
-                    onClicked: page.newSong.goNext()
+                    focusPolicy: page.step === 4 ? Qt.NoFocus : Qt.StrongFocus
+                    onClicked: {
+                        if (page.step === 5) {
+                            page.newSong.createSong();
+                        } else {
+                            page.newSong.goNext();
+                        }
+                    }
                 }
             }
         }
+    }
+
+    // The Measure tap latency dialog (UI_SPEC 5.7); a used latency takes
+    // effect at once while no run plays (the session reopens).
+    Usdx.Calibration {
+        id: calibration
+
+        objectName: "newSongCalibration"
+        document: page.document
+    }
+
+    Usdx.CalibrationDialog {
+        id: calibrationDialog
+
+        objectName: "newSongCalibrationDialog"
+        calibration: calibration
+        onUsed: page.openTap()
+        onClosed: tapStep.forceActiveFocus()
     }
 }

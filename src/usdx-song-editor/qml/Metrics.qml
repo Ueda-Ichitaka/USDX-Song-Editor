@@ -147,4 +147,18 @@ QtObject {
     property real newSongLineNumberWidth: 24
     property real newSongSyllableGap: 1
     property real newSongWordGap: 6
+
+    // The New song page's steps 4 to 6 (UI_SPEC 4.13, task P10-07): the
+    // tempo in 20 pt, the 60 px strip under it with its 1 px beat ticks,
+    // the tap lane's span around the playhead (18 s, as the mock) with its
+    // 10 px bars, and the pitch card's 10 px share bar with its 18 x 8 px
+    // legend swatches.
+    property real newSongTempoPointSize: 20
+    property real newSongStripHeight: 60
+    property real newSongTickWidth: 1
+    property real newSongLaneSpanMs: 18000
+    property real newSongLaneBarHeight: 10
+    property real newSongShareBarHeight: 10
+    property real newSongSwatchWidth: 18
+    property real newSongSwatchHeight: 8
 }

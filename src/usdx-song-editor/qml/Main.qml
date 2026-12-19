@@ -93,6 +93,14 @@ Kirigami.ApplicationWindow {
     // The new-song draft behind the New song page (task P10-06).
     property Usdx.NewSong newSong: Usdx.NewSong {
         objectName: "newSong"
+
+        // Create song wrote the song: the page closes without asking and
+        // the editor opens it (the Save changes? guard ran before the
+        // page opened).
+        onSongCreated: (url) => {
+            root.afterDiscard = () => root.songDocument.open(url);
+            root.closeNewSongPage();
+        }
     }
 
     // The action after the Discard the new song? dialog's Discard, else

@@ -2,7 +2,7 @@
 //! section 9.4, task P4-01). It generates the test audio the player and
 //! analysis tests run on: a 5 s 440 Hz tone with a 1 s silence in the middle
 //! (2 s tone, 1 s silence, 2 s tone), as Ogg/Opus (also with artist, title
-//! and language tags) and as MP3, into a
+//! and language tags; both also repeated for longer files) and as MP3, into a
 //! per-test temporary directory - no audio fixtures are stored in the
 //! repository. The player bridge tests of the app crate use it through the
 //! public module. The encoder pipelines were verified with gst-launch-1.0
@@ -106,17 +106,30 @@ pub fn tone_opus_repeated(path: &Path, repeats: usize) -> Result<(), String> {
 
 /// Generates the 5 s tone-with-silence media as Ogg/Opus at `path` with
 /// the artist, title and language-code tags set on the encoder (the probe
-/// tests and the new-song demo states read them back).
+/// tests read them back).
 pub fn tagged_tone_opus(
     path: &Path,
     artist: &str,
     title: &str,
     language_code: &str,
 ) -> Result<(), String> {
+    tagged_tone_opus_repeated(path, artist, title, language_code, 1)
+}
+
+/// Generates the tagged tone of `tagged_tone_opus`, `repeats` times 5 s
+/// long (the new-song demo states need 30 s for the tempo strip and the
+/// tap run).
+pub fn tagged_tone_opus_repeated(
+    path: &Path,
+    artist: &str,
+    title: &str,
+    language_code: &str,
+    repeats: usize,
+) -> Result<(), String> {
     generate_with(
         path,
         "audioconvert ! audioresample ! audio/x-raw,rate=48000 ! opusenc name=enc ! oggmux ! filesink",
-        1,
+        repeats,
         |pipeline| {
             let encoder = pipeline
                 .downcast_ref::<gst::Bin>()

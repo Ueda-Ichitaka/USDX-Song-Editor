@@ -817,19 +817,106 @@ QString usdx_open_demo_new_song(const QQmlApplicationEngine &engine, int variant
             .arg(newSong->property("step").toInt() + 1)
             .arg(lines);
     }
-    for (int tap = 0;; tap++) {
+    const auto pushTap = [newSong](double down, double up) {
         bool pushed = false;
         QMetaObject::invokeMethod(newSong, "pushTap", Q_RETURN_ARG(bool, pushed),
-                                  Q_ARG(double, 1000.0 + tap * 500.0),
-                                  Q_ARG(double, 1300.0 + tap * 500.0));
-        if (!pushed) {
-            break;
+                                  Q_ARG(double, down), Q_ARG(double, up));
+        return pushed;
+    };
+    if (variant == 4) {
+        for (int tap = 0; pushTap(1000.0 + tap * 500.0, 1300.0 + tap * 500.0); tap++) {
         }
+        hold(0.81);
+        QMetaObject::invokeMethod(root, "requestNewSongCancel", Q_ARG(QVariant, QVariant()));
+        settle(500);
+        return QStringLiteral("new song demo: discard dialog, %1 taps")
+            .arg(newSong->property("tapCount").toInt());
     }
-    hold(0.81);
-    QMetaObject::invokeMethod(root, "requestNewSongCancel", Q_ARG(QVariant, QVariant()));
-    settle(500);
-    return QStringLiteral("new song demo: discard dialog, %1 taps")
-        .arg(newSong->property("tapCount").toInt());
+    // Step 4: the tempo detection of the song audio runs for real; the
+    // mock's tempo (112.0 from 0:12.0) is pinned on its samples once it
+    // ended, and the pitch of the vocals track finishes meanwhile.
+    QMetaObject::invokeMethod(newSong, "goNext", Q_RETURN_ARG(bool, moved));
+    if (!moved) {
+        return {};
+    }
+    const auto timingJob = [newSong] {
+        QString json;
+        QMetaObject::invokeMethod(newSong, "timingJson", Q_RETURN_ARG(QString, json), Q_ARG(int, 1));
+        return QJsonDocument::fromJson(json.toUtf8()).object().value(QStringLiteral("job")).toString();
+    };
+    if (!waitUntil([&timingJob] {
+            const QString job = timingJob();
+            return job == QStringLiteral("found") || job == QStringLiteral("none");
+        }, 60000)) {
+        return {};
+    }
+    QMetaObject::invokeMethod(newSong, "holdTempo", Q_ARG(double, 112.0), Q_ARG(double, 12000.0));
+    waitUntil(
+        [newSong] {
+            return newSong->property("jobLine").toString().endsWith(QStringLiteral("ready"));
+        },
+        60000);
+    if (variant == 5) {
+        settle(400);
+        QString json;
+        QMetaObject::invokeMethod(newSong, "timingJson", Q_RETURN_ARG(QString, json), Q_ARG(int, 1));
+        const QJsonObject timing = QJsonDocument::fromJson(json.toUtf8()).object();
+        return QStringLiteral("new song demo: step %1, tempo %2, %3 grid")
+            .arg(newSong->property("step").toInt() + 1)
+            .arg(timing.value(QStringLiteral("tempo")).toString())
+            .arg(timing.value(QStringLiteral("grid")).toInt() == 1 ? QStringLiteral("fine")
+                                                                     : QStringLiteral("other"));
+    }
+    QMetaObject::invokeMethod(newSong, "goNext", Q_RETURN_ARG(bool, moved));
+    if (!moved) {
+        return {};
+    }
+    if (variant == 6) {
+        // Step 5 as in the mock: lines 1 and 2 tapped (8 and 7 syllables),
+        // three syllables of line 3, "ly" held at 0:19.7, at 0.75x.
+        for (int tap = 0; tap < 8; tap++) {
+            pushTap(12480.0 + tap * 350.0, 12740.0 + tap * 350.0);
+        }
+        for (int tap = 0; tap < 7; tap++) {
+            pushTap(15700.0 + tap * 340.0, 15960.0 + tap * 340.0);
+        }
+        for (int tap = 0; tap < 3; tap++) {
+            pushTap(18300.0 + tap * 330.0, 18560.0 + tap * 330.0);
+        }
+        if (QObject *const page = root->findChild<QObject *>(QStringLiteral("newSongPage"))) {
+            page->setProperty("tapRate", 0.75);
+        }
+        QMetaObject::invokeMethod(newSong, "holdTapRecording", Q_ARG(double, 0.75),
+                                  Q_ARG(double, 19700.0));
+        settle(400);
+        QString json;
+        QMetaObject::invokeMethod(newSong, "tapJson", Q_RETURN_ARG(QString, json),
+                                  Q_ARG(double, 18000.0));
+        const QJsonObject tap = QJsonDocument::fromJson(json.toUtf8()).object();
+        return QStringLiteral("new song demo: step %1, %2, %3")
+            .arg(newSong->property("step").toInt() + 1)
+            .arg(tap.value(QStringLiteral("status")).toString(),
+                 tap.value(QStringLiteral("taps")).toString());
+    }
+    // Step 6: every syllable tapped, 160 ms apart inside the 30 s tone.
+    for (int tap = 0; pushTap(12480.0 + tap * 160.0, 12600.0 + tap * 160.0); tap++) {
+    }
+    QMetaObject::invokeMethod(newSong, "goNext", Q_RETURN_ARG(bool, moved));
+    if (!moved) {
+        return {};
+    }
+    QString json;
+    const bool ready = waitUntil(
+        [newSong, &json] {
+            QMetaObject::invokeMethod(newSong, "createJson", Q_RETURN_ARG(QString, json));
+            return QJsonDocument::fromJson(json.toUtf8()).object().value(QStringLiteral("pitch")).isObject();
+        },
+        60000);
+    settle(400);
+    const QJsonObject summary = QJsonDocument::fromJson(json.toUtf8()).object();
+    return QStringLiteral("new song demo: step %1, %2, pitch %3")
+        .arg(newSong->property("step").toInt() + 1)
+        .arg(summary.value(QStringLiteral("name")).toString(),
+             ready ? QStringLiteral("ready") : QStringLiteral("waiting"));
 }
 

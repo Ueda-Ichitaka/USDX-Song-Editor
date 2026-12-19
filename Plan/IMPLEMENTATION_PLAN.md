@@ -1182,16 +1182,51 @@ window size, and the syllable limit of the new-song lyrics step (`lyrics_warn_sy
   is read and not used is dropped by the QML compiler, and the dependency with it). Media
   rows are numbered as `MediaKind::ALL`, info fields as `FIELDS`, steps as `Step::ALL`.
   `highlightSplits(textDocument, color)` attaches `cpp/highlighter.cpp`, a
-  `QSyntaxHighlighter` that draws the `|` bold in the colour. The tempo detection joins in
-  P10-07.
+  `QSyntaxHighlighter` that draws the `|` bold in the colour.
+- Steps 4 to 6 (built in P10-07):
+  - `controller/new_song_timing.rs`: `Timing` holds the tempo detection's `TempoJob`
+    (`Idle`, `Running(fraction)`, `Found`, `NotFound`), the decoded samples, the base
+    tempo (the detected or tapped one, one decimal), the first beat and the Tap tempo
+    presses. `choices()` are half, base and double; `type_tempo` takes 30.0-300.0;
+    `tap_press` sets the tempo, the base and the first beat at the eighth press (user
+    decision 2026-12-19, "Follow the tap"). `strip(draft, columns)` gives the peaks, a
+    tick per beat (every fourth full) and labels every 2 s on even seconds, the start
+    included, over 10 s from the first beat. `click_samples` is the clicks excerpt.
+    `grid_label` and the "one beat" length round half away from zero ("31.3 ms").
+  - `controller/new_song_tap_view.rs`: `tap_line`, `tap_status`, `taps_label` (a held
+    press counts), `playback_label` and `tap_lane` (a span centred on the playhead, the
+    held bar up to the position, breaks at the midpoint between lines).
+  - `controller/new_song_summary.rs`: `create_summary(draft, home)` over `draft.build()`
+    (the song info line, #BPM with one beat, #GAP, the pitch source, the detected and
+    borrowed shares once the pitch is done, the folder and the file counts with their
+    size), `pitch_waiting_text`, `size_text` (SI: kB below 1 MB, one decimal, floored to
+    the tenth; user decision 2026-12-19, "1 MB = 1,000,000 bytes") and `create_error_text`.
+  - `NewSongPage` adds the tempo request by id (once per song audio; another song audio
+    resets the timing and the tap session), the tap session (`open_tap` with rate,
+    latency and pre-roll; the taps stay in the draft), the create error and
+    `timing_json`, `tap_json`, `create_json` for the QML.
+  - `NewSong` bridge: opening step 4 starts the tempo detection (`decode_for_tempo` and
+    `tempo_of_samples`) on a worker thread. It owns the song player (`PlayerCore` over the
+    song audio or the tap step's track, loaded on first use) for Tap tempo and the tap
+    runs, and the clicks player for the excerpt written as a WAV to the cache folder.
+    `tick()` (a `FrameAnimation` while something plays) follows the players; a run stops
+    at the audio end. Every step change stops the playback. Speed and Track change while
+    no run plays (user decision 2026-12-19, "Whenever not playing"). `createSong` runs
+    `create()` on a cloned draft on a worker thread and emits `songCreated(url)`; Main
+    closes the page without asking and opens the song (the 5.1 guard ran when the page
+    opened). A failure shows the error on step 6.
 - Audio probe and tags (`usdx-audio/src/probe.rs`, built in P10-06): `probe(path) ->
   AudioProbe` with the `gstreamer-pbutils` `Discoverer` (5 s timeout): format (`format_name`:
   the short names, else `pb_utils_get_codec_description`), length, rate, channels and the
   `artist`, `title`, `language-code` tags. `testmedia::tagged_tone_opus` writes a tagged
-  test tone (the tags through `TagSetter`).
+  test tone (the tags through `TagSetter`); `tagged_tone_opus_repeated` a longer one (the
+  demo states use 30 s).
 - QML: `NewSongPage.qml` (header, step bar, footer, Esc) with one file per step
-  (`NewSongAudioStep.qml`, `NewSongInfoStep.qml`, `NewSongLyricsStep.qml`; steps 4 to 6 in
-  P10-07) and `DiscardNewSongDialog.qml`. `Main.qml` owns the `NewSong` object and the page:
+  (`NewSongAudioStep.qml`, `NewSongInfoStep.qml`, `NewSongLyricsStep.qml`,
+  `NewSongTimingStep.qml`, `NewSongTapStep.qml`, `NewSongCreateStep.qml`) and
+  `DiscardNewSongDialog.qml`. The page holds step 5's toolbar (Speed, Track, Latency,
+  Calibrate with its own `CalibrationDialog`) and footer (taps, playback, Stop); Esc
+  stops a tap run, Tap tempo or the clicks before it asks to close the page. `Main.qml` owns the `NewSong` object and the page:
   `showNewSongPage(audio)` (behind the 5.1 guard), `requestNewSongCancel(after)` (5.8 while
   `hasInput`), `closeNewSongPage`; closing the window and the window's DropArea go through
   them.

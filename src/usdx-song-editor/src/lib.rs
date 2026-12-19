@@ -219,7 +219,7 @@ fn copy_song_with_audio(
 
 /// The demo states the harness knows (UI_SPEC 8.1); later tasks add theirs.
 #[cfg(debug_assertions)]
-const DEMO_STATES: [&str; 26] = [
+const DEMO_STATES: [&str; 29] = [
     "start-screen",
     "shortcuts",
     "settings",
@@ -246,11 +246,15 @@ const DEMO_STATES: [&str; 26] = [
     "new-song-info",
     "new-song-lyrics",
     "new-song-cancel",
+    "new-song-timing",
+    "new-song-tap",
+    "new-song-create",
 ];
 
 /// new_song_fixture writes the New song demo states' home folder (UI_SPEC
-/// 8.1, task P10-06): Downloads with a tagged test tone as the song audio
-/// ("Lumen Harbor", "Paper Lanterns", English), the tone as the vocals
+/// 8.1, tasks P10-06 and P10-07): Downloads with a 30 s tagged test tone
+/// as the song audio ("Lumen Harbor", "Paper Lanterns", English; long
+/// enough for the tempo strip and the tap run), the tone as the vocals
 /// track and a cover file, and an empty Songs folder. The folder sits in
 /// the system temp folder under the process id; the run removes it.
 #[cfg(debug_assertions)]
@@ -260,13 +264,14 @@ fn new_song_fixture() -> Result<std::path::PathBuf, String> {
     for folder in [&downloads, &home.join("Songs"), &home.join(".cache")] {
         std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
     }
-    usdx_audio::testmedia::tagged_tone_opus(
+    usdx_audio::testmedia::tagged_tone_opus_repeated(
         &downloads.join("Paper Lanterns (Official Audio).opus"),
         "Lumen Harbor",
         "Paper Lanterns",
         "en",
+        6,
     )?;
-    usdx_audio::testmedia::tone_opus(&downloads.join("Paper Lanterns [Vocals].opus"))?;
+    usdx_audio::testmedia::tone_opus_repeated(&downloads.join("Paper Lanterns [Vocals].opus"), 6)?;
     std::fs::write(downloads.join("paper-lanterns-cover.jpg"), b"cover")
         .map_err(|error| error.to_string())?;
     Ok(home)
@@ -332,6 +337,9 @@ fn apply_demo_state(
         "new-song-info",
         "new-song-lyrics",
         "new-song-cancel",
+        "new-song-timing",
+        "new-song-tap",
+        "new-song-create",
     ]
     .iter()
     .position(|name| *name == state)

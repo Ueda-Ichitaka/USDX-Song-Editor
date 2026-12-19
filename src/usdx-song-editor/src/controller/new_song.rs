@@ -3,7 +3,8 @@
 //! files, the song information, the songs folder, the lyrics, the tempo and
 //! note grid, the taps and the detected pitch), says when each step is
 //! complete and which steps may open, names the new folder and its files,
-//! and creates the song: the files are copied into a hidden sibling folder
+//! builds the song file (`build`, also for the Create step's summary) and
+//! creates the song: the files are copied into a hidden sibling folder
 //! that is renamed into place at the end, so a failure leaves nothing
 //! behind. Nothing is written before `create`.
 //!
@@ -19,7 +20,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use usdx_audio::Pitch;
-use usdx_edit::new_song::{BuildError, DraftHeaders, DraftTap, Grid, build_song, grid_bpm};
+use usdx_edit::new_song::{
+    BuildError, BuiltSong, DraftHeaders, DraftTap, Grid, build_song, grid_bpm,
+};
 use usdx_edit::text::parse_line_text;
 
 /// The six steps of the page, in order.
@@ -442,13 +445,7 @@ impl NewSongDraft {
         let plan = self.file_plan()?;
         let songs = self.songs_folder.clone().unwrap_or_default();
         let name = self.folder_name().ok_or(PlanError::NoName)?;
-        let built = build_song(
-            &self.headers(),
-            &self.syllables(),
-            &self.taps(),
-            grid_bpm(self.tempo.unwrap_or_default(), self.grid),
-            self.pitch.as_ref(),
-        )?;
+        let built = self.build()?;
         let partial = songs.join(format!(".{name}.partial"));
         let target = songs.join(&name);
         if partial.exists() {
@@ -469,6 +466,18 @@ impl NewSongDraft {
             song_file: target.join(&plan[0].name),
             borrowed: built.borrowed,
         })
+    }
+
+    /// build builds the song file from the draft as create writes it (the
+    /// Create step's summary reads it before anything is written).
+    pub fn build(&self) -> Result<BuiltSong, BuildError> {
+        build_song(
+            &self.headers(),
+            &self.syllables(),
+            &self.taps(),
+            grid_bpm(self.tempo.unwrap_or_default(), self.grid),
+            self.pitch.as_ref(),
+        )
     }
 
     /// headers gives the song information with the planned file names.

@@ -22,12 +22,17 @@ declare -A NAME=(
   [m-settings]=settings [m-calib]=latency-calibration [m-messages]=errors-and-notifications
   [m-gap-start]=gap-shift-start [m-gap]=gap-shift [m-gap-range]=gap-shift-range
   [m-pitch]=pitch [m-pitch-detect]=pitch-detecting [m-pitch-mix]=pitch-mix
+  [m-new-start]=new-song-start [m-new-audio]=new-song-audio [m-new-info]=new-song-info
+  [m-new-lyrics]=new-song-lyrics [m-new-timing]=new-song-timing [m-new-tap]=new-song-tap
+  [m-new-create]=new-song-create [m-new-editor]=new-song-editor [m-new-cancel]=new-song-cancel
 )
 panels=("$@")
 if [ ${#panels[@]} -eq 0 ]; then
   panels=(m-editor m-repair m-block m-tap m-text m-props m-start m-menu m-audio m-readonly
           m-unsaved m-external m-export m-upgrade m-settings m-calib m-messages
-          m-gap-start m-gap m-gap-range m-pitch m-pitch-detect m-pitch-mix)
+          m-gap-start m-gap m-gap-range m-pitch m-pitch-detect m-pitch-mix
+          m-new-start m-new-audio m-new-info m-new-lyrics m-new-timing m-new-tap
+          m-new-create m-new-editor m-new-cancel)
 fi
 
 for p in "${panels[@]}"; do

@@ -369,6 +369,38 @@ td.num { font-variant-numeric: tabular-nums; font-family: var(--f-mono); font-si
 
 .gs-strip { padding: 8px 10px 6px; border-bottom: 1px solid var(--kw-border); background: var(--kw-view); }
 .gs-readout { display: flex; gap: 8px; align-items: baseline; margin-top: 2px; padding: 4px 8px; border-radius: 3px; background: var(--kw-alt); font-variant-numeric: tabular-nums; }
+/* New song page: the step bar, the footer, the lyrics text with its syllable marks, the
+   syllable preview, the pitch summary bar and the marked notes. */
+.wz-steps { display: flex; align-items: center; padding: 10px 18px; border-bottom: 1px solid var(--kw-border); background: var(--kw-window); }
+.wz-step { display: flex; align-items: center; gap: 8px; color: var(--kw-sub); flex: none; white-space: nowrap; }
+.wz-step i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--kw-border); display: grid; place-items: center; font-style: normal; font-size: 11.5px; font-weight: 700; }
+.wz-step.done { color: var(--kw-text); }
+.wz-step.done i { background: var(--kw-hl); border-color: var(--kw-hl); color: #fff; }
+.wz-step.cur { color: var(--kw-text); font-weight: 600; }
+.wz-step.cur i { border-color: var(--kw-hl); color: var(--kw-hl); }
+.wz-link { flex: 1; height: 2px; background: var(--kw-border); margin: 0 12px; min-width: 24px; }
+.wz-link.done { background: var(--kw-hl); }
+.wz-foot { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-top: 1px solid var(--kw-border); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.wz-foot b { font-weight: 600; }
+.lyr-edit { flex: 1; font-family: "Hack", var(--f-mono); font-size: 13px; line-height: 1.75; white-space: pre; background: var(--kw-view); border: 1px solid var(--kw-hl); border-radius: 4px; padding: 8px 10px; overflow: hidden; }
+.lyr-edit b, b.mk { color: var(--kw-hl); font-weight: 700; }
+.lyr-edit .caret { display: inline-block; width: 1px; height: 15px; background: var(--kw-text); vertical-align: -3px; }
+.syl-list { display: flex; flex-direction: column; }
+.syl-row { display: grid; grid-template-columns: 26px 1fr 26px; gap: 8px; align-items: center; padding: 4px 6px; border-bottom: 1px solid var(--kw-grid); }
+.syl-row .n, .syl-row .c { color: var(--kw-sub); font-size: 11.5px; text-align: right; font-variant-numeric: tabular-nums; }
+.syl-row > span:nth-child(2) { display: flex; flex-wrap: wrap; gap: 4px 0; }
+.syl-row.cur { background: var(--kw-hl-soft); }
+.syl-row.warn { box-shadow: inset 3px 0 0 var(--warn); }
+.syl-row.warn .c { color: var(--warn); font-weight: 700; }
+.syl-row .w { display: inline-flex; gap: 2px; margin-right: 9px; }
+.syl { display: inline-block; padding: 0 5px; border-radius: 3px; background: var(--n-normal); color: var(--n-text); font-size: 12px; font-weight: 600; line-height: 18px; }
+.syl.hold { background: var(--n-free); }
+.ns-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--kw-grid-c); }
+.ns-bar i.ok { background: var(--ok); } .ns-bar i.warn { background: var(--warn); }
+.n-review { fill: none; stroke: var(--warn); stroke-width: 2; stroke-dasharray: 4 3; }
+.beat-tick { stroke: var(--kw-text); stroke-width: 1.2; }
+.beat-tick-weak { stroke: var(--kw-sub); stroke-width: 1; opacity: 0.6; }
+.tap-bar { fill: var(--n-normal); }
 /* screenshot mode: #shot-<panel>-<light|dark> shows one window only */
 html.shot .page { max-width: none; padding: 24px; gap: 0; }
 html.shot .page > *:not(#mocks) { display: none; }
@@ -461,6 +493,16 @@ html.shot .win { box-shadow: none; }
     <button class="tab" role="tab" id="tab-settings" aria-selected="false" aria-controls="m-settings">Settings</button>
     <button class="tab" role="tab" id="tab-calib" aria-selected="false" aria-controls="m-calib">Latency calibration</button>
     <button class="tab" role="tab" id="tab-messages" aria-selected="false" aria-controls="m-messages">Errors and notifications</button>
+    <span class="tabsep">New song</span>
+    <button class="tab" role="tab" id="tab-new-start" aria-selected="false" aria-controls="m-new-start">New song: start</button>
+    <button class="tab" role="tab" id="tab-new-audio" aria-selected="false" aria-controls="m-new-audio">1 Audio</button>
+    <button class="tab" role="tab" id="tab-new-info" aria-selected="false" aria-controls="m-new-info">2 Song info</button>
+    <button class="tab" role="tab" id="tab-new-lyrics" aria-selected="false" aria-controls="m-new-lyrics">3 Lyrics</button>
+    <button class="tab" role="tab" id="tab-new-timing" aria-selected="false" aria-controls="m-new-timing">4 Timing</button>
+    <button class="tab" role="tab" id="tab-new-tap" aria-selected="false" aria-controls="m-new-tap">5 Tap</button>
+    <button class="tab" role="tab" id="tab-new-create" aria-selected="false" aria-controls="m-new-create">6 Create</button>
+    <button class="tab" role="tab" id="tab-new-editor" aria-selected="false" aria-controls="m-new-editor">New song in the editor</button>
+    <button class="tab" role="tab" id="tab-new-cancel" aria-selected="false" aria-controls="m-new-cancel">Discard the new song</button>
   </div>
 
   <!-- ===== Editor ===== -->
@@ -1400,6 +1442,400 @@ html.shot .win { box-shadow: none; }
       <div><b class="tag">C</b><span>Open errors show a PromptDialog of type Error. The current song, if any, stays open.</span></div>
     </div>
   </div>
+
+  <!-- ===== New song: entry ===== -->
+  <div id="m-new-start" role="tabpanel" aria-labelledby="tab-new-start" class="stack" hidden>
+    <div class="stage">
+      <div class="win">
+        <div class="tbar"><span class="appicon"></span><span class="ttl">USDX Song Editor</span><span class="dots"><i></i><i></i><i></i></span></div>
+        <div class="tools">
+          <span class="btn on" data-ico="menu"></span>
+          <span class="btn" data-ico="new">New</span>
+          <span class="btn" data-ico="open">Open</span>
+          <span class="btn dis" data-ico="save">Save</span>
+          <span class="sep"></span>
+          <span class="btn dis" data-ico="undo">Undo</span>
+          <span class="btn dis" data-ico="redo">Redo</span>
+          <span class="sep"></span>
+          <span class="btn framed dis" data-ico="play">Play</span>
+          <span class="grow"></span>
+          <span class="btn dis" data-ico="wrench">Repair timing</span>
+          <span class="btn dis" data-ico="tags">Song properties</span>
+        </div>
+        <div style="position:relative">
+          <div class="placeholder">
+            <span class="ph-ico" data-ico="note"></span>
+            <div class="ph-title">No song open</div>
+            <div class="ph-text">Open an UltraStar song file (.txt), drop one onto this window, or create a new song from an audio file.</div>
+            <div style="display:flex;gap:8px"><span class="btn primary" data-ico="open">Open song…</span><span class="btn framed" data-ico="new">New song…</span></div>
+            <div class="recent">
+              <div class="sectionlabel" style="padding:0 10px 4px">Recent songs</div>
+              <div class="rr"><span>aequitaS - Realize The Real Lies</span><span class="lbl">today</span><small>~/workspace/USDX-Song-Factory/stack/output/new/aequitaS - Realize The Real Lies</small></div>
+              <div class="rr"><span>Aequitas - A Leap into the Dark</span><span class="lbl">yesterday</span><small>~/workspace/USDX-Song-Factory/stack/output/new/Aequitas - A Leap into the Dark</small></div>
+            </div>
+          </div>
+          <div class="menu" style="top:4px">
+            <div class="mi hot"><span data-ico="new"></span><span>New Song…</span><span class="sc">Ctrl+N</span></div>
+            <div class="mi"><span data-ico="open"></span><span>Open…</span><span class="sc">Ctrl+O</span></div>
+            <div class="mi"><span data-ico="recent"></span><span>Open Recent</span><span class="sc">&#9656;</span></div>
+            <div class="mi dis" style="opacity:.45"><span data-ico="save"></span><span>Save</span><span class="sc">Ctrl+S</span></div>
+            <div class="mi dis" style="opacity:.45"><span data-ico="saveas"></span><span>Save As…</span><span class="sc">Ctrl+Shift+S</span></div>
+            <div class="msep"></div>
+            <div class="mi"><span data-ico="gear"></span><span>Settings</span><span class="sc">Ctrl+,</span></div>
+            <div class="mi"><span data-ico="quit"></span><span>Quit</span><span class="sc">Ctrl+Q</span></div>
+          </div>
+        </div>
+        <div class="status"><span>No song open</span></div>
+      </div>
+    </div>
+    <div class="mock-caption">
+      <div><b class="tag">A</b><span>Three ways in: "New Song…" (Ctrl+N) as the first item of the main menu, a "New" button in the toolbar, and "New song…" next to "Open song…" on the start screen. All three open the New song page.</span></div>
+      <div><b class="tag">B</b><span>With a song open and unsaved changes, the Save changes? dialog comes first, as for Open.</span></div>
+      <div><b class="tag">C</b><span>Dropping an audio file (opus, mp3, ogg, m4a, flac, wav) on the start screen opens the New song page with that file as the audio.</span></div>
+    </div>
+  </div>
+
+  <!-- ===== New song: step 1, audio files ===== -->
+  <div id="m-new-audio" role="tabpanel" aria-labelledby="tab-new-audio" class="stack" hidden>
+    <div class="stage">
+      <div class="win">
+        <div class="tbar"><span class="appicon"></span><span class="ttl">New song · USDX Song Editor</span><span class="dots"><i></i><i></i><i></i></span></div>
+        <div class="tools"><span class="btn" data-ico="back">Cancel</span><span class="grow"></span><span class="lbl">Step 1 of 6</span></div>
+        <div class="wz-steps">
+          <span class="wz-step cur"><i>1</i>Audio</span><span class="wz-link"></span>
+          <span class="wz-step"><i>2</i>Song info</span><span class="wz-link"></span>
+          <span class="wz-step"><i>3</i>Lyrics</span><span class="wz-link"></span>
+          <span class="wz-step"><i>4</i>Timing</span><span class="wz-link"></span>
+          <span class="wz-step"><i>5</i>Tap</span><span class="wz-link"></span>
+          <span class="wz-step"><i>6</i>Create</span>
+        </div>
+        <div class="fc-col" style="height:560px">
+          <div class="fc-head">Audio</div>
+          <div class="fc-card">
+            <div class="fc-row"><span>Song audio (required)</span><span class="fc-line"><span class="field">~/Downloads/Paper Lanterns (Official Audio).opus</span><span class="btn framed" data-ico="folder">Browse…</span></span><span class="fc-desc">Opus · 3:41 · 48 kHz stereo · becomes #AUDIO and #MP3</span></div>
+            <div class="fc-row"><span>Vocals track</span><span class="fc-line"><span class="field">~/Downloads/Paper Lanterns [Vocals].opus</span><span class="btn framed" data-ico="folder">Browse…</span></span><span class="fc-desc">Opus · 3:41 · gives the notes their pitch</span></div>
+            <div class="fc-row"><span>Instrumental track</span><span class="fc-line"><span class="field" style="color:var(--kw-sub)">none</span><span class="btn framed" data-ico="folder">Browse…</span></span></div>
+          </div>
+          <div class="fc-head">Pictures and video</div>
+          <div class="fc-card">
+            <div class="fc-row"><span>Cover</span><span class="fc-line"><span class="field">~/Downloads/paper-lanterns-cover.jpg</span><span class="btn framed" data-ico="folder">Browse…</span></span></div>
+            <div class="fc-row"><span>Background</span><span class="fc-line"><span class="field" style="color:var(--kw-sub)">none</span><span class="btn framed" data-ico="folder">Browse…</span></span></div>
+            <div class="fc-row"><span>Video</span><span class="fc-line"><span class="field" style="color:var(--kw-sub)">none</span><span class="btn framed" data-ico="folder">Browse…</span></span></div>
+          </div>
+          <div class="fc-text">The files are copied into the new song folder when the song is created; the originals stay where they are. Drop files onto this page to fill the fields.</div>
+          <span class="fc-scroll"></span>
+        </div>
+        <div class="wz-foot"><span class="lbl">Detecting the pitch of the vocals track… 12 %</span><span class="grow"></span><span class="btn framed dis" data-ico="back">Back</span><span class="btn primary">Next</span></div>
+      </div>
+    </div>
+    <div class="mock-caption">
+      <div><b class="tag">A</b><span>The New song page replaces the editor page (like Settings); a step bar shows the six steps. Steps already done can be clicked to go back; Next is enabled when the step is complete (here: the song audio is set).</span></div>
+      <div><b class="tag">B</b><span>Under each file: format, length and channels from the audio probe. A file that cannot be played shows the card's error line "This file cannot be played" and Next stays disabled.</span></div>
+      <div><b class="tag">C</b><span>As soon as a vocals track is set, its pitch detection starts in the background (the footer shows the progress), so the pitches are ready by step 6. Without a vocals track the detection runs on the song audio, with a hint that the pitches will be less reliable.</span></div>
+    </div>
+  </div>
+
+  <!-- ===== New song: step 2, song info and folder ===== -->
+  <div id="m-new-info" role="tabpanel" aria-labelledby="tab-new-info" class="stack" hidden>
+    <div class="stage">
+      <div class="win">
+        <div class="tbar"><span class="appicon"></span><span class="ttl">New song · USDX Song Editor</span><span class="dots"><i></i><i></i><i></i></span></div>
+        <div class="tools"><span class="btn" data-ico="back">Cancel</span><span class="grow"></span><span class="lbl">Step 2 of 6</span></div>
+        <div class="wz-steps">
+          <span class="wz-step done"><i>1</i>Audio</span><span class="wz-link done"></span>
+          <span class="wz-step cur"><i>2</i>Song info</span><span class="wz-link"></span>
+          <span class="wz-step"><i>3</i>Lyrics</span><span class="wz-link"></span>
+          <span class="wz-step"><i>4</i>Timing</span><span class="wz-link"></span>
+          <span class="wz-step"><i>5</i>Tap</span><span class="wz-link"></span>
+          <span class="wz-step"><i>6</i>Create</span>
+        </div>
+        <div class="fc-col" style="height:560px">
+          <div class="fc-head">Song</div>
+          <div class="fc-card">
+            <div class="fc-row"><span class="fc-pair"><span><span>#ARTIST</span><span class="field">Lumen Harbor</span></span><span><span>#TITLE</span><span class="field">Paper Lanterns</span></span></span><span class="fc-desc">Filled from the audio file's tags</span></div>
+            <div class="fc-row"><span class="fc-pair"><span><span>#LANGUAGE</span><span class="field combo">English</span></span><span><span>#YEAR</span><span class="field">2024</span></span></span><span class="fc-desc">The language picks the syllable rules for the lyrics</span></div>
+            <div class="fc-row"><span class="fc-pair"><span><span>#GENRE</span><span class="field">Indie Pop</span></span><span><span>#CREATOR</span><span class="field" style="color:var(--kw-sub)">empty</span></span></span></div>
+          </div>
+          <div class="fc-head">Song folder</div>
+          <div class="fc-card">
+            <div class="fc-row"><span>Songs folder</span><span class="fc-line"><span class="field">~/Songs</span><span class="btn framed" data-ico="folder">Browse…</span></span><span class="fc-desc">Remembered for the next new song</span></div>
+            <div class="fc-row"><span>The new folder and its files</span>
+              <div class="pre" style="white-space:pre;font-size:12px"><span class="cmt">~/Songs/</span>Lumen Harbor - Paper Lanterns/
+  Lumen Harbor - Paper Lanterns.txt            <span class="add">new</span>
+  Lumen Harbor - Paper Lanterns.opus           <span class="cmt">copied</span>
+  Lumen Harbor - Paper Lanterns [Vocals].opus  <span class="cmt">copied</span>
+  Lumen Harbor - Paper Lanterns [CO].jpg       <span class="cmt">copied</span></div>
+            </div>
+          </div>
+          <span class="fc-scroll"></span>
+        </div>
+        <div class="wz-foot"><span class="lbl">Detecting the pitch of the vocals track… 47 %</span><span class="grow"></span><span class="btn framed" data-ico="back">Back</span><span class="btn primary">Next</span></div>
+      </div>
+    </div>
+    <div class="mock-caption">
+      <div><b class="tag">A</b><span>Artist and title are required. They come from the audio file's tags when it has any, else from its file name ("Artist - Title.opus").</span></div>
+      <div><b class="tag">B</b><span>The folder and the files are named "Artist - Title" with the Factory's suffixes ([Vocals], [Instrumental], [CO], [BG]); characters that are not allowed in file names are replaced. The preview updates while typing.</span></div>
+      <div><b class="tag">C</b><span>When the folder already exists, the card shows the error line "A folder with this name already exists in ~/Songs" and Next stays disabled. Nothing is written to disk before step 6.</span></div>
+    </div>
+  </div>
+
+  <!-- ===== New song: step 3, lyrics ===== -->
+  <div id="m-new-lyrics" role="tabpanel" aria-labelledby="tab-new-lyrics" class="stack" hidden>
+    <div class="stage">
+      <div class="win">
+        <div class="tbar"><span class="appicon"></span><span class="ttl">New song · USDX Song Editor</span><span class="dots"><i></i><i></i><i></i></span></div>
+        <div class="tools"><span class="btn" data-ico="back">Cancel</span><span class="sep"></span><span class="btn" data-ico="open">Load from file…</span><span class="btn" data-ico="refresh">Split again</span><span class="lbl" style="margin-left:6px">Rules</span><span class="field combo">English</span><span class="grow"></span><span class="lbl">Step 3 of 6</span></div>
+        <div class="wz-steps">
+          <span class="wz-step done"><i>1</i>Audio</span><span class="wz-link done"></span>
+          <span class="wz-step done"><i>2</i>Song info</span><span class="wz-link done"></span>
+          <span class="wz-step cur"><i>3</i>Lyrics</span><span class="wz-link"></span>
+          <span class="wz-step"><i>4</i>Timing</span><span class="wz-link"></span>
+          <span class="wz-step"><i>5</i>Tap</span><span class="wz-link"></span>
+          <span class="wz-step"><i>6</i>Create</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;height:560px">
+          <div style="display:flex;flex-direction:column;gap:8px;padding:12px;border-right:1px solid var(--kw-border)">
+            <div class="sectionlabel" style="padding-top:0">Lyrics, one line per sung phrase</div>
+            <div class="lyr-edit">Pa<b>|</b>per lan<b>|</b>terns on the ri<b>|</b>ver
+car<b>|</b>ry ev<b>|</b>ery wish we made
+float<b>|</b>ing slow<b>|</b>ly past the har<b>|</b>bor
+where the morn<b>|</b>ing col<b>|</b>ours fade
+
+Hold on, hold on ~
+to the light we gave a<b>|</b>way
+Hold on, hold on ~
+till the lan<b>|</b>terns drift a<b>|</b>way
+
+Ev<b>|</b>ery<span class="caret"></span> lit<b>|</b>tle flame is burn<b>|</b>ing
+light<b>|</b>ing up the o<b>|</b>pen wa<b>|</b>ter
+show<b>|</b>ing where the shad<b>|</b>ows hide
+Hold on, hold on ~
+to the light we gave a<b>|</b>way</div>
+            <div class="lbl">A <b class="mk">|</b> splits a word into syllables: type one to split, delete one to join. A <b class="mk">~</b> after a word holds its vowel on one more note. Empty lines are skipped.</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--kw-view);overflow:hidden">
+            <div class="sectionlabel" style="padding-top:0">Notes to tap · 42 lines · 318 syllables</div>
+            <div class="syl-list">
+              <div class="syl-row"><span class="n">1</span><span><span class="w"><span class="syl">Pa</span><span class="syl">per</span></span><span class="w"><span class="syl">lan</span><span class="syl">terns</span></span><span class="w"><span class="syl">on</span></span><span class="w"><span class="syl">the</span></span><span class="w"><span class="syl">ri</span><span class="syl">ver</span></span></span><span class="c">8</span></div>
+              <div class="syl-row"><span class="n">2</span><span><span class="w"><span class="syl">car</span><span class="syl">ry</span></span><span class="w"><span class="syl">ev</span><span class="syl">ery</span></span><span class="w"><span class="syl">wish</span></span><span class="w"><span class="syl">we</span></span><span class="w"><span class="syl">made</span></span></span><span class="c">7</span></div>
+              <div class="syl-row"><span class="n">3</span><span><span class="w"><span class="syl">float</span><span class="syl">ing</span></span><span class="w"><span class="syl">slow</span><span class="syl">ly</span></span><span class="w"><span class="syl">past</span></span><span class="w"><span class="syl">the</span></span><span class="w"><span class="syl">har</span><span class="syl">bor</span></span></span><span class="c">8</span></div>
+              <div class="syl-row"><span class="n">4</span><span><span class="w"><span class="syl">where</span></span><span class="w"><span class="syl">the</span></span><span class="w"><span class="syl">morn</span><span class="syl">ing</span></span><span class="w"><span class="syl">col</span><span class="syl">ours</span></span><span class="w"><span class="syl">fade</span></span></span><span class="c">7</span></div>
+              <div class="syl-row"><span class="n">5</span><span><span class="w"><span class="syl">Hold</span></span><span class="w"><span class="syl">on,</span></span><span class="w"><span class="syl">hold</span></span><span class="w"><span class="syl">on</span><span class="syl hold">~</span></span></span><span class="c">5</span></div>
+              <div class="syl-row"><span class="n">6</span><span><span class="w"><span class="syl">to</span></span><span class="w"><span class="syl">the</span></span><span class="w"><span class="syl">light</span></span><span class="w"><span class="syl">we</span></span><span class="w"><span class="syl">gave</span></span><span class="w"><span class="syl">a</span><span class="syl">way</span></span></span><span class="c">7</span></div>
+              <div class="syl-row"><span class="n">7</span><span><span class="w"><span class="syl">Hold</span></span><span class="w"><span class="syl">on,</span></span><span class="w"><span class="syl">hold</span></span><span class="w"><span class="syl">on</span><span class="syl hold">~</span></span></span><span class="c">5</span></div>
+              <div class="syl-row"><span class="n">8</span><span><span class="w"><span class="syl">till</span></span><span class="w"><span class="syl">the</span></span><span class="w"><span class="syl">lan</span><span class="syl">terns</span></span><span class="w"><span class="syl">drift</span></span><span class="w"><span class="syl">a</span><span class="syl">way</span></span></span><span class="c">7</span></div>
+              <div class="syl-row cur"><span class="n">9</span><span><span class="w"><span class="syl">Ev</span><span class="syl">ery</span></span><span class="w"><span class="syl">lit</span><span class="syl">tle</span></span><span class="w"><span class="syl">flame</span></span><span class="w"><span class="syl">is</span></span><span class="w"><span class="syl">burn</span><span class="syl">ing</span></span></span><span class="c">8</span></div>
+              <div class="syl-row"><span class="n">10</span><span><span class="w"><span class="syl">light</span><span class="syl">ing</span></span><span class="w"><span class="syl">up</span></span><span class="w"><span class="syl">the</span></span><span class="w"><span class="syl">o</span><span class="syl">pen</span></span><span class="w"><span class="syl">wa</span><span class="syl">ter</span></span></span><span class="c">8</span></div>
+              <div class="syl-row"><span class="n">11</span><span><span class="w"><span class="syl">show</span><span class="syl">ing</span></span><span class="w"><span class="syl">where</span></span><span class="w"><span class="syl">the</span></span><span class="w"><span class="syl">shad</span><span class="syl">ows</span></span><span class="w"><span class="syl">hide</span></span></span><span class="c">7</span></div>
+              <div class="syl-row"><span class="n">12</span><span><span class="w"><span class="syl">Hold</span></span><span class="w"><span class="syl">on,</span></span><span class="w"><span class="syl">hold</span></span><span class="w"><span class="syl">on</span><span class="syl hold">~</span></span></span><span class="c">5</span></div>
+              <div class="syl-row"><span class="n">13</span><span><span class="w"><span class="syl">to</span></span><span class="w"><span class="syl">the</span></span><span class="w"><span class="syl">light</span></span><span class="w"><span class="syl">we</span></span><span class="w"><span class="syl">gave</span></span><span class="w"><span class="syl">a</span><span class="syl">way</span></span></span><span class="c">7</span></div>
+            </div>
+            <div class="inline-msg"><span data-ico="warn" style="color:var(--warn)"></span><span>Line 23 has 15 syllables. Long lines are hard to read while singing; an Enter in the text splits it into two lines.</span></div>
+          </div>
+        </div>
+        <div class="wz-foot"><span class="lbl">Detecting the pitch of the vocals track… 81 %</span><span class="grow"></span><span class="btn framed" data-ico="back">Back</span><span class="btn primary">Next</span></div>
+      </div>
+    </div>
+    <div class="mock-caption">
+      <div><b class="tag">A</b><span>Paste or type the lyrics, or load a .txt file (for the Factory: its lyrics.txt). When text arrives, every word is split with the hyphenation rules of the song's language and the splits are written into the text as <code>|</code>; the text is then yours to correct. "Split again" redoes the splits with the chosen rules.</span></div>
+      <div><b class="tag">B</b><span>The preview shows what will be tapped: one chip per note, words grouped, the syllable count per line. The line under the text cursor is highlighted.</span></div>
+      <div><b class="tag">C</b><span>Lines over 12 syllables get a warning (not a block). Next needs at least one syllable.</span></div>
+    </div>
+  </div>
+
+  <!-- ===== New song: step 4, timing ===== -->
+  <div id="m-new-timing" role="tabpanel" aria-labelledby="tab-new-timing" class="stack" hidden>
+    <div class="stage">
+      <div class="win">
+        <div class="tbar"><span class="appicon"></span><span class="ttl">New song · USDX Song Editor</span><span class="dots"><i></i><i></i><i></i></span></div>
+        <div class="tools"><span class="btn" data-ico="back">Cancel</span><span class="grow"></span><span class="lbl">Step 4 of 6</span></div>
+        <div class="wz-steps">
+          <span class="wz-step done"><i>1</i>Audio</span><span class="wz-link done"></span>
+          <span class="wz-step done"><i>2</i>Song info</span><span class="wz-link done"></span>
+          <span class="wz-step done"><i>3</i>Lyrics</span><span class="wz-link done"></span>
+          <span class="wz-step cur"><i>4</i>Timing</span><span class="wz-link"></span>
+          <span class="wz-step"><i>5</i>Tap</span><span class="wz-link"></span>
+          <span class="wz-step"><i>6</i>Create</span>
+        </div>
+        <div class="fc-col" style="height:560px">
+          <div class="fc-head">Tempo</div>
+          <div class="fc-card">
+            <div class="fc-row"><span class="fc-line"><span>Detected tempo</span><span class="pill ok">clear beat</span></span>
+              <span class="fc-line"><span style="font-size:22px;font-weight:600;font-variant-numeric:tabular-nums">112.0</span><span>beats per minute</span><span class="grow"></span><span class="btn framed" data-ico="play">Play with clicks</span></span>
+              <span class="fc-line"><span class="lbl">Half or double:</span><span class="seg"><span>56.0</span><span class="on">112.0</span><span>224.0</span></span><span class="lbl">or type</span><span class="field" style="width:80px">112.0</span></span>
+              <svg id="ns-beats" viewBox="0 0 512 70" role="img" aria-label="Song audio with the detected beats" style="width:100%;height:auto;display:block;margin-top:4px"></svg>
+            </div>
+          </div>
+          <div class="fc-head">Note grid</div>
+          <div class="fc-card">
+            <div class="fc-row"><span>How finely the tapped notes snap</span>
+              <span class="seg"><span>Coarse · 133.9 ms</span><span class="on">Fine · 67.0 ms</span><span>Very fine · 33.5 ms</span></span>
+              <span class="fc-desc">Writes #BPM:224 (two grid beats per sixteenth note). Fine suits most songs; very fine keeps fast syllables apart.</span></div>
+            <div class="fc-row"><span>#GAP</span><span class="fc-desc">Set from the first tapped syllable in the next step.</span></div>
+          </div>
+        </div>
+        <div class="wz-foot"><span class="lbl">Pitch of the vocals track ready</span><span class="grow"></span><span class="btn framed" data-ico="back">Back</span><span class="btn primary">Next</span></div>
+      </div>
+    </div>
+    <div class="mock-caption">
+      <div><b class="tag">A</b><span>The tempo is detected on the song audio when the step opens ("Detecting the tempo…" with progress). The pill reads "clear beat" or "unsure beat"; with an unsure beat the hint asks to check with the clicks.</span></div>
+      <div><b class="tag">B</b><span>"Play with clicks" plays 10 s from the first beat with a click on every beat, so a wrong tempo is heard at once. Half and double are one click away; any value can be typed.</span></div>
+      <div><b class="tag">C</b><span>The grid choice sets #BPM as a multiple of the tempo (one UltraStar beat = 60000 / (#BPM x 4) ms). Moving notes in the editor later snaps to this grid.</span></div>
+    </div>
+  </div>
+
+  <!-- ===== New song: step 5, tap ===== -->
+  <div id="m-new-tap" role="tabpanel" aria-labelledby="tab-new-tap" class="stack" hidden>
+    <div class="stage">
+      <div class="win">
+        <div class="tbar"><span class="appicon"></span><span class="ttl">New song · USDX Song Editor</span><span class="dots"><i></i><i></i><i></i></span></div>
+        <div class="tools"><span class="btn" data-ico="back">Cancel</span><span class="sep"></span>
+          <span class="lbl">Speed</span><span class="seg"><span>0.5x</span><span class="on">0.75x</span><span>1x</span></span>
+          <span class="lbl" style="margin-left:6px">Track</span><span class="field combo">Song audio</span>
+          <span class="grow"></span>
+          <span class="lbl">Latency</span><span class="field">35 ms</span><span class="btn">Calibrate</span><span class="sep"></span><span class="lbl">Step 5 of 6</span></div>
+        <div class="wz-steps">
+          <span class="wz-step done"><i>1</i>Audio</span><span class="wz-link done"></span>
+          <span class="wz-step done"><i>2</i>Song info</span><span class="wz-link done"></span>
+          <span class="wz-step done"><i>3</i>Lyrics</span><span class="wz-link done"></span>
+          <span class="wz-step done"><i>4</i>Timing</span><span class="wz-link done"></span>
+          <span class="wz-step cur"><i>5</i>Tap</span><span class="wz-link"></span>
+          <span class="wz-step"><i>6</i>Create</span>
+        </div>
+        <div class="bigtap" style="height:470px;justify-content:center">
+          <div class="lbl">Line 3 of 42 · 0:18.4 · recording</div>
+          <div class="cur"><span class="done">float</span><span class="done">ing </span><span class="done">slow</span><span class="next">ly</span> past the harbor</div>
+          <div class="upcoming">next: where the morning colours fade</div>
+          <div class="tapkey">Space</div>
+          <div class="lbl">Press Space at the start of each highlighted syllable and hold it for the note length. Backspace takes the last tap back. Esc stops; the taps are kept.</div>
+        </div>
+        <div style="padding:10px;border-top:1px solid var(--kw-border)">
+          <svg id="ns-tap-lane" viewBox="0 0 1260 76" role="img" aria-label="Tapped notes so far"></svg>
+        </div>
+        <div class="wz-foot"><span>Taps <b>19 / 318</b></span><span class="lbl">Playback 0.75x, pitch kept</span><span class="grow"></span><span class="btn framed">Stop</span><span class="btn framed" data-ico="back">Back</span><span class="btn primary dis">Next</span></div>
+      </div>
+    </div>
+    <div class="mock-caption">
+      <div><b class="tag">A</b><span>The existing tap-along, run over the whole song. Space starts playback with a 2 s pre-roll; each press starts the highlighted syllable, the release ends it. A line ends after its last syllable; the phrase end goes halfway into the pause before the next line.</span></div>
+      <div><b class="tag">B</b><span>Stop (or Esc) keeps every tap. The next Space resumes 2 s before the next untapped syllable ("Line 3 of 42 · stopped - press Space to go on"). Back and Next keep the taps too.</span></div>
+      <div><b class="tag">C</b><span>The lane shows the tapped notes as bars on a time axis with the line breaks. Next is enabled when every syllable is tapped.</span></div>
+    </div>
+  </div>
+
+  <!-- ===== New song: step 6, create ===== -->
+  <div id="m-new-create" role="tabpanel" aria-labelledby="tab-new-create" class="stack" hidden>
+    <div class="stage">
+      <div class="win">
+        <div class="tbar"><span class="appicon"></span><span class="ttl">New song · USDX Song Editor</span><span class="dots"><i></i><i></i><i></i></span></div>
+        <div class="tools"><span class="btn" data-ico="back">Cancel</span><span class="grow"></span><span class="lbl">Step 6 of 6</span></div>
+        <div class="wz-steps">
+          <span class="wz-step done"><i>1</i>Audio</span><span class="wz-link done"></span>
+          <span class="wz-step done"><i>2</i>Song info</span><span class="wz-link done"></span>
+          <span class="wz-step done"><i>3</i>Lyrics</span><span class="wz-link done"></span>
+          <span class="wz-step done"><i>4</i>Timing</span><span class="wz-link done"></span>
+          <span class="wz-step done"><i>5</i>Tap</span><span class="wz-link done"></span>
+          <span class="wz-step cur"><i>6</i>Create</span>
+        </div>
+        <div class="fc-col" style="height:560px">
+          <div class="fc-head">Song</div>
+          <div class="fc-card">
+            <div class="fc-row"><span style="font-weight:600">Lumen Harbor - Paper Lanterns</span><span class="fc-desc">English · 42 lines · 318 notes · 0:12.48 to 3:29.10</span></div>
+            <div class="fc-row"><span class="fc-pair"><span><span class="lbl">#BPM</span><span>224 (one beat = 67.0 ms)</span></span><span><span class="lbl">#GAP</span><span>12480 ms (the first tap)</span></span></span></div>
+          </div>
+          <div class="fc-head">Pitch</div>
+          <div class="fc-card">
+            <div class="fc-row"><span>From the detected pitch of the vocals track</span>
+              <div class="ns-bar"><i class="ok" style="width:91.5%"></i><i class="warn" style="width:8.5%"></i></div>
+              <span class="fc-line" style="font-size:12.5px"><span class="sw" style="background:var(--ok)"></span><span>291 notes: the median detected pitch under the note</span></span>
+              <span class="fc-line" style="font-size:12.5px"><span class="sw" style="background:var(--warn)"></span><span>27 notes: no pitch detected under them, the pitch of the note before; marked for review in the editor</span></span>
+            </div>
+          </div>
+          <div class="fc-head">Files</div>
+          <div class="fc-card">
+            <div class="fc-row"><span class="mono" style="font-size:12px">~/Songs/Lumen Harbor - Paper Lanterns/</span><span class="fc-desc">1 new song file (format 1.1.0, UTF-8, LF) and 3 copied files, 9.8 MB</span></div>
+          </div>
+        </div>
+        <div class="wz-foot"><span class="lbl">The song is saved and opened in the editor.</span><span class="grow"></span><span class="btn framed" data-ico="back">Back</span><span class="btn primary" data-ico="check">Create song</span></div>
+      </div>
+    </div>
+    <div class="mock-caption">
+      <div><b class="tag">A</b><span>A summary of what will be written. Create song makes the folder, copies the files, writes the song (format 1.1.0, UTF-8 without BOM, LF, ends with E) and opens it in the editor; it is added to the recent songs.</span></div>
+      <div><b class="tag">B</b><span>Each note gets the median of the detected pitch under it, as a whole MIDI pitch. A note with no detected pitch takes the pitch of the note before it (the first note of the song: the note after it) and is marked for review.</span></div>
+      <div><b class="tag">C</b><span>If writing fails (no permission, disk full), nothing is left behind: the half-written folder is removed and an error message names the cause; the page stays on this step with all input kept.</span></div>
+    </div>
+  </div>
+
+  <!-- ===== New song: the editor after Create ===== -->
+  <div id="m-new-editor" role="tabpanel" aria-labelledby="tab-new-editor" class="stack" hidden>
+    <div class="stage">
+      <div class="win">
+        <div class="tbar"><span class="appicon"></span><span class="ttl">Paper Lanterns - Lumen Harbor · USDX Song Editor</span><span class="dots"><i></i><i></i><i></i></span></div>
+        <div class="tools">
+          <span class="btn" data-ico="menu"></span>
+          <span class="btn" data-ico="new">New</span>
+          <span class="btn" data-ico="open">Open</span>
+          <span class="btn dis" data-ico="save">Save</span>
+          <span class="sep"></span>
+          <span class="btn dis" data-ico="undo">Undo</span>
+          <span class="btn dis" data-ico="redo">Redo</span>
+          <span class="sep"></span>
+          <span class="btn" data-ico="skipb"></span>
+          <span class="btn" data-ico="skipf"></span>
+          <span class="btn framed" data-ico="play">Play</span>
+          <span class="btn" data-ico="line"></span>
+          <span class="btn" data-ico="loop"></span>
+          <span class="btn" data-ico="add"></span>
+          <span class="lbl">Track</span><span class="field combo">Vocals</span>
+          <span class="btn on" data-ico="curve"></span>
+          <span class="lbl">Speed</span><span class="field combo">1x</span>
+          <span class="grow"></span>
+          <span class="btn" data-ico="wrench"></span>
+          <span class="btn" data-ico="tags"></span>
+        </div>
+        <div class="inline-msg bar info"><span data-ico="help" style="color:var(--kw-hl)"></span><span>27 notes got the pitch of a neighbour because no pitch was detected under them. They are outlined until you change them.</span><span class="act"><span class="btn framed" data-ico="back">Previous</span><span class="btn framed">Next marked note</span><span class="btn framed" data-ico="delete">Clear marks</span></span></div>
+        <div class="wbody" style="min-height:480px">
+          <div class="lines" id="ns-lines"></div>
+          <div class="main">
+            <div class="linehead">
+              <span class="title">Line 5 of 42</span>
+              <span class="lbl mono">0:27.82 - 0:31.04 · 3.2 s · 5 notes · 1.6 syl/s</span>
+              <span class="pill warn">2 notes to review</span>
+              <span class="grow"></span>
+              <span class="lbl">Line type</span><span class="field combo">Normal</span>
+            </div>
+            <div class="sheetwrap"><svg id="ns-sheet" viewBox="0 0 800 400" role="img" aria-label="The new song's notes with the detected pitch"></svg></div>
+          </div>
+        </div>
+        <div class="status"><span>BPM <b>224</b></span><span>GAP <b>12480 ms</b></span><span>Playhead <b>0:27.82</b> · beat <b>229</b></span><span>Format <b>1.1.0</b></span></div>
+      </div>
+    </div>
+    <div class="mock-caption">
+      <div><b class="tag">A</b><span>The new song opens saved, with nothing to undo. The pitch overlay is on, so the detected pitch and the notes can be compared at once.</span></div>
+      <div><b class="tag">B</b><span>Notes with a borrowed pitch have a dashed orange outline, and their lines an orange dot in the lines pane. The bar steps through them; changing a note's pitch (or Clear marks) removes the mark. The marks last for the session and are not written to the file.</span></div>
+      <div><b class="tag">C</b><span>From here everything is the normal editor: fine-tuning, repair timing, song properties.</span></div>
+    </div>
+  </div>
+
+  <!-- ===== New song: cancel ===== -->
+  <div id="m-new-cancel" role="tabpanel" aria-labelledby="tab-new-cancel" class="stack" hidden>
+    <div class="stage">
+      <div class="win">
+        <div class="tbar"><span class="appicon"></span><span class="ttl">New song · USDX Song Editor</span><span class="dots"><i></i><i></i><i></i></span></div>
+        <div class="stagebox" style="height:300px">
+          <div class="ghost" style="display:block;background:var(--kw-window)"></div><div class="dim"></div>
+          <div class="dlg">
+            <div class="dlg-h"><span data-ico="warn" style="color:var(--warn)"></span><span>Discard the new song?</span></div>
+            <div class="dlg-b"><span>The lyrics and the 112 taps so far will be lost. Nothing has been written to disk yet.</span></div>
+            <div class="dlg-f"><span class="btn" data-ico="delete">Discard</span><span class="btn primary">Keep editing</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="mock-caption">
+      <div><b class="tag">A</b><span>Cancel (or Esc outside the tap step, or closing the window) asks first once lyrics or taps exist; before that it leaves at once. Keep editing is the default button.</span></div>
+      <div><b class="tag">B</b><span>Discard returns to the page the workflow started from: the start screen, or the song that was open.</span></div>
+    </div>
+  </div>
 </section>
 
 <section id="usage">
@@ -1740,7 +2176,7 @@ length' = max(1, round(length * factor))    // "Scale"; "Keep" leaves lengths al
     help: "M10 18a8 8 0 100-16 8 8 0 000 16zM8 8a2 2 0 113 1.7c-.7.4-1 .9-1 1.6M10 14h.01", quit: "M8 4H4v12h4M12 6l4 4-4 4M16 10H8",
     warn: "M10 3l8 14H2zM10 8v4M10 14.5h.01", error: "M10 18a8 8 0 100-16 8 8 0 000 16zM7 7l6 6M13 7l-6 6",
     delete: "M4 6h12M8 6V4h4v2M6 6l1 11h6l1-11", skipb: "M5 4v12M16 4l-8 6 8 6z", skipf: "M15 4v12M4 4l8 6-8 6z",
-    add: "M10 4v12M4 10h12", curve: "M3 16V4M3 16h14M5 14h3v-3h3V8h3V6M5 12c2-1 3-5 6-5s4-1 6-3", folder: "M3 6h5l2 2h7v8H3z", keys: "M2 6h16v9H2zM5 9h1M8 9h1M11 9h1M14 9h1M6 12h8"
+    add: "M10 4v12M4 10h12", curve: "M3 16V4M3 16h14M5 14h3v-3h3V8h3V6M5 12c2-1 3-5 6-5s4-1 6-3", folder: "M3 6h5l2 2h7v8H3z", new: "M5 2h7l4 4v12H5zM12 2v4h4M10 9v6M7 12h6", check: "M4 10l4 4 8-8", keys: "M2 6h16v9H2zM5 9h1M8 9h1M11 9h1M14 9h1M6 12h8"
   };
   document.querySelectorAll("[data-ico]").forEach(function (b) {
     var s = el("svg", { viewBox: "0 0 20 20", fill: "none", stroke: "currentColor", "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" });
@@ -2232,6 +2668,139 @@ length' = max(1, round(length * factor))    // "Scale"; "Keep" leaves lengths al
     pts.forEach(function (p) { d += " L" + p[0] + " " + (23 - p[1]); });
     for (var i = pts.length - 1; i >= 0; i--) d += " L" + pts[i][0] + " " + (23 + pts[i][1]);
     el("path", { d: d + "Z", "class": "wave" }, svg);
+  })();
+
+  // ===== New song mocks: song "Lumen Harbor - Paper Lanterns" (made up), #BPM 224, #GAP 12480 =====
+  (function () {
+    var NGAP = 12480, NMSPB = 60000 / (224 * 4);
+    function nsec(beat) { return (NGAP + beat * NMSPB) / 1000; }
+    function nbeat(s) { return (s * 1000 - NGAP) / NMSPB; }
+    // detected beats over an excerpt of the song audio (step 4)
+    (function () {
+      var svg = document.getElementById("ns-beats"); if (!svg) return;
+      var W = 512, H = 70, t0 = 12.0, t1 = 20.0, beat = 60 / 112;
+      function X(t) { return (t - t0) / (t1 - t0) * W; }
+      el("rect", { x: 0, y: 0, width: W, height: 52, "class": "wave-bg" }, svg);
+      var d = "M0 26", pts = [];
+      for (var x = 0; x <= W; x += 2) {
+        var t = t0 + x / W * (t1 - t0), ph = ((t - 12.21) / beat) % 1; if (ph < 0) ph += 1;
+        var v = 0.25 + 0.55 * Math.exp(-ph * 6) + 0.2 * Math.abs(Math.sin(x * 0.37));
+        pts.push([x, Math.min(1, v) * 22]);
+      }
+      pts.forEach(function (p) { d += " L" + p[0] + " " + (26 - p[1]); });
+      for (var i = pts.length - 1; i >= 0; i--) d += " L" + pts[i][0] + " " + (26 + pts[i][1]);
+      el("path", { d: d + "Z", "class": "wave" }, svg);
+      for (var k = 0, tb = 12.21; tb <= t1; tb += beat, k++) {
+        el("line", { x1: X(tb), x2: X(tb), y1: 0, y2: 52, "class": k % 4 === 0 ? "beat-tick" : "beat-tick-weak" }, svg);
+      }
+      for (var s = 12; s <= 20; s += 2) el("text", { x: X(s) + 2, y: 66, "class": "g-txt" }, svg, clock1(s));
+    })();
+
+    // the new song's notes: [start beat, length, pitch, text, marked]
+    var L4 = [[196,4,5,"where"],[201,3,4,"the"],[205,5,5,"morn"],[211,3,7,"ing"],[215,4,9,"col"],[220,3,7,"ours"],[224,0,0,""]];
+    L4.pop();
+    var L5 = [[229,7,7,"Hold"],[238,6,9,"on,",true],[247,7,7,"hold"],[256,8,4,"on"],[265,12,4,"~",true]];
+    var L6 = [[285,4,5,"to"],[290,3,5,"the"],[295,8,9,"light"],[305,3,7,"we"],[310,6,5,"gave"],[318,3,4,"a"],[323,14,2,"way"]];
+
+    // lines pane
+    (function () {
+      var box = document.getElementById("ns-lines"); if (!box) return;
+      var s = document.createElement("div"); s.className = "search";
+      s.innerHTML = '<span class="field">Search lyrics…</span>';
+      box.appendChild(s);
+      var rows = [["0:12.5","Paper lanterns on the river"],["0:15.8","carry every wish we made"],["0:18.4","floating slowly past the harbor"],["0:25.6","where the morning colours fade"],["0:27.8","Hold on, hold on ~",1],["0:31.6","to the light we gave away"],["0:35.0","Hold on, hold on ~"],["0:38.2","till the lanterns drift away"],["0:43.9","Every little flame is burning",1],["0:47.1","lighting up the open water"],["0:50.6","showing where the shadows hide",1],["0:54.0","Hold on, hold on ~"],["0:57.3","to the light we gave away"]];
+      rows.forEach(function (r, i) {
+        var d = document.createElement("div"); d.className = "lrow" + (i === 4 ? " sel" : "");
+        d.innerHTML = '<span class="n">' + (i + 1) + '</span><span class="t">' + r[0] + '</span><span class="x">' + r[1] + '</span><span class="hdot" style="background:' + (r[2] ? "var(--warn)" : "var(--ok)") + '" title="' + (r[2] ? "notes to review" : "timing health") + '"></span>';
+        box.appendChild(d);
+      });
+    })();
+
+    // the editor sheet of the new song
+    (function () {
+      var svg = document.getElementById("ns-sheet"); if (!svg) return;
+      var W = 800, H = 400, Lg = 46, top = 22, sylH = 34, waveH = 54, actH = 8;
+      var sheetH = H - top - sylH - waveH - actH - 8, pMin = -1, pMax = 12, rh = sheetH / (pMax - pMin + 1);
+      var b0 = 190, b1 = 345, bx = (W - Lg) / (b1 - b0);
+      function X(b) { return Lg + (b - b0) * bx; }
+      function Y(p) { return top + (pMax - p) * rh; }
+      for (var p = pMin; p <= pMax; p++) {
+        var pc = ((p % 12) + 12) % 12;
+        el("rect", { x: Lg, y: Y(p), width: W - Lg, height: rh, "class": [1,3,6,8,10].indexOf(pc) >= 0 ? "g-row-alt" : "g-row" }, svg);
+        el("line", { x1: Lg, x2: W, y1: Y(p) + rh, y2: Y(p) + rh, "class": pc === 0 ? "g-line-c" : "g-line" }, svg);
+        el("text", { x: Lg - 6, y: Y(p) + rh / 2 + 3.5, "text-anchor": "end", "class": pc === 0 ? "g-txt-strong" : "g-txt" }, svg, pname(p));
+      }
+      var sheetBottom = top + sheetH;
+      el("rect", { x: 0, y: 0, width: W, height: top, "class": "g-ruler" }, svg);
+      for (var s = Math.ceil(nsec(b0)); s <= nsec(b1); s++) {
+        var x = X(nbeat(s));
+        el("line", { x1: x, x2: x, y1: top - 6, y2: sheetBottom, "class": "g-line" }, svg);
+        el("text", { x: x + 3, y: 14, "class": "g-txt" }, svg, clock1(s));
+      }
+      function bar(n, cls) {
+        var x = X(n[0]), w = Math.max(2, n[1] * bx - 1.5), y = Y(n[2]) + 2, h = rh - 4;
+        el("rect", { x: x, y: y, width: w, height: h, rx: 3, "class": cls }, svg);
+        if (n[4]) el("rect", { x: x - 2.5, y: y - 2.5, width: w + 5, height: h + 5, rx: 4, "class": "n-review" }, svg);
+      }
+      L4.concat(L6).forEach(function (n) { bar(n, "n-normal n-dim"); });
+      L5.forEach(function (n) { bar(n, "n-normal"); });
+      [226, 281].forEach(function (b) {
+        el("line", { x1: X(b), x2: X(b), y1: top, y2: sheetBottom, "class": "brk" }, svg);
+        el("rect", { x: X(b) - 4, y: top + 2, width: 8, height: 8, rx: 2, "class": "brk-cap" }, svg);
+      });
+      // detected pitch: follows the sung notes, nothing under the marked ones
+      var all = L4.concat(L5).concat(L6), prev = null;
+      for (var b = b0; b < b1; b += 0.25) {
+        var cur = null;
+        all.forEach(function (n) { if (b >= n[0] + 0.5 && b < n[0] + n[1] - 0.3) cur = n; });
+        if (!cur || cur[4]) { prev = null; continue; }
+        var pt = [b, cur[2] + 0.08 * Math.sin(b * 0.6) + (cur[3] === "way" ? 0.25 * Math.sin(b * 1.2) : 0)];
+        if (prev && prev[2] === cur) el("line", { x1: X(prev[0]), y1: Y(prev[1]) + rh / 2, x2: X(pt[0]), y2: Y(pt[1]) + rh / 2, "class": "pitch-seg", "stroke-opacity": "0.9" }, svg);
+        prev = [pt[0], pt[1], cur];
+      }
+      // lyrics lane
+      el("rect", { x: Lg, y: sheetBottom, width: W - Lg, height: sylH, "class": "g-ruler" }, svg);
+      el("text", { x: 4, y: sheetBottom + 21, "class": "g-txt" }, svg, "Lyrics");
+      var rowEnd = [-1e9, -1e9];
+      all.forEach(function (n) {
+        var x = X(n[0]), w = n[3].length * 6.8 + 6, row = x >= rowEnd[0] ? 0 : 1;
+        rowEnd[row] = x + w;
+        el("text", { x: x, y: sheetBottom + 14 + row * 15, "class": L5.indexOf(n) >= 0 ? "n-lbl" : "n-lbl-dim" }, svg, n[3]);
+      });
+      // vocals waveform and activity
+      var wy = sheetBottom + sylH + 8;
+      el("rect", { x: Lg, y: wy, width: W - Lg, height: waveH, "class": "wave-bg" }, svg);
+      function active(b) { return all.some(function (n) { return b >= n[0] - 1 && b <= n[0] + n[1] + 1; }); }
+      var d = "M" + Lg + " " + (wy + waveH / 2), pts = [];
+      for (var x2 = Lg; x2 <= W; x2 += 2) {
+        var bb = b0 + (x2 - Lg) / bx, a = active(bb) ? 1 : 0.1;
+        pts.push([x2, Math.min(1, a * (0.35 + 0.6 * Math.abs(Math.sin(bb * 0.41) * Math.cos(bb * 0.13)))) * waveH * 0.46]);
+      }
+      pts.forEach(function (q) { d += " L" + q[0] + " " + (wy + waveH / 2 - q[1]); });
+      for (var i = pts.length - 1; i >= 0; i--) d += " L" + pts[i][0] + " " + (wy + waveH / 2 + pts[i][1]);
+      el("path", { d: d + "Z", "class": "wave" }, svg);
+      for (var b2 = b0; b2 < b1; b2 += 1) if (active(b2)) el("rect", { x: X(b2), y: wy + waveH, width: bx + 0.6, height: 6, "class": "act-on" }, svg);
+      el("text", { x: 4, y: wy + 30, "class": "g-txt" }, svg, "Vocals");
+      var ph = X(229);
+      el("line", { x1: ph, x2: ph, y1: 0, y2: H, "class": "ph-line" }, svg);
+      el("path", { d: "M" + (ph - 6) + " 0 L" + (ph + 6) + " 0 L" + ph + " 8 Z", "class": "ph-head" }, svg);
+    })();
+
+    // the tap lane of step 5: the tapped notes of lines 1 to 3 so far
+    (function () {
+      var svg = document.getElementById("ns-tap-lane"); if (!svg) return;
+      var W = 1260, t0 = 10, t1 = 28;
+      function X(t) { return 60 + (t - t0) / (t1 - t0) * (W - 70); }
+      el("text", { x: 0, y: 26, "class": "g-txt" }, svg, "tapped");
+      var taps = [[12.48,.30],[12.86,.22],[13.18,.34],[13.6,.40],[14.08,.18],[14.3,.2],[14.55,.26],[14.86,.55],
+                  [15.80,.26],[16.12,.2],[16.38,.24],[16.68,.3],[17.04,.36],[17.46,.22],[17.74,.34],
+                  [18.40,.32],[18.78,.28],[19.12,.30],[19.48,.12]];
+      taps.forEach(function (t) { el("rect", { x: X(t[0]), y: 14, width: Math.max(2, X(t[0] + t[1]) - X(t[0])), height: 18, rx: 2, "class": "tap-bar" }, svg); });
+      [15.55, 18.2].forEach(function (t) { el("line", { x1: X(t), x2: X(t), y1: 8, y2: 40, "class": "brk" }, svg); });
+      el("line", { x1: X(19.62), x2: X(19.62), y1: 4, y2: 46, "class": "ph-line" }, svg);
+      el("line", { x1: 60, x2: W - 10, y1: 50, y2: 50, "class": "g-line-c" }, svg);
+      for (var s = 10; s <= 28; s += 2) el("text", { x: X(s) - 10, y: 68, "class": "g-txt" }, svg, clock1(s));
+    })();
   })();
 
   // #<panel-id> selects a mock; #shot-<panel-id>-<light|dark> shows that window alone for screenshots

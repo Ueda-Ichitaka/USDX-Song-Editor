@@ -1,8 +1,8 @@
 # About me: manifest of the usdx-edit library crate. It holds the edit operations
 # (patches, undo history, note and line text operations, retiming, health analysis,
-# anchors export, format upgrade) on top of usdx-format's document model. The
-# usdx-audio path dependency supplies the vocal activity type to the health
-# analysis (user decision 2026-11-16).
+# anchors export, format upgrade, syllable splitting for new songs) on top of
+# usdx-format's document model. The usdx-audio path dependency supplies the vocal
+# activity type to the health analysis (user decision 2026-11-16).
 
 [package]
 name = "usdx-edit"
@@ -17,6 +17,9 @@ usdx-audio = { path = "../usdx-audio" }
 thiserror = "2.0.21"
 # The line diff of the format upgrade dialog (plan 6.12; latest 3.3.0, checked 2026-12-16).
 similar = "3.3.0"
+# Hyphenation patterns for splitting new-song lyrics into syllables (plan 6.13; latest
+# 0.1.8, checked 2026-12-19; default features embed all 48 languages).
+hypher = "0.1.8"
 
 [dev-dependencies]
 proptest = "1.12.0"

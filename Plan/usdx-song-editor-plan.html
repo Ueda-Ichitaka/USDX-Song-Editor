@@ -1558,7 +1558,7 @@ html.shot .win { box-shadow: none; }
           </div>
           <div class="fc-head">Song folder</div>
           <div class="fc-card">
-            <div class="fc-row"><span>Songs folder</span><span class="fc-line"><span class="field">~/Songs</span><span class="btn framed" data-ico="folder">Browse…</span></span><span class="fc-desc">Remembered for the next new song</span></div>
+            <div class="fc-row"><span>Songs folder</span><span class="fc-line"><span class="field">~/Songs</span><span class="btn framed" data-ico="folder">Browse…</span></span><span class="fc-desc">Chosen for each new song; starts empty</span></div>
             <div class="fc-row"><span>The new folder and its files</span>
               <div class="pre" style="white-space:pre;font-size:12px"><span class="cmt">~/Songs/</span>Lumen Harbor - Paper Lanterns/
   Lumen Harbor - Paper Lanterns.txt            <span class="add">new</span>
@@ -1639,7 +1639,7 @@ to the light we gave a<b>|</b>way</div>
     <div class="mock-caption">
       <div><b class="tag">A</b><span>Paste or type the lyrics, or load a .txt file (for the Factory: its lyrics.txt). When text arrives, every word is split with the hyphenation rules of the song's language and the splits are written into the text as <code>|</code>; the text is then yours to correct. "Split again" redoes the splits with the chosen rules.</span></div>
       <div><b class="tag">B</b><span>The preview shows what will be tapped: one chip per note, words grouped, the syllable count per line. The line under the text cursor is highlighted.</span></div>
-      <div><b class="tag">C</b><span>Lines over 12 syllables get a warning (not a block). Next needs at least one syllable.</span></div>
+      <div><b class="tag">C</b><span>Lines with more syllables than the limit on the settings page (default 12) get a warning (not a block). Next needs at least one syllable.</span></div>
     </div>
   </div>
 
@@ -1660,9 +1660,10 @@ to the light we gave a<b>|</b>way</div>
         <div class="fc-col" style="height:560px">
           <div class="fc-head">Tempo</div>
           <div class="fc-card">
-            <div class="fc-row"><span class="fc-line"><span>Detected tempo</span><span class="pill ok">clear beat</span></span>
-              <span class="fc-line"><span style="font-size:22px;font-weight:600;font-variant-numeric:tabular-nums">112.0</span><span>beats per minute</span><span class="grow"></span><span class="btn framed" data-ico="play">Play with clicks</span></span>
+            <div class="fc-row"><span class="fc-line"><span>Detected tempo</span></span>
+              <span class="fc-line"><span style="font-size:22px;font-weight:600;font-variant-numeric:tabular-nums">112.0</span><span>beats per minute</span><span class="grow"></span><span class="btn framed" data-ico="play">Play with clicks</span><span class="btn framed" data-ico="keys">Tap tempo</span></span>
               <span class="fc-line"><span class="lbl">Half or double:</span><span class="seg"><span>56.0</span><span class="on">112.0</span><span>224.0</span></span><span class="lbl">or type</span><span class="field" style="width:80px">112.0</span></span>
+              <span class="fc-desc">Check the tempo with the clicks before you go on.</span>
               <svg id="ns-beats" viewBox="0 0 512 70" role="img" aria-label="Song audio with the detected beats" style="width:100%;height:auto;display:block;margin-top:4px"></svg>
             </div>
           </div>
@@ -1678,8 +1679,8 @@ to the light we gave a<b>|</b>way</div>
       </div>
     </div>
     <div class="mock-caption">
-      <div><b class="tag">A</b><span>The tempo is detected on the song audio when the step opens ("Detecting the tempo…" with progress). The pill reads "clear beat" or "unsure beat"; with an unsure beat the hint asks to check with the clicks.</span></div>
-      <div><b class="tag">B</b><span>"Play with clicks" plays 10 s from the first beat with a click on every beat, so a wrong tempo is heard at once. Half and double are one click away; any value can be typed.</span></div>
+      <div><b class="tag">A</b><span>The tempo is detected on the song audio when the step opens ("Detecting the tempo…" with progress). The detection is often but not always right (8 of 11 hand-set tempos in the corpus), so the card always asks to check it with the clicks.</span></div>
+      <div><b class="tag">B</b><span>"Play with clicks" plays 10 s from the first beat with a click on every beat, so a wrong tempo is heard at once. Half and double are one click away; any value can be typed. "Tap tempo" plays the song: press Space on 8 beats and their median interval sets the tempo.</span></div>
       <div><b class="tag">C</b><span>The grid choice sets #BPM as a multiple of the tempo (one UltraStar beat = 60000 / (#BPM x 4) ms). Moving notes in the editor later snaps to this grid.</span></div>
     </div>
   </div>

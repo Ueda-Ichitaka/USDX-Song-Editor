@@ -60,6 +60,15 @@ Version 1, 12 November 2026. Companion to `Plan/IMPLEMENTATION_PLAN.md` (the bui
 | `export-anchors` | Export anchors | 5.5 |
 | `upgrade` | Upgrade to format 1.1.0 | 5.6 |
 | `latency-calibration` | Measure tap latency | 5.7 |
+| `new-song-start` | Start screen with New Song in the main menu | 4.13 |
+| `new-song-audio` | New song, step 1 Audio | 4.13 |
+| `new-song-info` | New song, step 2 Song info | 4.13 |
+| `new-song-lyrics` | New song, step 3 Lyrics | 4.13 |
+| `new-song-timing` | New song, step 4 Timing | 4.13 |
+| `new-song-tap` | New song, step 5 Tap | 4.13 |
+| `new-song-create` | New song, step 6 Create | 4.13 |
+| `new-song-editor` | The new song in the editor, notes marked for review | 4.13 |
+| `new-song-cancel` | Discard the new song? | 5.8 |
 | `errors-and-notifications` | Save error, refused action, open error | 6 |
 
 - To regenerate the images after changing the mock page: `Plan/render_mockups.sh`
@@ -384,11 +393,12 @@ their checked state natively.
 ### 4.1 Start screen (`start-screen`)
 
 - Shown inside the editor page when no song is open.
-- Toolbar: `[Main menu, icon only] [Open] [Save, disabled] | [Undo, disabled] [Redo, disabled] | [Play, disabled] <-> [Repair timing, disabled] [Song properties, disabled]`.
+- Toolbar: `[Main menu, icon only] [New] [Open] [Save, disabled] | [Undo, disabled] [Redo, disabled] | [Play, disabled] <-> [Repair timing, disabled] [Song properties, disabled]`.
 - Body: view background. A `Kirigami.PlaceholderMessage` centred horizontally, its top at
   70 px: `icon.name: "audio-x-generic"`, `text: "No song open"`,
-  `explanation: "Open an UltraStar song file (.txt), or drop one onto this window."`,
-  `helpfulAction`: "Open song…" (`document-open`).
+  `explanation: "Open an UltraStar song file (.txt), drop one onto this window, or create a
+  new song from an audio file."`, `helpfulAction`: "Open song…" (`document-open`), and beside
+  it a second button "New song…" (`document-new`, 4.13).
 - Under it, 18 px gap, a 460 px wide list "Recent songs" (section label style), up to 10 rows.
   Row: first line "Artist - Title" (`defaultFont`) with the relative date right aligned
   (`smallFont`, `disabledTextColor`: "today", "yesterday", otherwise "10 Nov 2026"); second
@@ -399,6 +409,7 @@ their checked state natively.
 - Without recent songs the list and its label are hidden.
 - Status bar: "No song open".
 - Dropping a `.txt` file on the window opens it (unsaved-changes dialog first if needed).
+  Dropping an audio file on the start screen opens the New song page with it (4.13).
   Dropping anything else: passive notification "Only UltraStar song files (.txt) can be opened."
 
 ### 4.2 Main menu (`main-menu`)
@@ -410,6 +421,7 @@ their checked state natively.
 
 | Item | Shortcut | Enabled when |
 |---|---|---|
+| New Song… (`document-new`; opens 4.13) | Ctrl+N | always |
 | Open… | Ctrl+O | always |
 | Open Recent (submenu: one item per recent song, "Artist - Title", icon `audio-x-generic`; separator; "Clear List") | | recent list not empty |
 | Save | Ctrl+S | song open, unsaved changes, not read-only |
@@ -436,7 +448,7 @@ Layout (top to bottom): toolbar, then a `QQC2.SplitView` (horizontal) with the l
 and the editor column, then the status bar.
 
 **Toolbar**:
-`[Main menu, icon only] [Open] [Save] | [Undo] [Redo] | [Go to song start (media-skip-backward), icon only] [Go to song end (media-skip-forward), icon only] [Play] [Play line] [Loop] [Add note] "Track" [ComboBox: Mix, Vocals, Instrumental] "Waveform" [ComboBox: Same as playback, Mix, Vocals, Instrumental] "Speed" [ComboBox: 0.5x, 0.75x, 1x] <-> [Repair timing] [Song properties]`
+`[Main menu, icon only] [New] [Open] [Save] | [Undo] [Redo] | [Go to song start (media-skip-backward), icon only] [Go to song end (media-skip-forward), icon only] [Play] [Play line] [Loop] [Add note] "Track" [ComboBox: Mix, Vocals, Instrumental] "Waveform" [ComboBox: Same as playback, Mix, Vocals, Instrumental] "Speed" [ComboBox: 0.5x, 0.75x, 1x] <-> [Repair timing] [Song properties]`
 
 - Go to song start / Go to song end (user decision 2026-11-15; Home / End; tooltips "Go to
   song start (Home)" / "Go to song end (End)"): move the playhead and the view to 0:00 and to
@@ -705,6 +717,7 @@ labels right of the field, spin boxes 90 px wide, combo 230 px):
 | | Suspicious when vocals are heard less than | SpinBox 0-100, unit "% of the note time" | 40 |
 | | Racing when vocals are heard less than | SpinBox 0-100, unit "% of the note time (0 turns it off)" | 0 |
 | | Vocals count as heard above the noise floor by | SpinBox 1-40, unit "dB" | 12 |
+| New songs | Warn when a lyrics line has more than | SpinBox 4-40, unit "syllables" (4.13 step 3; user decision 2026-12-19) | 12 |
 | Saving | Backup | Label: "The first save of each session copies the song to "<song>.txt.bak" first." | |
 
 The timing health defaults are the values tuned in task P7-10 (user decision 2026-11-18).
@@ -828,6 +841,218 @@ first note is the shift of every line in the range.
   or a first note that would go below beat 0, blocks Apply.
 - A relative-mode song refuses with the relative-mode text of section 6.
 - Apply is one undo step. The anchor then sits where it pins, so nothing is pending.
+
+### 4.13 New song (`new-song-start`, `new-song-audio`, `new-song-info`, `new-song-lyrics`, `new-song-timing`, `new-song-tap`, `new-song-create`, `new-song-editor`)
+
+User request 2026-12-19: create a new song from an audio file and its lyrics. User decisions
+2026-12-19: notes from the lyrics and the tap-along; a step-by-step page that ends in the
+editor; a new folder "Artist - Title" with the media copied in; the tempo detected from the
+audio; the lyrics split by hyphenation rules and corrected by hand; the pitch per note from
+the detected vocal pitch, notes without one marked; tapping over the whole song, resumable.
+
+**Entry** (`new-song-start`):
+
+- Main menu: "New Song…" (`document-new`, Ctrl+N) is the first item, above Open… (4.2).
+- Toolbar of the start screen and the editor: a "New" button (`document-new`) before Open.
+- Start screen (4.1): the placeholder's `explanation` becomes "Open an UltraStar song file
+  (.txt), drop one onto this window, or create a new song from an audio file."; next to the
+  helpful action "Open song…" a second button "New song…" (`document-new`).
+- With a song open and unsaved changes, the Save changes? dialog (5.1) comes first.
+- Dropping an audio file (`.opus`, `.mp3`, `.ogg`, `.m4a`, `.flac`, `.wav`) on the start
+  screen opens the New song page with that file as the song audio. On the editor, dropping
+  an audio file keeps the message of section 6.
+
+**The page** (all steps): a `Kirigami.Page` pushed onto the stack like the settings page; the
+window title is "New song · USDX Song Editor". Layout top to bottom: header toolbar, step bar,
+the step's body, footer.
+
+- Header toolbar: `[Cancel (go-previous)]`, the step's own items, `<->`, "Step 3 of 6"
+  (`smallFont`, `disabledTextColor`). Cancel opens 5.8.
+- Step bar (window background, 1 px border below, 8 / 16 px padding, 6 px spacing): six
+  steps "1 Audio", "2 Song info", "3 Lyrics", "4 Timing", "5 Tap", "6 Create", joined by a
+  flexible 2 px line. A step is a 22 px circle with its number (`smallFont`, DemiBold) and
+  its name (`defaultFont`): a step already done has a filled `highlightColor` circle with the
+  number in `highlightedTextColor` and is a link (pointing-hand cursor) that goes back to it;
+  the current step has a 2 px `highlightColor` ring, the number in `highlightColor` and its
+  name in DemiBold; later steps have a 2 px ring in the strong grid colour and their number
+  and name in `disabledTextColor`, and are not clickable. The line after a done step is
+  `highlightColor`, the others the strong grid colour.
+- Footer (window background, 1 px border above, 8 / 16 px padding): on the left the
+  background job line (`smallFont`, `disabledTextColor`): "Detecting the pitch of the vocals
+  track… 47 %" while it runs, "Pitch of the vocals track ready" when done ("of the song
+  audio" without a vocals track); `<->`; [Back (go-previous)] (disabled on step 1),
+  [Next] (the default button, no icon; step 6: "Create song" with `dialog-ok-apply`).
+- Next is enabled when the step is complete (below). Back and the step links keep every
+  input. Nothing is written to disk before Create song.
+- Esc opens 5.8 except on step 5 while recording, where it stops the recording.
+
+**Step 1 Audio** (`new-song-audio`): a `FormCard` page (the properties page style, 4.9).
+
+- Card "Audio": rows "Song audio (required)", "Vocals track", "Instrumental track". Card
+  "Pictures and video": rows "Cover", "Background", "Video". Each row is a read-only field
+  with the path (`~` for the home folder; "none" as the placeholder) and a "Browse…" button
+  (`document-open`) that opens a `FileDialog` with the matching name filters ("Audio files
+  (*.opus *.mp3 *.ogg *.m4a *.flac *.wav)", "Images (*.jpg *.jpeg *.png)", "Videos (*.mp4
+  *.mkv *.webm *.avi)", plus "All files (*)"). A filled optional row has a trailing clear
+  button (`edit-clear`).
+- Under an audio row, the probe result as its description: "Opus · 3:41 · 48 kHz stereo ·
+  becomes #AUDIO and #MP3" for the song audio, "· gives the notes their pitch" for the vocals
+  track. A file that cannot be played shows the delegate's Error status "This file cannot be
+  played" instead.
+- Under the cards a `FormSectionText`: "The files are copied into the new song folder when the
+  song is created; the originals stay where they are. Drop files onto this page to fill the
+  fields." Dropping a file fills the first empty row whose filter matches it (audio: song
+  audio, then vocals, then instrumental; a file name containing "[Vocals]" or
+  "[Instrumental]" goes to that row).
+- When the vocals track is set (else the song audio), the pitch detection of that file starts
+  in the background (the R-13 detection and cache); a changed file restarts it. Without a
+  vocals track the job line adds " (no vocals track: the pitches will be less reliable)".
+- Complete: the song audio is set and playable.
+
+**Step 2 Song info** (`new-song-info`):
+
+- Card "Song": #ARTIST and #TITLE in one row (required, placeholder "required"; the
+  description "Filled from the audio file's tags"), #LANGUAGE (editable combo of the
+  languages with hyphenation rules, English names as UltraStar writes them, any text allowed)
+  and #YEAR in one row (description "The language picks the syllable rules for the lyrics"),
+  #GENRE and #CREATOR in one row (placeholder "empty").
+- Artist and title come from the song audio's tags (`artist`, `title`) when it has them, else
+  from its file name split at the first " - "; the language is preset from the tags'
+  `language-code` when present. Typed values are never overwritten.
+- Card "Song folder": "Songs folder" (field + "Browse…", a folder dialog; description "Chosen
+  for each new song; starts empty"); then "The new folder and its files", a `fixedWidthFont`
+  block listing the folder and every file it will hold, each followed by "new" or "copied"
+  (`disabledTextColor`): `Artist - Title.txt` (new), `Artist - Title.<ext>` (song audio),
+  `Artist - Title [Vocals].<ext>`, `Artist - Title [Instrumental].<ext>`,
+  `Artist - Title [CO].<ext>`, `Artist - Title [BG].<ext>`, `Artist - Title.<ext>` (video;
+  user decisions 2026-12-19: the Factory's suffixes, `[BG]` for the background). The
+  characters `/ \ : * ? " < > |` and control characters become `_`; leading and trailing dots
+  and spaces are removed. The preview follows every keystroke.
+- When the folder exists, the card shows the error line "A folder with this name already
+  exists in <songs folder>" and Next stays disabled.
+- Complete: artist, title and songs folder set, the folder does not exist yet.
+
+**Step 3 Lyrics** (`new-song-lyrics`):
+
+- Toolbar items: `[Load from file… (document-open)] [Split again (view-refresh)] "Rules"
+  [ComboBox: the hyphenation languages and "None"]`. Rules is preset from #LANGUAGE ("None"
+  when the language has no rules). Load from file opens a .txt (UTF-8 or Windows-1252 as the
+  byte layer decides) and replaces the text after asking when the text is not empty
+  ("Replace the lyrics?" PromptDialog, Replace / Cancel).
+- Body: two columns. Left (rest): section label "LYRICS, ONE LINE PER SUNG PHRASE", a
+  `QQC2.TextArea` in `fixedWidthFont` with the text, `|` drawn in `highlightColor` and bold
+  (a syntax highlighter), then a help line (`smallFont`, `disabledTextColor`): "| splits a word
+  into syllables: type one to split, delete one to join. A ~ after a word holds its vowel on
+  one more note. Empty lines are skipped." Right (360 px, 1 px border left): section label
+  "NOTES TO TAP · 42 LINES · 318 SYLLABLES" and the preview: one row per line, the line
+  number (`smallFont`, `disabledTextColor`, 24 px), the syllables as chips (the note chip
+  style of the lyrics lane, 3.6) with 6 px between words and 1 px inside a word, and the
+  syllable count right aligned. The row of the line under the text cursor has the
+  `highlightColor` at 15 % background.
+- The syntax is the line text syntax of the line text editor (5.4, plan 6.5): white space
+  separates words, `|` splits syllables, `~` starts a held syllable. Each non-empty line is one
+  sung line.
+- When text arrives (paste into an empty field, Load from file), every word without a `|` or
+  `~` is split with the Rules language's hyphenation patterns (plan 6.13); the `|` are
+  written into the text. Split again removes every `|` and splits the whole text anew; it asks
+  first when the text already has splits ("Split all words again? Your own splits
+  are replaced.", Split / Cancel). Typing never splits on its own.
+- A line with more syllables than the settings' "Warn above" (4.10, default 12) shows a
+  Warning `InlineMessage` under the preview for the first such line: "Line 23 has 15
+  syllables. Long lines are hard to read while singing; an Enter in the text splits it into
+  two lines." It does not block Next.
+- Complete: at least one syllable.
+
+**Step 4 Timing** (`new-song-timing`):
+
+- Card "Tempo": "Detected tempo"; the tempo in 20 pt DemiBold "112.0" and "beats per
+  minute"; the buttons "Play with clicks" (`media-playback-start`, checkable) and "Tap tempo"
+  (`input-keyboard`, checkable). A row "Half or double:" with three exclusive buttons (half,
+  detected, double, one decimal) and "or type" with a field (one decimal, 30.0-300.0). Then
+  the description, always shown: "Check the tempo with the clicks before you go on." (user
+  decision 2026-12-19: no beat pill; the detector's confidence does not tell a right tempo
+  from a wrong one, plan 7.3). Under it a 60 px strip: the song audio's waveform
+  of the first 10 s from the first beat with a 1 px tick per beat (every fourth tick full
+  height in `textColor`, the others half height in `disabledTextColor`).
+- While the tempo is detected (when the step opens the first time and when the song audio
+  changes): a `Kirigami.LoadingPlaceholder` "Detecting the tempo…" with progress replaces the
+  card.
+- "Play with clicks" plays 10 s of the song audio from the first beat with a short click on
+  every beat at the chosen tempo; pressing it again stops.
+- "Tap tempo" (user decision 2026-12-19) plays the song audio from the first beat; the user
+  presses Space on the beat; after 8 presses the median interval sets the tempo (one
+  decimal), the playback stops and the button unchecks. The description shows "Tap tempo:
+  press Space on every beat · 5 of 8" meanwhile. Esc or pressing the button again stops
+  without a change. The beat ticks of the strip then follow the tapped tempo from the first
+  press.
+- Card "Note grid": description "How finely the tapped notes snap"; three exclusive buttons
+  "Coarse · 133.9 ms", "Fine · 67.0 ms", "Very fine · 33.5 ms" (the length of one UltraStar
+  beat at the chosen tempo; user decision 2026-12-19: Fine is the default). Under it:
+  "Writes #BPM:224 (two grid beats per sixteenth note). Fine suits most songs; very fine keeps
+  fast syllables apart." (Coarse: #BPM = tempo, "one grid beat per sixteenth note"; Fine: 2 x
+  tempo; Very fine: 4 x tempo, "four grid beats per sixteenth note"; the #BPM written with up
+  to two decimals.) Then a row "#GAP" with "Set from the first tapped syllable in the next
+  step."
+- Complete: a tempo above 0.
+
+**Step 5 Tap** (`new-song-tap`): the tap-along of 4.8 for a song without notes.
+
+- Toolbar items: `"Speed" [0.5x | 0.75x | 1x] "Track" [ComboBox: Song audio, Vocals,
+  Instrumental (missing ones disabled)] <-> "Latency" [field, read-only] [Calibrate…]`.
+- Main area as in 4.8: status line "Line 3 of 42 · 0:18.4 · recording" (states "ready -
+  press Space to start", "pre-roll", "recording", "stopped - press Space to go on",
+  "finished"); the current line in 22 pt with the next syllable highlighted; "next: …"; the
+  Space key cap; the help line "Press Space at the start of each highlighted syllable and
+  hold it for the note length. Backspace takes the last tap back. Esc stops; the taps are
+  kept."
+- Lane (70 px, as 4.8): the tapped notes as 10 px high bars in `highlightColor` on a time
+  axis around the playhead, a line break as a 1 px vertical line in the strong grid colour,
+  time labels every 2 s.
+- Space starts the playback 2 s (the settings' pre-roll) before the first untapped
+  syllable's expected place: the song start for the first syllable, else the last tap's
+  release. Every press starts the highlighted syllable at the press time, the release ends it.
+  A line is done after its last syllable; the next press starts the next line. Backspace
+  takes the last tap back (and steps back across a line start). Stop (status bar button) or
+  Esc stops and keeps the taps; Back and Next keep them too. The latency of the settings is
+  subtracted as in 4.8.
+- Status bar: "Taps 19 / 318", "Playback 0.75x, pitch kept", `<->`, [Stop]; Back and Next in
+  the footer.
+- Complete: every syllable has a tap (user decision 2026-12-19).
+
+**Step 6 Create** (`new-song-create`): three cards.
+
+- "Song": "Lumen Harbor - Paper Lanterns" and "English · 42 lines · 318 notes · 0:12.48 to
+  3:29.10"; "#BPM 224 (one beat = 67.0 ms)" and "#GAP 12480 ms (the first tap)".
+- "Pitch": "From the detected pitch of the vocals track" (or "of the song audio"); a 10 px bar
+  split into the share of notes with a detected pitch (`positiveTextColor`) and the share with
+  a borrowed one (`neutralTextColor`), then two rows: "291 notes: the median detected pitch
+  under the note" and "27 notes: no pitch detected under them, the pitch of the note before;
+  marked for review in the editor". While the detection still runs: "Waiting for the pitch
+  detection… 81 %" and Create song stays disabled.
+- "Files": the folder path (`fixedWidthFont`) and "1 new song file (format 1.1.0, UTF-8, LF)
+  and 3 copied files, 9.8 MB".
+- Footer left: "The song is saved and opened in the editor." Create song: makes the folder,
+  copies the files, writes the song file and opens it (user decision 2026-12-19: saved at
+  once). It is added to the recent songs. A failed step removes everything already written
+  (the folder included), shows the Error `InlineMessage` "Could not create the song: <reason>.
+  Nothing was written; your input is still here." at the top of the step, and stays on step 6.
+
+**After Create** (`new-song-editor`): the editor (4.3) with the new song, saved and with an
+empty undo history; the pitch overlay is switched on for this song.
+
+- Notes whose pitch was borrowed are "marked for review": a 1.5 px dashed outline in
+  `neutralTextColor` around the note (inside the note's own border), and their lines a 6 px
+  dot in `neutralTextColor` right of the line text in the lines pane. The line header shows a
+  pill "2 notes to review" (`neutralTextColor`).
+- An Information `InlineMessage` at the top of the editor column: "27 notes got the pitch of a
+  neighbour because no pitch was detected under them. They are outlined until you change
+  them." with actions "Previous" (`go-previous`), "Next marked note" (`go-next`) and "Clear
+  marks" (`edit-clear-all`). Previous and Next select the marked note and bring its line into
+  view.
+- A mark goes away when that note's pitch changes (any edit or undo that leaves the note with
+  another pitch than the borrowed one); the message goes away with the last mark or Clear
+  marks. Marks last for the session only and are never written to the file (user decision
+  2026-12-19).
 
 ---
 
@@ -961,6 +1186,16 @@ the lyrics lane's top; the notes stay visible above it.
   current median), "Start again" (`view-refresh`), "Cancel".
 - A tap more than 300 ms from its click is ignored (its circle stays empty).
 
+### 5.8 Discard the new song? (`new-song-cancel`)
+
+- Type Warning. Title "Discard the new song?". Text: `The lyrics and the 112 taps so far
+  will be lost. Nothing has been written to disk yet.` (without taps: `The lyrics will be
+  lost. Nothing has been written to disk yet.`; singular "1 tap").
+- Buttons: "Keep editing" (default), "Discard" (`edit-delete`).
+- Shown on Cancel, Esc (outside the tap recording) and closing the window while the New song
+  page holds lyrics or taps; without them the page closes at once. Discard returns to where
+  the workflow started: the start screen or the song that was open.
+
 ---
 
 ## 6. Messages and notifications (`errors-and-notifications`)
@@ -974,6 +1209,7 @@ the lyrics lane's top; the notes stay visible above it.
 | Anchors exported | Passive notification, 2000 ms | `Anchors exported` |
 | Reloaded after external change | Passive notification, 4000 ms | `Reloaded: the file changed on disk.` |
 | Dropped file not a .txt | Passive notification, 4000 ms | `Only UltraStar song files (.txt) can be opened.` |
+| New song not created | Error `InlineMessage` at the top of step 6 of the New song page (4.13), stays until the next try | `Could not create the song: <reason>. Nothing was written; your input is still here.` with reasons such as `no permission to write in "<songs folder>"`, `the disk is full`, `a folder with this name already exists` |
 | Audio playback error | Warning `InlineMessage` like 4.4 | `The audio file "<name>" could not be played: <GStreamer message>.` |
 
 Error texts say what happened and what still works or what to do; no apologies.
@@ -993,6 +1229,7 @@ Error texts say what happened and what still works or what to do; no apologies.
 | Note editing (mouse, keys, inspector, line type, line text, Add note) | ❌ | ✅ | ❌ | ❌ (repair tools only) | ❌ |
 | Export anchors | ❌ | ✅ | ✅ | ✅ | ❌ |
 | Settings | ✅ | ✅ | ✅ | ✅ | ❌ |
+| New song | ✅ | ✅ | ✅ | ❌ (leave the repair page first) | ❌ |
 
 ---
 
@@ -1032,7 +1269,10 @@ usdx-song-editor --screenshot <out.png> --demo-state <name> [--song <file.txt>] 
   `audio-states-loading`, `audio-states-no-vocals`, `read-only` (a fixture with
   `#VERSION:2.0.0`), `unsaved-changes`, `changed-on-disk`, `export-anchors`, `upgrade` (fixture
   `cp1252_unversioned.txt`), `settings`, `latency-calibration` (5 taps), `save-error`,
-  `refused-action`, `open-error`.
+  `refused-action`, `open-error`, and for 4.13 `new-song-start` (main menu open),
+  `new-song-audio`, `new-song-info`, `new-song-lyrics`, `new-song-timing`, `new-song-tap`
+  (19 taps), `new-song-create`, `new-song-editor` and `new-song-cancel`, all from a fixture
+  draft (a test tone as the song audio, the lyrics of the mock page).
 - A script `scripts/ui-shots.sh` renders every demo state in both themes into
   `target/ui-shots/<name>-<theme>.png`, with the memory guard of `scripts/dev.sh`.
 

@@ -138,6 +138,7 @@ All decided by the user on 12 November 2026.
 | D-12 | anchors.txt content | Every line whose start time changed in this editing session (compared with the file as loaded), plus the pinned anchors and the end pin |
 | D-13 | Code location | Cargo workspace; the crates live under the existing `src/` folder |
 | D-14 | UI specification | `Plan/UI_SPEC.md` with the images in `Plan/mockups/` is binding for everything visible, so that any agent produces the same UI; every UI task is accepted by screenshot comparison in both themes |
+| D-15 | New song (user decisions 2026-12-19) | A step-by-step page (audio, song info, lyrics, timing, tap, create) ending in the editor. Notes come from the lyrics (split by hyphenation rules, corrected by hand) and the tap-along over the whole song (resumable); the tempo is detected (stratum-dsp) and checked by ear (clicks, tap tempo); `#GAP` is the first tap; each note's pitch is the median detected vocal pitch, notes without one borrow the previous note's pitch and are marked for review for the session. Create writes a new folder `Artist - Title` with the media copied in (Factory suffixes, `[BG]` for the background) and opens the saved song |
 
 Ruled out: symphonia (version 0.6.1 has no Opus decoder; most of the library is `.opus`),
 qmetaobject-rs (last release 2023), Qt Multimedia (less control over position, rate and
@@ -219,6 +220,8 @@ Kirigami `ApplicationWindow`, `GlobalDrawer`, `ContextDrawer`, `Page`, `Scrollab
 | toml | 1.2.1 | app (settings) |
 | dirs | 7.0.0 | app (config and cache directories) |
 | similar | 3.3.0 (3.2.1 planned; 3.3.0 was the latest release when P8-01 added it) | usdx-edit (upgrade diff) |
+| hypher | 0.1.8 (crates.io 19 December 2026; default features: all 48 languages) | usdx-edit (syllables, 6.13) |
+| stratum-dsp | 2.2.0 (crates.io 19 December 2026; `default-features = false`) | usdx-audio (tempo, 7.3) |
 | log / env_logger | 0.4.35 / 0.11.11 | all / app |
 | proptest (dev) | 1.12.0 | tests |
 | insta (dev) | 1.49.0 | tests |
@@ -261,9 +264,11 @@ USDX-Song-Editior/
       tests/roundtrip.rs, tests/corpus.rs
     usdx-edit/                   lib: patches, undo, note ops, text, retiming, health, export, upgrade
       src/lib.rs, patch.rs, history.rs, ops.rs, header_ops.rs, text.rs, collisions.rs,
-          retime.rs, block.rs, tap.rs, health.rs, anchors_export.rs, upgrade.rs, changes.rs
+          retime.rs, block.rs, tap.rs, health.rs, anchors_export.rs, upgrade.rs, changes.rs,
+          syllabify.rs, new_song.rs
     usdx-audio/                  lib: GStreamer player, peaks and vocal activity, cache
-      src/lib.rs, player.rs, analysis.rs, cache.rs, testmedia.rs (test helper, cfg(test))
+      src/lib.rs, player.rs, analysis.rs, cache.rs, pitch.rs, tempo.rs,
+          testmedia.rs (test helper, cfg(test))
     usdx-song-editor/            bin: cxx-qt bridges, controllers, QML
       Cargo.toml, build.rs
       src/main.rs
@@ -739,6 +744,92 @@ shows. Rules:
   (`RowOp::File`), so one undo step reverts all of it; empty lines after `E` are removed,
   lines with text after it are kept.
 
+### 6.13 Syllables by hyphenation (`syllabify.rs`)
+
+```rust
+pub use hypher::Lang;
+pub struct RulesLanguage { pub lang: Lang, pub name: &'static str, pub aliases: &'static [&'static str] }
+pub fn languages() -> &'static [RulesLanguage];          // sorted by name, for the combos
+pub fn language_name(lang: Lang) -> &'static str;        // the name written to #LANGUAGE
+pub fn rules_for_language(value: &str) -> Option<Lang>;  // #LANGUAGE value
+pub fn split_words(text: &str, lang: Lang) -> String;    // writes `|` into the text
+pub fn clear_splits(text: &str) -> String;               // Split again: clear, then split
+pub fn has_splits(text: &str) -> bool;
+```
+
+- The table holds hypher's 48 languages (default features) under their ISO 639-2 English
+  names (the format's rule for `#LANGUAGE`, v1 appendix A.9), generated from the Library of
+  Congress list (`ISO-639-2_utf-8.txt`, read 2026-12-19) for the ISO 639-1 codes
+  `hypher::Lang::from_iso` accepts. `rules_for_language` ignores case and accepts the name,
+  the ISO alternatives ("Flemish", "Castilian", "Norwegian Bokmål"), the ISO 639-1 codes and
+  hypher's own name where it differs ("Greek" for "Modern Greek (1453-)", "Kurmanji" for
+  "Kurdish"); a comma list ("Japanese (romanized), English") takes its first language with
+  rules (user decision 2026-12-19, "ISO names + common aliases"). `None` for anything else
+  (the Rules combo then shows "None").
+- `split_words` keeps the text byte for byte apart from inserted `|`: a word (a run without
+  white space) that already holds a `|` or a `~` is left alone; in other words the letters
+  from the first to the last letter are split with `hypher::hyphenate` and the language's
+  own bounds (English keeps 2 letters at the start and 3 at the end, German 2 and 2), and the
+  characters around them stay outside ("(Ge|hor|che)", "Stim|me,"). Measured 2026-12-19:
+  hypher counts punctuation as letters (it split "(oh)" as "(o|h)"), and a minimum of one
+  letter at both edges (`hyphenate_bounded(word, lang, 1, 1)`) gave wrong splits on real
+  lyrics ("lantern|s", "s|low|ly", "Meis|ter|s", "s|ei|nen"); the language bounds gave none
+  but miss some English splits ("river", "open"), which the user adds.
+- The syllables of a line are then `text::parse_line_text` (6.5), so the preview, the tap
+  count and the notes all use the line text syntax of the editor.
+
+### 6.14 New song builder (`new_song.rs`)
+
+```rust
+pub struct DraftSyllable { pub text: String }                  // from text::parse_line_text
+pub struct DraftLine { pub syllables: Vec<DraftSyllable> }
+pub struct DraftTap { pub down_ms: f64, pub up_ms: f64 }       // audio time, latency removed
+pub struct DraftHeaders { pub title: String, pub artist: String, pub language: Option<String>,
+    pub year: Option<String>, pub genre: Option<String>, pub creator: Option<String>,
+    pub audio: String, pub vocals: Option<String>, pub instrumental: Option<String>,
+    pub cover: Option<String>, pub background: Option<String>, pub video: Option<String> }
+pub struct BuiltSong { pub bytes: Vec<u8>, pub borrowed: Vec<usize> /* note indices */,
+    pub detected: usize }
+pub fn build_song(headers: &DraftHeaders, lines: &[DraftLine], taps: &[DraftTap],
+    bpm: f64, pitch: Option<&usdx_audio::Pitch>) -> Result<BuiltSong, EditError>;
+pub fn grid_bpm(tempo: f64, grid: Grid) -> f64;                 // Coarse 1x, Fine 2x, VeryFine 4x
+```
+
+Rules (user decisions 2026-12-19 where marked):
+
+- One tap per syllable, in order; `taps.len()` must equal the syllable count.
+- `#GAP` = the first tap's `down_ms`, rounded to a whole ms (user decision: the first tap).
+  `#BPM` = `grid_bpm(tempo, grid)` written with up to two decimals, a period as separator.
+- Beats: `beat(ms) = round((ms - gap) / ms_per_beat)` with `ms_per_beat = 60000 / (bpm * 4)`
+  (5.5). Start = `beat(down)`, end = `beat(up)`, duration = `max(1, end - start)`.
+- Order: a start not after the previous note's start moves to the previous start + 1; a note
+  that reaches into the next one is shortened to end at the next start (duration at least 1).
+- Phrase end between two lines (user decision: halfway into the pause): first make room, so
+  that the line's last note ends at least one beat before the next line's first note (the
+  phrase end must not lie inside a note, v1 4.2): shorten the last note (duration at least
+  1); if the notes are only one beat apart, the next line moves one beat later. The phrase
+  end beat is `prev_end + (next_start - prev_end) / 2` rounded down, so it is at least
+  `prev_end` and before `next_start`.
+- Pitch (user decisions: detected, gaps marked; borrowed from the note before): the frames of
+  `pitch` whose time lies in `[down_ms, up_ms]` with a MIDI value; the note's MIDI pitch is
+  their median rounded to a whole number, the UltraStar pitch is MIDI - 60 (C4 = 0, UI_SPEC
+  3.3). A note without such a frame takes the pitch of the note before it; leading notes
+  without a pitch take the first detected pitch after them; with no detected pitch in the
+  whole song (or `pitch` None) every note gets 0. Every note that did not get its own median
+  is listed in `borrowed`.
+- Every note is a normal note (`:`); its text is the syllable's text (the last syllable of a
+  word carries the trailing space, 6.5); a `~` syllable is a note with the text `~ ` or `~`.
+- File (format 1.1.0): UTF-8 without BOM, LF, headers in this order: `#VERSION:1.1.0`,
+  `#TITLE`, `#ARTIST`, `#LANGUAGE`, `#GENRE`, `#YEAR`, `#CREATOR`, `#MP3`, `#AUDIO` (same file
+  as `#MP3`; v1 requires `#MP3`, 1.1.0 readers prefer `#AUDIO`, appendix A.1), `#VOCALS`,
+  `#INSTRUMENTAL`, `#COVER`, `#BACKGROUND`, `#VIDEO`, `#BPM`, `#GAP`; empty optional headers
+  are left out. Then the notes and phrase ends, then `E` and a newline. The order of headers is
+  free in v1 (3.1), this order is ours.
+- Tests: the built bytes parse with `usdx-format`, `validate` reports no issue of severity
+  Warning or above, and reading the song back gives the tapped times within half a beat;
+  insta-free inline expected text for a three-line fixture; property test: any increasing
+  taps give a valid file.
+
 ---
 
 ## 7. The `usdx-audio` crate
@@ -790,6 +881,32 @@ the noise floor is the 10th percentile; active means above floor + 12 dB; gaps s
 Cache: `dirs::cache_dir()/io.github.ueda_ichitaka.UsdxSongEditor/peaks/<key>.bin`, key = hash of
 canonical path, size and mtime. A simple versioned binary layout (magic, version, bucket_ms,
 count, arrays). A corrupt or old-version cache file is ignored and rewritten.
+
+### 7.3 Tempo (`tempo.rs`)
+
+```rust
+pub struct Tempo { pub bpm: f64, pub beats_ms: Vec<f64> }
+pub fn detect_tempo(path: &Path, cancel: &AtomicBool, progress: &dyn Fn(f32))
+    -> Result<Option<Tempo>, AudioError>;   // None: no tempo found (stratum-dsp's bpm 0.0)
+pub fn tap_tempo(presses_ms: &[f64]) -> Option<f64>;   // median interval, needs 8 presses
+```
+
+- `stratum_dsp::analyze_bpm(&samples, 44100, &AnalysisConfig::default())` (version 2.2.0,
+  `default-features = false`, so no symphonia) on the song audio decoded to 44100 Hz mono f32
+  with the `analysis.rs` GStreamer pipeline (its rate becomes a parameter). Measured on the
+  corpus (2026-12-19, 87 songs, scratchpad tool): it matches 8 of the 11 hand-set tempos of
+  `repaired/sync` within 2 % (allowing 2x and 4x; two live recordings are 4-5 % off, one
+  20 %); its `bpm_confidence` and `grid_stability` do not separate right from wrong tempos;
+  decoding at 22050 Hz changes the result on 15 of 86 songs, so 44100 Hz is required; it takes
+  0.8 s per 4 minutes of audio (median, 1.7 s at most). Hence no confidence pill and the
+  checks by ear (UI_SPEC 4.13 step 4).
+- Progress covers the decoding (the analysis gives none). No cache: the run is short.
+- The tempo shown is the detected value rounded to one decimal; `beats_ms` (from
+  `beat_grid.beats`, seconds to ms) places the strip's ticks and the clicks' first beat.
+- Clicks (user decision 2026-12-19, "Pre-mixed 10 s WAV"): "Play with clicks" writes a 10 s
+  WAV excerpt (the decoded 44100 Hz samples from the first beat, a 20 ms 1 kHz click mixed in
+  at every beat of the chosen tempo) to the cache folder and plays it with the player; a
+  changed tempo rewrites the excerpt.
 
 ---
 
@@ -967,7 +1084,36 @@ that order of precedence.
 `dirs::config_dir()/io.github.ueda_ichitaka.UsdxSongEditor/settings.toml`, read at start
 (missing or broken file gives defaults and a log warning), written on change. Fields: recent
 files (10), latency ms, health thresholds, analysis thresholds, default track, autoplay,
-window size.
+window size, and the syllable limit of the new-song lyrics step (`lyrics_warn_syllables`, 12).
+
+### 8.9 New song page
+
+- `controller/new_song.rs` (plain Rust): `NewSongDraft` holds the input of all steps (files,
+  headers, songs folder, lyrics text, rules, tempo, grid, taps), the current step, and
+  answers `complete(step)`, `folder_name()`, `file_plan()` (the target names of 4.13 step 2:
+  `Artist - Title` with the suffixes `[Vocals]`, `[Instrumental]`, `[CO]`, `[BG]`; the
+  characters `/ \ : * ? " < > |` and control characters become `_`; leading and trailing dots
+  and spaces are removed; a source used twice is copied once), `syllables()`,
+  `long_lines(limit)`, `has_input()` (for the discard dialog) and `create()`.
+- `create()`: builds the song (6.14), then writes into a hidden sibling folder
+  `<songs>/.<name>.partial` (copies, then the song file, each synced), then renames it to
+  `<songs>/<name>`; a failure at any point removes the partial folder and returns the cause;
+  the rename fails when the target exists. Then the editor opens the new file (recent songs,
+  pitch overlay on, review marks set).
+- `controller/new_song_tap.rs`: a tap session over the draft's syllables without note
+  targets: `key_down/key_up/undo_tap/stop`, the resume point (the last tap's release, or the
+  song start) minus the pre-roll, latency subtraction as `TapSession` (8.2).
+- `controller/review_marks.rs`: the set of rows marked for review with their borrowed pitch;
+  a row leaves the set when its pitch differs; feeds a `review` role of the notes and lines
+  models and the editor's InlineMessage.
+- `bridge/new_song.rs`: the `NewSong` QObject for `NewSongPage.qml`, running the probe, the
+  pitch detection (R-13 code, cached) and the tempo detection on worker threads like the
+  existing analysis.
+- Audio probe and tags: `gstreamer-pbutils` `Discoverer` (already used by `duration.rs`) for
+  format, length, rate, channels and the `artist`, `title`, `language-code` tags.
+- QML: `NewSongPage.qml` (header, step bar, footer) with one file per step
+  (`NewSongAudioStep.qml` ... `NewSongCreateStep.qml`) and `DiscardNewSongDialog.qml`.
+- Settings (8.8): `lyrics_warn_syllables: u32 = 12`.
 
 ---
 
@@ -1374,6 +1520,50 @@ export, what saving does), `README.md` (build, run, test, corpus test).
 - P9-05 German translation (`qsTr` catalogs; needs a `QTranslator` binding, not in cxx-qt-lib
   0.10, so a small bridge).
 - P9-06 Editing relative-mode songs in relative form (see G-01).
+
+### Phase 10 - New song (user request 2026-12-19)
+
+Create a song from an audio file and its lyrics (UI_SPEC 4.13, 5.8; plan 6.13, 6.14, 7.3,
+8.9; decision D-15). The app version goes up once, by 0.0.1, when P10-08 is done (user
+decision 2026-12-19). Order: the pure parts first (TDD), then the page step by step; each UI
+task is accepted with UI_SPEC 8.2 against `Plan/mockups/new-song-*`.
+
+**P10-01 Syllables** (6.13). Add `hypher` (check the latest version first). Tests first:
+the language name table (every entry), `split_words` on words with and without `|`/`~`,
+punctuation, upper case, short words, a whole lyrics text; the result parsed with
+`parse_line_text`.
+
+**P10-02 Tempo** (7.3). Add `stratum-dsp` (check the latest version first). Tests first: the
+44100 Hz decode of a test tone (length and rate), `detect_tempo` on a generated click track
+at 120 BPM (within 0.5 BPM), `tap_tempo` (median, fewer than 8 presses gives None, outliers),
+cancel. Opt-in corpus report (`#[ignore]`) that repeats the 2026-12-19 measurement.
+
+**P10-03 Song builder** (6.14). Tests first: the rules one by one (gap, beats, ordering,
+phrase end room and halfway place, median pitch, borrowed pitch before/after/none, `~`
+notes, header order, empty optional headers), the validity property, the inline expected
+file.
+
+**P10-04 Draft and create** (8.9 `new_song.rs`). Tests first: step completeness, folder and
+file names (forbidden characters, suffixes, extension kept, a source used twice), the file
+plan, create into a temp songs folder (files present, song parses), the rollback (a copy
+that fails leaves no folder), an existing target folder.
+
+**P10-05 Tap session and clicks** (8.9 `new_song_tap.rs`, 7.3 clicks). Tests first: tapping in order, Backspace across a line start, stop and
+resume point with the pre-roll, latency, the click excerpt (click positions, length).
+
+**P10-06 Page, steps 1 to 3** (UI_SPEC 4.13 entry, page frame, Audio, Song info, Lyrics;
+5.8). Bridge `NewSong`, `NewSongPage.qml`, the entry points (menu, toolbar, start screen,
+drop, Ctrl+N in `shortcuts.js`), the discard dialog, the settings row. Acceptance: UI_SPEC 8.2
+for `new-song-start`, `new-song-audio`, `new-song-info`, `new-song-lyrics`, `new-song-cancel`,
+`settings`.
+
+**P10-07 Page, steps 4 to 6** (Timing, Tap, Create). Acceptance: UI_SPEC 8.2 for
+`new-song-timing`, `new-song-tap`, `new-song-create`.
+
+**P10-08 Review marks in the editor** (8.9 `review_marks.rs`; UI_SPEC 4.13 "After Create").
+Tests first: marks set from `borrowed`, removed by a pitch change and by undo back to
+another pitch, Clear marks, Previous/Next order. Acceptance: UI_SPEC 8.2 for
+`new-song-editor`. Then the user manual section "Creating a new song".
 
 ---
 

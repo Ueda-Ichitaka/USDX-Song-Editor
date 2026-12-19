@@ -781,25 +781,29 @@ pub fn has_splits(text: &str) -> bool;
 ### 6.14 New song builder (`new_song.rs`)
 
 ```rust
-pub struct DraftSyllable { pub text: String }                  // from text::parse_line_text
-pub struct DraftLine { pub syllables: Vec<DraftSyllable> }
 pub struct DraftTap { pub down_ms: f64, pub up_ms: f64 }       // audio time, latency removed
 pub struct DraftHeaders { pub title: String, pub artist: String, pub language: Option<String>,
     pub year: Option<String>, pub genre: Option<String>, pub creator: Option<String>,
     pub audio: String, pub vocals: Option<String>, pub instrumental: Option<String>,
     pub cover: Option<String>, pub background: Option<String>, pub video: Option<String> }
+pub enum Grid { Coarse, Fine /* default */, VeryFine }
 pub struct BuiltSong { pub bytes: Vec<u8>, pub borrowed: Vec<usize> /* note indices */,
     pub detected: usize }
-pub fn build_song(headers: &DraftHeaders, lines: &[DraftLine], taps: &[DraftTap],
-    bpm: f64, pitch: Option<&usdx_audio::Pitch>) -> Result<BuiltSong, EditError>;
+pub enum BuildError { Missing(&'static str), NoSyllables, TapCount { syllables, taps }, Bpm }
+pub fn build_song(headers: &DraftHeaders, lines: &[Vec<String>] /* syllable texts per line,
+    from text::parse_line_text */, taps: &[DraftTap], bpm: f64,
+    pitch: Option<&usdx_audio::Pitch>) -> Result<BuiltSong, BuildError>;
 pub fn grid_bpm(tempo: f64, grid: Grid) -> f64;                 // Coarse 1x, Fine 2x, VeryFine 4x
+pub fn bpm_text(bpm: f64) -> String;                            // at most two decimals
 ```
 
 Rules (user decisions 2026-12-19 where marked):
 
-- One tap per syllable, in order; `taps.len()` must equal the syllable count.
-- `#GAP` = the first tap's `down_ms`, rounded to a whole ms (user decision: the first tap).
-  `#BPM` = `grid_bpm(tempo, grid)` written with up to two decimals, a period as separator.
+- One tap per syllable, in order; `taps.len()` must equal the syllable count; empty lines are
+  skipped. Title, artist and audio must not be empty; the tempo must be above 0.
+- `#GAP` = the first tap's `down_ms`, rounded to a whole ms and at least 0 (user decision:
+  the first tap). `#BPM` = `grid_bpm(tempo, grid)` written with up to two decimals, a period
+  as separator; the beats are computed from the written value.
 - Beats: `beat(ms) = round((ms - gap) / ms_per_beat)` with `ms_per_beat = 60000 / (bpm * 4)`
   (5.5). Start = `beat(down)`, end = `beat(up)`, duration = `max(1, end - start)`.
 - Order: a start not after the previous note's start moves to the previous start + 1; a note
@@ -811,24 +815,27 @@ Rules (user decisions 2026-12-19 where marked):
   end beat is `prev_end + (next_start - prev_end) / 2` rounded down, so it is at least
   `prev_end` and before `next_start`.
 - Pitch (user decisions: detected, gaps marked; borrowed from the note before): the frames of
-  `pitch` whose time lies in `[down_ms, up_ms]` with a MIDI value; the note's MIDI pitch is
-  their median rounded to a whole number, the UltraStar pitch is MIDI - 60 (C4 = 0, UI_SPEC
+  `pitch` whose time (`index * hop_ms`) lies in `[down_ms, up_ms]` with a MIDI value; the
+  note's MIDI pitch is their median (the mean of the two middle values for an even count)
+  rounded to a whole number, the UltraStar pitch is MIDI - 60 (C4 = 0, UI_SPEC
   3.3). A note without such a frame takes the pitch of the note before it; leading notes
   without a pitch take the first detected pitch after them; with no detected pitch in the
   whole song (or `pitch` None) every note gets 0. Every note that did not get its own median
   is listed in `borrowed`.
 - Every note is a normal note (`:`); its text is the syllable's text (the last syllable of a
   word carries the trailing space, 6.5); a `~` syllable is a note with the text `~ ` or `~`.
+- Header values are trimmed, line breaks in them become spaces, empty optional ones are
+  left out.
 - File (format 1.1.0): UTF-8 without BOM, LF, headers in this order: `#VERSION:1.1.0`,
   `#TITLE`, `#ARTIST`, `#LANGUAGE`, `#GENRE`, `#YEAR`, `#CREATOR`, `#MP3`, `#AUDIO` (same file
   as `#MP3`; v1 requires `#MP3`, 1.1.0 readers prefer `#AUDIO`, appendix A.1), `#VOCALS`,
   `#INSTRUMENTAL`, `#COVER`, `#BACKGROUND`, `#VIDEO`, `#BPM`, `#GAP`; empty optional headers
   are left out. Then the notes and phrase ends, then `E` and a newline. The order of headers is
   free in v1 (3.1), this order is ours.
-- Tests: the built bytes parse with `usdx-format`, `validate` reports no issue of severity
-  Warning or above, and reading the song back gives the tapped times within half a beat;
-  insta-free inline expected text for a three-line fixture; property test: any increasing
-  taps give a valid file.
+- Tests (`usdx-edit/tests/new_song.rs`): every rule above, an inline expected file, reading
+  the song back gives the tapped times within half a beat, and a property test: any
+  increasing taps at any tempo from 30 to 600 give a file `validate` passes without
+  warnings.
 
 ---
 

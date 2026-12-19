@@ -90,7 +90,10 @@ pub fn tap_tempo(presses_ms: &[f64]) -> Option<f64> {
     }
     let last = &presses_ms[presses_ms.len() - TAP_TEMPO_PRESSES..];
     let mut intervals: Vec<f64> = last.windows(2).map(|pair| pair[1] - pair[0]).collect();
-    if !intervals.iter().all(|interval| interval.is_finite() && *interval > 0.0) {
+    if !intervals
+        .iter()
+        .all(|interval| interval.is_finite() && *interval > 0.0)
+    {
         return None;
     }
     intervals.sort_by(f64::total_cmp);

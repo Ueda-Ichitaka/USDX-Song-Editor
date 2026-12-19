@@ -5,7 +5,10 @@
 //! milliseconds; `tap_tempo` turns the user's Space presses on the beat into
 //! a tempo. The rate is fixed at 44100 Hz because the corpus measurement of
 //! 2026-12-19 gave another tempo on 15 of 86 songs at 22050 Hz. stratum-dsp
-//! reports no progress, so the progress covers the decoding.
+//! reports no progress, so the progress covers the decoding. `click_excerpt`
+//! mixes the clicks of "Play with clicks" (task P10-05): 10 s of the decoded
+//! song from the first beat at half level with a 20 ms 1 kHz click at half
+//! level on every beat, which the app writes as a WAV file (`crate::wav`).
 
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
@@ -18,6 +21,22 @@ pub const TEMPO_RATE: u32 = 44100;
 
 /// How many presses on the beat tap tempo takes.
 pub const TAP_TEMPO_PRESSES: usize = 8;
+
+/// The length of the click excerpt in milliseconds (user decision
+/// 2026-12-19, "Pre-mixed 10 s WAV").
+pub const CLICK_EXCERPT_MS: f64 = 10_000.0;
+
+/// The length of one click in milliseconds.
+pub const CLICK_MS: f64 = 20.0;
+
+/// The pitch of the click in Hz.
+pub const CLICK_HZ: f64 = 1000.0;
+
+/// The click's amplitude and the song's level in the excerpt: together they
+/// never pass full scale (user decision 2026-12-19, "Song at half, click at
+/// half").
+pub const CLICK_AMPLITUDE: f64 = 0.5;
+pub const SONG_LEVEL: f32 = 0.5;
 
 /// The detected tempo: beats per minute and the beat times in milliseconds
 /// from the start of the audio.
@@ -98,4 +117,41 @@ pub fn tap_tempo(presses_ms: &[f64]) -> Option<f64> {
     }
     intervals.sort_by(f64::total_cmp);
     Some(60000.0 / intervals[intervals.len() / 2])
+}
+
+/// click_excerpt mixes the clicks excerpt from mono `samples` at the tempo
+/// rate: up to `CLICK_EXCERPT_MS` from `first_beat_ms` (0 when negative;
+/// shorter at the song's end, empty past it), the song at `SONG_LEVEL` and
+/// a `CLICK_MS` sine click of `CLICK_HZ` at `CLICK_AMPLITUDE` starting on
+/// every beat of `bpm`, each placed on its own nearest sample so the clicks
+/// do not drift. A tempo that is not finite and above 0 gives no clicks.
+pub fn click_excerpt(samples: &[f32], first_beat_ms: f64, bpm: f64) -> Vec<f32> {
+    let per_ms = f64::from(TEMPO_RATE) / 1000.0;
+    let start = ((first_beat_ms.max(0.0) * per_ms).round() as usize).min(samples.len());
+    let length = ((CLICK_EXCERPT_MS * per_ms).round() as usize).min(samples.len() - start);
+    let mut excerpt: Vec<f32> = samples[start..start + length]
+        .iter()
+        .map(|sample| sample * SONG_LEVEL)
+        .collect();
+    if !(bpm.is_finite() && bpm > 0.0) {
+        return excerpt;
+    }
+    let beat_ms = 60_000.0 / bpm;
+    let click_len = (CLICK_MS * per_ms).round() as usize;
+    let click: Vec<f32> = (0..click_len)
+        .map(|index| {
+            let seconds = index as f64 / f64::from(TEMPO_RATE);
+            (CLICK_AMPLITUDE * (std::f64::consts::TAU * CLICK_HZ * seconds).sin()) as f32
+        })
+        .collect();
+    for beat in 0.. {
+        let at = (f64::from(beat) * beat_ms * per_ms).round() as usize;
+        if at >= excerpt.len() {
+            break;
+        }
+        for (sample, value) in excerpt[at..].iter_mut().zip(&click) {
+            *sample += value;
+        }
+    }
+    excerpt
 }

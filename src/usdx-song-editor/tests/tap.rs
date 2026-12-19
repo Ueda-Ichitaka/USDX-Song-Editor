@@ -1,8 +1,9 @@
 //! About me: tests for the tap-along session controller (task P7-07,
 //! plan section 8.2, UI_SPEC 4.8). The session collects Space key presses
 //! as taps in audio time: a key event carries the player's playback
-//! position and the session subtracts the latency, so the tap time is
-//! what the user heard. The first Space starts the pre-roll (2 s before
+//! position and the session subtracts the latency (scaled by the playback
+//! rate, as the latency is real time), so the tap time is what the user
+//! heard. The first Space starts the pre-roll (2 s before
 //! the first line, the playback seek target), recording begins when the
 //! playback reaches the first target, and the session finishes when the
 //! playback passes the last target. Auto-repeat key events are ignored,
@@ -65,6 +66,32 @@ fn taps_record_the_audio_time_minus_the_latency() {
         }],
         "the position minus the 35 ms latency"
     );
+}
+
+#[test]
+fn the_latency_shrinks_with_the_playback_rate() {
+    // The latency is real time: at 0.5x only half of it passes in the
+    // audio (user decision 2026-12-19, "Scale by speed, both").
+    let (dir, path) = fixture(SONG);
+    let doc = classify(
+        decode(&std::fs::read(&path).expect("the fixture is read")).expect("the song decodes"),
+    );
+    let song = Song::from_document(&doc);
+    let mut session = TapSession::new(&doc, &song, 0, 0, 1, TapMode::Line, 0.5, 40.0, 2000.0)
+        .expect("the session builds");
+    session.start();
+    session.tick(0.0);
+    session.key_down(1040.0, false);
+    session.key_up(1240.0);
+    assert_eq!(
+        session.taps(),
+        &[Tap {
+            down_ms: 1020.0,
+            up_ms: Some(1220.0),
+        }],
+        "the position minus 40 ms x 0.5"
+    );
+    drop(dir);
 }
 
 #[test]

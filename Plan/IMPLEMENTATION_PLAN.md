@@ -928,7 +928,13 @@ pub fn tap_tempo(presses_ms: &[f64]) -> Option<f64>;   // the last 8 presses, me
 - Clicks (user decision 2026-12-19, "Pre-mixed 10 s WAV"): "Play with clicks" writes a 10 s
   WAV excerpt (the decoded 44100 Hz samples from the first beat, a 20 ms 1 kHz click mixed in
   at every beat of the chosen tempo) to the cache folder and plays it with the player; a
-  changed tempo rewrites the excerpt.
+  changed tempo rewrites the excerpt. Built in P10-05: `tempo::click_excerpt(samples,
+  first_beat_ms, bpm)` mixes the song at `SONG_LEVEL` 0.5 and a sine click at
+  `CLICK_AMPLITUDE` 0.5 (user decision 2026-12-19, "Song at half, click at half": the sum
+  never clips), each beat on its own nearest sample; a negative first beat starts at 0, the
+  excerpt ends with the song, a tempo that is not finite and above 0 gives no clicks.
+  `wav::write_wav(path, rate, &[f32])` writes 16-bit mono PCM (clamped, rounded) for the
+  excerpt and the latency calibration's click track.
 
 ---
 
@@ -957,7 +963,7 @@ underscore and capitals in the URI; if not, gate G-04).
 | `EditorController` | `Document`, `Song`, `History`, load snapshot, current voice and line, selection (`BTreeSet<RowId>`), file path, file fingerprint (size, mtime, hash) | every user action maps to the right patch; model change sets; dirty state; navigation |
 | `SheetViewport` | `start_beat`, `px_per_beat`, `top_pitch`, `px_per_semitone`, view size | pixel to beat and pitch mapping, zoom around the cursor, drag delta to beats (rounded) |
 | `RepairController` | mode, anchors, end pin, options, preview patch, block selection | preview equals what apply commits; cancel leaves the document unchanged |
-| `TapController` | session state, taps, latency, pre-roll | key down/up to audio time; undo last tap; result patch |
+| `TapController` | session state, taps, latency, pre-roll | key down/up to audio time (minus latency x rate); undo last tap; result patch |
 | `SaveService` (`save.rs`) | backup-once flag | backup written once per session, atomic write (temp file in the same folder, fsync, rename), external change detection |
 
 `EditorController` returns a `ModelChanges` value after each action (which line rows and which
@@ -1136,9 +1142,17 @@ window size, and the syllable limit of the new-song lyrics step (`lyrics_warn_sy
   `the disk is full`, `"<file>" was not found`). It returns the song file and the borrowed
   note indices. Then the editor opens the new file (recent songs, pitch overlay on, review
   marks set; P10-07, P10-08).
-- `controller/new_song_tap.rs`: a tap session over the draft's syllables without note
-  targets: `key_down/key_up/undo_tap/stop`, the resume point (the last tap's release, or the
-  song start) minus the pre-roll, latency subtraction as `TapSession` (8.2).
+- `controller/new_song_tap.rs` (built in P10-05): `NewSongTap` over the draft's syllables
+  without note targets; the draft keeps the taps. `key_down(draft, position, auto_repeat)`
+  returns the seek position when Space starts a run (the resume point, the last tap's
+  release or the song start, minus the pre-roll, never below 0) and starts the next
+  syllable while recording; `tick` turns the pre-roll into recording at the resume point;
+  `key_up` stores the tap (release never before the press) and finishes after the last
+  syllable; `undo_tap` drops a held press first, else the last tap; `stop` ends a held
+  syllable at the stop. States `Ready`, `PreRoll`, `Recording`, `Stopped`, `Finished`;
+  `line_position` gives the line and syllable of the next tap. Both tap sessions subtract
+  `tap::audio_latency_ms(latency, rate)` = latency x rate (user decision 2026-12-19, "Scale
+  by speed, both").
 - `controller/review_marks.rs`: the set of rows marked for review with their borrowed pitch;
   a row leaves the set when its pitch differs; feeds a `review` role of the notes and lines
   models and the editor's InlineMessage.

@@ -10,7 +10,7 @@
 //! (rendered text, changed and pinned counts, Factory-matching
 //! problems, excluded lines), the ghost note positions of the preview
 //! patch, the lyrics.txt lines the Factory-matching check needs, the
-//! click-track WAV writer the latency calibration plays, the UTC date
+//! click track the latency calibration plays, the UTC date
 //! of the export header comment, and the global-to-voice line mappings
 //! the current line pin, the block and the tap range need, and the shift
 //! #GAP mode's mode number and side panel state (round R-11, UI_SPEC
@@ -29,6 +29,7 @@ use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QHash, QHashPair_QString_QVariant, QList, QString, QUrl, QVariant};
 
 use std::collections::BTreeSet;
+use usdx_audio::wav::write_wav;
 use usdx_edit::Patch;
 use usdx_edit::anchors_export::{AnchorEntry, ExportProblem, export_problems, render};
 use usdx_edit::block::Follow;
@@ -136,15 +137,15 @@ pub fn lyrics_lines(folder: &Path) -> Option<Vec<String>> {
 }
 
 /// The calibration click track: 8 clicks at 1 s spacing (plan task
-/// P7-08; UI_SPEC 4.8's Calibrate dialog), 16-bit mono PCM with the
-/// canonical 44-byte header, no new dependency.
+/// P7-08; UI_SPEC 4.8's Calibrate dialog), written by the shared WAV
+/// writer (16-bit mono PCM, no new dependency).
 const CALIBRATION_CLICKS: usize = 8;
 
 /// click_track_wav writes the calibration click track: each click is a
 /// 60 ms burst of 880 Hz with an 8 ms exponential decay, 0.5 amplitude.
 pub fn click_track_wav(path: &Path, sample_rate: u32) -> std::io::Result<()> {
     let rate = sample_rate as usize;
-    let mut samples = vec![0_i16; rate * CALIBRATION_CLICKS];
+    let mut samples = vec![0.0_f32; rate * CALIBRATION_CLICKS];
     let burst = rate / 16;
     for click in 0..CALIBRATION_CLICKS {
         for (index, sample) in samples[click * rate..click * rate + burst]
@@ -153,36 +154,10 @@ pub fn click_track_wav(path: &Path, sample_rate: u32) -> std::io::Result<()> {
         {
             let t = index as f64 / f64::from(sample_rate);
             let envelope = (-t / 0.008).exp();
-            let value =
-                (std::f64::consts::TAU * 880.0 * t).sin() * 0.5 * envelope * f64::from(i16::MAX);
-            *sample = value as i16;
+            *sample = ((std::f64::consts::TAU * 880.0 * t).sin() * 0.5 * envelope) as f32;
         }
     }
     write_wav(path, sample_rate, &samples)
-}
-
-/// write_wav writes mono 16-bit PCM samples as a canonical 44-byte
-/// header WAV file.
-fn write_wav(path: &Path, sample_rate: u32, samples: &[i16]) -> std::io::Result<()> {
-    let data_len = (samples.len() * 2) as u32;
-    let mut bytes = Vec::with_capacity(44 + samples.len() * 2);
-    bytes.extend_from_slice(b"RIFF");
-    bytes.extend_from_slice(&(36 + data_len).to_le_bytes());
-    bytes.extend_from_slice(b"WAVE");
-    bytes.extend_from_slice(b"fmt ");
-    bytes.extend_from_slice(&16_u32.to_le_bytes());
-    bytes.extend_from_slice(&1_u16.to_le_bytes());
-    bytes.extend_from_slice(&1_u16.to_le_bytes());
-    bytes.extend_from_slice(&sample_rate.to_le_bytes());
-    bytes.extend_from_slice(&(sample_rate * 2).to_le_bytes());
-    bytes.extend_from_slice(&2_u16.to_le_bytes());
-    bytes.extend_from_slice(&16_u16.to_le_bytes());
-    bytes.extend_from_slice(b"data");
-    bytes.extend_from_slice(&data_len.to_le_bytes());
-    for sample in samples {
-        bytes.extend_from_slice(&sample.to_le_bytes());
-    }
-    std::fs::write(path, bytes)
 }
 
 /// current_repair_target maps the editor's current global line to the

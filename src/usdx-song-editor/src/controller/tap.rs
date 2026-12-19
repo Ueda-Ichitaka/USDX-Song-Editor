@@ -5,6 +5,8 @@
 //! tap-along run over a line range of one voice. A key event carries the
 //! player's playback position in audio milliseconds; the session
 //! subtracts the latency, so a tap records the time the user heard. The
+//! latency is real time, so the audio it spans is the latency times the
+//! playback rate (`audio_latency_ms`, shared with the new-song tap). The
 //! first Space press starts the pre-roll (the settings' pre-roll before
 //! the first line, the playback seek target the UI plays); recording
 //! begins when the playback reaches the first target and the session
@@ -146,7 +148,8 @@ impl TapSession {
         self.rate
     }
 
-    /// The key latency in milliseconds, subtracted from every key time.
+    /// The key latency in real milliseconds; every key time loses its
+    /// audio span (`audio_latency_ms`).
     pub fn latency_ms(&self) -> f64 {
         self.latency_ms
     }
@@ -196,13 +199,13 @@ impl TapSession {
     /// key_down records a Space press at the playback position. An
     /// auto-repeat event is ignored, and only a press during the
     /// recording records a tap (the time the user heard: the position
-    /// minus the latency).
+    /// minus the latency's audio span).
     pub fn key_down(&mut self, position: f64, auto_repeat: bool) {
         if auto_repeat || self.state != TapState::Recording {
             return;
         }
         self.taps.push(Tap {
-            down_ms: position - self.latency_ms,
+            down_ms: position - audio_latency_ms(self.latency_ms, self.rate),
             up_ms: None,
         });
     }
@@ -212,7 +215,7 @@ impl TapSession {
         if let Some(last) = self.taps.last_mut()
             && last.up_ms.is_none()
         {
-            last.up_ms = Some(position - self.latency_ms);
+            last.up_ms = Some(position - audio_latency_ms(self.latency_ms, self.rate));
         }
     }
 
@@ -265,4 +268,11 @@ impl TapSession {
             TapMode::Syllable => apply_syllable_taps(doc, song, voice, &self.notes, &self.taps),
         }
     }
+}
+
+/// audio_latency_ms is the audio a key latency of `latency_ms` real
+/// milliseconds spans at the playback `rate` (user decision 2026-12-19,
+/// "Scale by speed, both"): at 0.5x a 40 ms latency covers 20 ms of audio.
+pub fn audio_latency_ms(latency_ms: f64, rate: f64) -> f64 {
+    latency_ms * rate
 }

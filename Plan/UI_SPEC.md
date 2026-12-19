@@ -653,6 +653,9 @@ window.
   tick in `textColor`, time labels every 2 s.
 - Status bar: "Taps 12 / 57", "Playback 0.5x, pitch kept", `<->`, [Stop], [Use taps]
   (default button, enabled when at least one tap exists).
+- The latency is real time: a tap records the playback position minus the latency times the
+  playback speed (35 ms at 0.5x moves a tap 17.5 ms of audio back; user decision 2026-12-19,
+  "Scale by speed, both").
 
 ### 4.9 Song properties (`song-properties`)
 
@@ -996,7 +999,9 @@ the step's body, footer.
   description reads "Tap the tempo or type it." and the strip shows the waveform without
   ticks; Tap tempo and the typed value set the tempo, after which the card works as above.
 - "Play with clicks" plays 10 s of the song audio from the first beat with a short click on
-  every beat at the chosen tempo; pressing it again stops.
+  every beat at the chosen tempo; pressing it again stops. The song plays at half level and
+  the click at half level, so the sum never clips (user decision 2026-12-19, "Song at half,
+  click at half").
 - "Tap tempo" (user decision 2026-12-19) plays the song audio from the first beat; the user
   presses Space on the beat; after 8 presses the median interval sets the tempo (one
   decimal), the playback stops and the button unchecks. The description shows "Tap tempo:
@@ -1032,7 +1037,9 @@ the step's body, footer.
   A line is done after its last syllable; the next press starts the next line. Backspace
   takes the last tap back (and steps back across a line start). Stop (status bar button) or
   Esc stops and keeps the taps; Back and Next keep them too. The latency of the settings is
-  subtracted as in 4.8.
+  subtracted as in 4.8 (times the playback speed). Presses during the pre-roll record
+  nothing; Backspace while Space is held drops that press; Stop while Space is held ends the
+  syllable at the stop.
 - Status bar: "Taps 19 / 318", "Playback 0.75x, pitch kept", `<->`, [Stop]; Back and Next in
   the footer.
 - Complete: every syllable has a tap (user decision 2026-12-19).

@@ -7,7 +7,8 @@
 //! for the sheet background; activity_from_peaks recomputes it from the
 //! levels at another margin. Results go through the versioned cache in cache.rs, so
 //! a song is decoded only once per file version. The GStreamer decoding
-//! (`decode_mono`) is shared with the pitch detection in pitch.rs.
+//! (`decode_mono`, at a rate the caller picks) is shared with the pitch
+//! detection in pitch.rs and the tempo detection in tempo.rs.
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -236,9 +237,13 @@ pub fn analyze(
         return Ok(cached);
     }
     let mut fold = BucketFold::new(bucket_ms);
-    decode_mono(path, cancel, progress, &mut |sample, position_ms| {
-        fold.push(sample, position_ms)
-    })?;
+    decode_mono(
+        path,
+        ANALYSIS_RATE,
+        cancel,
+        progress,
+        &mut |sample, position_ms| fold.push(sample, position_ms),
+    )?;
     if cancel.load(Ordering::Relaxed) {
         return Err(AudioError::Cancelled);
     }
@@ -249,12 +254,13 @@ pub fn analyze(
 }
 
 /// decode_mono decodes an audio file through GStreamer into mono samples at
-/// the analysis rate and hands every sample with its time in milliseconds
+/// `rate` Hz and hands every sample with its time in milliseconds
 /// (when the buffer carries a timestamp) to `on_sample`, in order; `cancel`
 /// stops it and `progress` reports the fraction decoded (0.0 to 1.0). The
-/// waveform analysis and the pitch detection share it.
+/// waveform analysis, the pitch detection and the tempo detection share it.
 pub(crate) fn decode_mono(
     path: &Path,
+    rate: i32,
     cancel: &AtomicBool,
     progress: &dyn Fn(f32),
     on_sample: &mut dyn FnMut(f32, Option<f64>),
@@ -277,7 +283,7 @@ pub(crate) fn decode_mono(
     let caps = gst::Caps::builder("audio/x-raw")
         .field("format", "F32LE")
         .field("channels", 1i32)
-        .field("rate", ANALYSIS_RATE)
+        .field("rate", rate)
         .build();
     let appsink = gst_app::AppSink::builder().caps(&caps).sync(false).build();
     let pipeline = StoppedPipeline(gst::Pipeline::default());
@@ -355,7 +361,7 @@ pub(crate) fn decode_mono(
                 let map = buffer.map_readable().map_err(|error| {
                     AudioError::Gst(format!("the analysis cannot read a buffer: {error}"))
                 })?;
-                let sample_ms = 1000.0 / f64::from(ANALYSIS_RATE);
+                let sample_ms = 1000.0 / f64::from(rate);
                 for (index, chunk) in map.as_slice().as_chunks::<4>().0.iter().enumerate() {
                     let position_ms = start_ms.map(|start| start + index as f64 * sample_ms);
                     on_sample(f32::from_le_bytes(*chunk), position_ms);

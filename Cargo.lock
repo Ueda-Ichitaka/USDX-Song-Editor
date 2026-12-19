@@ -1746,6 +1746,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "stratum-dsp"
+version = "2.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e3897af9ac19a515766f631ee5ee11d20f276408e4c2ee436838accefe5c43cd"
+dependencies = [
+ "log",
+ "rustfft",
+ "serde",
+]
+
+[[package]]
 name = "strength_reduce"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1972,6 +1983,7 @@ dependencies = [
  "gstreamer-app",
  "gstreamer-pbutils",
  "pyin",
+ "stratum-dsp",
  "tempfile",
  "thiserror 2.0.21",
 ]

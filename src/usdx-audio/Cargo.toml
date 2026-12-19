@@ -1,6 +1,7 @@
 # About me: manifest of the usdx-audio library crate. It holds the GStreamer playback
 # engine (playbin3 player with rate and range control), the waveform/vocal-activity
-# analysis, the pitch detection, their cache and the audio length probe, independent of Qt.
+# analysis, the pitch and tempo detection, their cache and the audio length probe,
+# independent of Qt.
 
 [package]
 name = "usdx-audio"
@@ -12,12 +13,15 @@ license.workspace = true
 # The GStreamer dependency is used by the player (P4-02) and the test media
 # helper (a cfg(test) module); gstreamer-app joins in P4-03 for the analysis
 # appsink; gstreamer-pbutils holds the Discoverer of the length probe (P7-10); pyin
-# detects the pitch (round R-13, chosen by measurement; the blas and binary features stay off).
+# detects the pitch (round R-13, chosen by measurement; the blas and binary features stay off);
+# stratum-dsp detects the tempo of a new song (plan 7.3, latest 2.2.0 checked 2026-12-19; its
+# decode feature stays off, GStreamer decodes).
 [dependencies]
 gstreamer = "0.25.4"
 gstreamer-app = "0.25.2"
 gstreamer-pbutils = "0.25.4"
 pyin = { version = "1.2.0", default-features = false }
+stratum-dsp = { version = "2.2.0", default-features = false }
 thiserror = "2.0.21"
 dirs = "7.0.0"
 

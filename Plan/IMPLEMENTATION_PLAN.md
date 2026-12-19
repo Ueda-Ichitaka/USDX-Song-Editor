@@ -885,11 +885,21 @@ count, arrays). A corrupt or old-version cache file is ignored and rewritten.
 ### 7.3 Tempo (`tempo.rs`)
 
 ```rust
+pub const TEMPO_RATE: u32 = 44100;
+pub const TAP_TEMPO_PRESSES: usize = 8;
 pub struct Tempo { pub bpm: f64, pub beats_ms: Vec<f64> }
+pub fn tempo_of_samples(samples: &[f32]) -> Result<Option<Tempo>, AudioError>;
+pub fn decode_for_tempo(path: &Path, cancel: &AtomicBool, progress: &dyn Fn(f32))
+    -> Result<Vec<f32>, AudioError>;        // 44100 Hz mono, also the clicks' source (P10-05)
 pub fn detect_tempo(path: &Path, cancel: &AtomicBool, progress: &dyn Fn(f32))
     -> Result<Option<Tempo>, AudioError>;   // None: no tempo found (stratum-dsp's bpm 0.0)
-pub fn tap_tempo(presses_ms: &[f64]) -> Option<f64>;   // median interval, needs 8 presses
+pub fn tap_tempo(presses_ms: &[f64]) -> Option<f64>;   // the last 8 presses, median interval
 ```
+
+- Errors: a missing file is `AudioError::File`, a cancel `Cancelled`; input stratum-dsp
+  refuses (empty, or "Audio is entirely silent after trimming") is the new
+  `AudioError::Analysis(message)`. The page treats `None` and `Analysis` alike (UI_SPEC 4.13
+  step 4, "no tempo found").
 
 - `stratum_dsp::analyze_bpm(&samples, 44100, &AnalysisConfig::default())` (version 2.2.0,
   `default-features = false`, so no symphonia) on the song audio decoded to 44100 Hz mono f32
@@ -900,7 +910,12 @@ pub fn tap_tempo(presses_ms: &[f64]) -> Option<f64>;   // median interval, needs
   decoding at 22050 Hz changes the result on 15 of 86 songs, so 44100 Hz is required; it takes
   0.8 s per 4 minutes of audio (median, 1.7 s at most). Hence no confidence pill and the
   checks by ear (UI_SPEC 4.13 step 4).
-- Progress covers the decoding (the analysis gives none). No cache: the run is short.
+- Progress covers the decoding up to 0.9 and reaches 1.0 with the result (the analysis gives
+  none). No cache: the run is short. `analysis.rs`'s `decode_mono` takes the rate as a
+  parameter (22050 for the waveform and the pitch, 44100 here).
+- Opt-in corpus report `usdx-audio/tests/tempo_corpus.rs` (`--ignored --nocapture`): the 11
+  hand-set tempos of `repaired/sync`, at least 8 within 2 % (1x, 2x, 4x, 8x and half count);
+  through the app's GStreamer decoding it gives the same 8 of 11 as the measurement.
 - The tempo shown is the detected value rounded to one decimal; `beats_ms` (from
   `beat_grid.beats`, seconds to ms) places the strip's ticks and the clicks' first beat.
 - Clicks (user decision 2026-12-19, "Pre-mixed 10 s WAV"): "Play with clicks" writes a 10 s

@@ -143,6 +143,7 @@ pub fn analyze_pitch(
     let mut samples = Vec::new();
     decode_mono(
         path,
+        ANALYSIS_RATE,
         cancel,
         &|fraction| progress(0.1 * fraction),
         &mut |sample, _position_ms| samples.push(sample),

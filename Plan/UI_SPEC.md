@@ -977,6 +977,11 @@ the step's body, footer.
 - While the tempo is detected (when the step opens the first time and when the song audio
   changes): a `Kirigami.LoadingPlaceholder` "Detecting the tempo…" with progress replaces the
   card.
+- When no tempo is found (the detection finds none, or refuses the audio, for example a
+  silent file; plan 7.3): "Detected tempo" reads "No tempo found in the song audio." in
+  `disabledTextColor`, the tempo and the half/double buttons are empty and disabled, the
+  description reads "Tap the tempo or type it." and the strip shows the waveform without
+  ticks; Tap tempo and the typed value set the tempo, after which the card works as above.
 - "Play with clicks" plays 10 s of the song audio from the first beat with a short click on
   every beat at the chosen tempo; pressing it again stops.
 - "Tap tempo" (user decision 2026-12-19) plays the song audio from the first beat; the user

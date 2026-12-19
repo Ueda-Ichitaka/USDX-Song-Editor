@@ -46,6 +46,8 @@ pub enum AudioError {
     Gst(String),
     #[error("the analysis was cancelled")]
     Cancelled,
+    #[error("the audio analysis failed: {0}")]
+    Analysis(String),
 }
 
 /// How long the player waits for a synchronous state change (load) before it

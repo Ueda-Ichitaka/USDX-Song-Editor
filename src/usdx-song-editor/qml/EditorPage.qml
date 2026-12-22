@@ -26,7 +26,8 @@
 // Right, the Ctrl/Alt arrows and the autoplay Shift+A (task P5-06) step
 // through lines, notes, moves, pitches and lengths - the arrows stand back
 // while a text input holds the focus, and the autoplay signal plays the
-// reached line through the player. Refusals land in passive notifications
+// reached line through the player. All these keys act only while the
+// editor or the repair page is on top. Refusals land in passive notifications
 // through the document's editRefused signal. The note sheet area shows the
 // waveform and activity lanes of the painted SheetBackground for the
 // current line's time view, with the loading, no-audio and no-vocals states
@@ -58,6 +59,14 @@ Kirigami.Page {
     // they never clash (Kirigami's isCurrentPage reads true for a page
     // outside the stack).
     readonly property bool onTop: applicationWindow().pageStack.currentItem === root
+
+    // The editor's keys act while the editor or its repair page is on top;
+    // the other pages pushed over it (tap-along, New song, Settings, Song
+    // properties, About, Keyboard Shortcuts) keep their keys to themselves
+    // (user decision 2026-12-22, "Editor and repair").
+    readonly property bool keysOn: root.onTop
+        || (applicationWindow().pageStack.currentItem !== null
+            && applicationWindow().pageStack.currentItem.objectName === "repairPage")
 
     // The Add note mode of the toolbar (round R-07): the next press on the
     // note sheet's pitch rows places one note, then the mode ends.
@@ -516,13 +525,13 @@ Kirigami.Page {
     // The playback shortcuts of the key table (plan 8.6).
     Shortcut {
         sequence: "Space"
-        enabled: root.document && root.document.canPlay
+        enabled: root.keysOn && root.document && root.document.canPlay
         onActivated: root.player.toggle()
     }
 
     Shortcut {
         sequence: "P"
-        enabled: root.document && root.document.canPlayLine
+        enabled: root.keysOn && root.document && root.document.canPlayLine
         onActivated: root.playCurrentLine()
     }
 
@@ -530,32 +539,32 @@ Kirigami.Page {
     // selection it does nothing (user decision 2026-11-20).
     Shortcut {
         sequence: "Shift+P"
-        enabled: root.document && root.document.canPlay
+        enabled: root.keysOn && root.document && root.document.canPlay
                  && root.document.canPlaySelection
         onActivated: root.playSelection()
     }
 
     Shortcut {
         sequence: "L"
-        enabled: root.document && root.document.canLoop
+        enabled: root.keysOn && root.document && root.document.canLoop
         onActivated: root.loopLine = !root.loopLine
     }
 
     Shortcut {
         sequence: "V"
-        enabled: root.document && root.document.canTrack
+        enabled: root.keysOn && root.document && root.document.canTrack
         onActivated: root.nextTrack()
     }
 
     Shortcut {
         sequence: "["
-        enabled: root.document && root.document.canSpeed
+        enabled: root.keysOn && root.document && root.document.canSpeed
         onActivated: root.changeSpeed(-1)
     }
 
     Shortcut {
         sequence: "]"
-        enabled: root.document && root.document.canSpeed
+        enabled: root.keysOn && root.document && root.document.canSpeed
         onActivated: root.changeSpeed(1)
     }
 
@@ -563,7 +572,7 @@ Kirigami.Page {
     // its own undo for the text it edits.
     Shortcut {
         sequence: "Ctrl+Z"
-        enabled: root.document && root.document.canUndo && !root.textEditingFocus
+        enabled: root.keysOn && root.document && root.document.canUndo && !root.textEditingFocus
         onActivated: root.document.undo()
     }
 
@@ -582,7 +591,7 @@ Kirigami.Page {
 
     Shortcut {
         sequence: "Ctrl+Shift+Z"
-        enabled: root.document && root.document.canRedo && !root.textEditingFocus
+        enabled: root.keysOn && root.document && root.document.canRedo && !root.textEditingFocus
         onActivated: root.document.redo()
     }
 
@@ -616,61 +625,61 @@ Kirigami.Page {
     // notifications through the document's editRefused signal.
     Shortcut {
         sequence: "N"
-        enabled: root.canEditNotes
+        enabled: root.keysOn && root.canEditNotes
         onActivated: root.document.setSelectionType(":")
     }
 
     Shortcut {
         sequence: "G"
-        enabled: root.canEditNotes
+        enabled: root.keysOn && root.canEditNotes
         onActivated: root.document.setSelectionType("*")
     }
 
     Shortcut {
         sequence: "F"
-        enabled: root.canEditNotes
+        enabled: root.keysOn && root.canEditNotes
         onActivated: root.document.toggleFreestyle()
     }
 
     Shortcut {
         sequence: "R"
-        enabled: root.canEditNotes
+        enabled: root.keysOn && root.canEditNotes
         onActivated: root.document.setSelectionType("R")
     }
 
     Shortcut {
         sequence: "Shift+R"
-        enabled: root.canEditNotes
+        enabled: root.keysOn && root.canEditNotes
         onActivated: root.document.setSelectionType("G")
     }
 
     Shortcut {
         sequence: "S"
-        enabled: root.canEditNotes
+        enabled: root.keysOn && root.canEditNotes
         onActivated: root.document.splitSelectionAt(root.playheadBeat)
     }
 
     Shortcut {
         sequence: "M"
-        enabled: root.canEditNotes
+        enabled: root.keysOn && root.canEditNotes
         onActivated: root.document.mergeSelection()
     }
 
     Shortcut {
         sequence: "Delete"
-        enabled: root.canEditNotes
+        enabled: root.keysOn && root.canEditNotes
         onActivated: root.document.deleteSelection()
     }
 
     Shortcut {
         sequence: "Insert"
-        enabled: root.canEditNotes
+        enabled: root.keysOn && root.canEditNotes
         onActivated: root.document.insertNote()
     }
 
     Shortcut {
         sequence: "B"
-        enabled: root.canEditNotes
+        enabled: root.keysOn && root.canEditNotes
         onActivated: root.document.togglePhraseEndBeforeSelection()
     }
 
@@ -680,7 +689,7 @@ Kirigami.Page {
     // text input holds the focus, so Enter there commits the input.
     Shortcut {
         sequences: ["Return", "Enter"]
-        enabled: root.canEditNotes && !root.textEditingFocus
+        enabled: root.keysOn && root.canEditNotes && !root.textEditingFocus
                  && root.document.inspector !== undefined
                  && root.document.inspector.single === true
         onActivated: noteSheet.editSyllable(root.document.inspector.noteId)
@@ -688,7 +697,7 @@ Kirigami.Page {
 
     Shortcut {
         sequence: "Ctrl+E"
-        enabled: root.canEditNotes && !root.textEditingFocus
+        enabled: root.keysOn && root.canEditNotes && !root.textEditingFocus
         onActivated: root.editLineText()
     }
 
@@ -696,13 +705,13 @@ Kirigami.Page {
     // End): the playhead and the view move to 0:00 and to the song end.
     Shortcut {
         sequence: "Home"
-        enabled: root.songOpen && !root.textEditingFocus
+        enabled: root.keysOn && root.songOpen && !root.textEditingFocus
         onActivated: root.goToSongStart()
     }
 
     Shortcut {
         sequence: "End"
-        enabled: root.songOpen && !root.textEditingFocus
+        enabled: root.keysOn && root.songOpen && !root.textEditingFocus
         onActivated: root.goToSongEnd()
     }
 
@@ -738,91 +747,91 @@ Kirigami.Page {
     // edit, so they need a writable song.
     Shortcut {
         sequence: "Up"
-        enabled: root.songOpen && !root.textEditingFocus
+        enabled: root.keysOn && root.songOpen && !root.textEditingFocus
         onActivated: root.document.previousLine()
     }
 
     Shortcut {
         sequence: "Down"
-        enabled: root.songOpen && !root.textEditingFocus
+        enabled: root.keysOn && root.songOpen && !root.textEditingFocus
         onActivated: root.document.nextLine()
     }
 
     Shortcut {
         sequence: "Left"
-        enabled: root.songOpen && !root.textEditingFocus
+        enabled: root.keysOn && root.songOpen && !root.textEditingFocus
         onActivated: root.document.selectPreviousNote()
     }
 
     Shortcut {
         sequence: "Right"
-        enabled: root.songOpen && !root.textEditingFocus
+        enabled: root.keysOn && root.songOpen && !root.textEditingFocus
         onActivated: root.document.selectNextNote()
     }
 
     Shortcut {
         sequence: "Ctrl+Left"
-        enabled: root.canEditNotes && !root.textEditingFocus
+        enabled: root.keysOn && root.canEditNotes && !root.textEditingFocus
         onActivated: root.document.moveSelection(-1, 0)
     }
 
     Shortcut {
         sequence: "Ctrl+Shift+Left"
-        enabled: root.canEditNotes && !root.textEditingFocus
+        enabled: root.keysOn && root.canEditNotes && !root.textEditingFocus
         onActivated: root.document.moveSelectionAndFollowing(-1)
     }
 
     Shortcut {
         sequence: "Ctrl+Right"
-        enabled: root.canEditNotes && !root.textEditingFocus
+        enabled: root.keysOn && root.canEditNotes && !root.textEditingFocus
         onActivated: root.document.moveSelection(1, 0)
     }
 
     Shortcut {
         sequence: "Ctrl+Shift+Right"
-        enabled: root.canEditNotes && !root.textEditingFocus
+        enabled: root.keysOn && root.canEditNotes && !root.textEditingFocus
         onActivated: root.document.moveSelectionAndFollowing(1)
     }
 
     Shortcut {
         sequence: "Ctrl+Up"
-        enabled: root.canEditNotes && !root.textEditingFocus
+        enabled: root.keysOn && root.canEditNotes && !root.textEditingFocus
         onActivated: root.document.transposeSelection(-1)
     }
 
     Shortcut {
         sequence: "Ctrl+Shift+Up"
-        enabled: root.canEditNotes && !root.textEditingFocus
+        enabled: root.keysOn && root.canEditNotes && !root.textEditingFocus
         onActivated: root.document.transposeSelection(-12)
     }
 
     Shortcut {
         sequence: "Ctrl+Down"
-        enabled: root.canEditNotes && !root.textEditingFocus
+        enabled: root.keysOn && root.canEditNotes && !root.textEditingFocus
         onActivated: root.document.transposeSelection(1)
     }
 
     Shortcut {
         sequence: "Ctrl+Shift+Down"
-        enabled: root.canEditNotes && !root.textEditingFocus
+        enabled: root.keysOn && root.canEditNotes && !root.textEditingFocus
         onActivated: root.document.transposeSelection(12)
     }
 
     Shortcut {
         sequence: "Alt+Left"
-        enabled: root.canEditNotes && !root.textEditingFocus
+        enabled: root.keysOn && root.canEditNotes && !root.textEditingFocus
         onActivated: root.document.resizeSelectionEnd(-1)
     }
 
     Shortcut {
         sequence: "Alt+Right"
-        enabled: root.canEditNotes && !root.textEditingFocus
+        enabled: root.keysOn && root.canEditNotes && !root.textEditingFocus
         onActivated: root.document.resizeSelectionEnd(1)
     }
 
     Shortcut {
         sequence: "Shift+A"
-        enabled: root.songOpen
+        enabled: root.keysOn && root.songOpen
         onActivated: root.document.toggleAutoplay()
     }
 

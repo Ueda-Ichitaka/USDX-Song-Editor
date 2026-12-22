@@ -463,6 +463,18 @@ fn self_test_plays_the_selection_pins_with_a_and_exports_from_the_menu() {
         stdout.contains("play, pin, export: first Play ok, Shift+P ok, A ok, export ok"),
         "Shift+P, A and the menu's Export Anchors must be checked, got: {stdout}\n{stderr}"
     );
+    // The editor's keys work on the editor and the repair page only: Space
+    // on the New song page (the tap step's key) must not play the song open
+    // beneath it, and Space on the tap-along page must reach its session.
+    assert!(
+        stdout.contains("page keys: new song page ok, editor ok, repair ok, tap-along ok"),
+        "the editor's Space must stay off on other pages, got: {stdout}\n{stderr}"
+    );
+    // While Create song writes the folder, the New song page stays.
+    assert!(
+        stdout.contains("create guard: cancel off, esc kept, request kept, close refused"),
+        "the New song page must not be left while the song is written, got: {stdout}\n{stderr}"
+    );
 }
 
 #[test]

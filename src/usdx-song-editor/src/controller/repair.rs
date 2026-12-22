@@ -22,7 +22,7 @@ use std::ops::Range;
 use usdx_edit::anchors_export::{AnchorEntry, PinnedAnchor, build_entries};
 use usdx_edit::block::{Follow, block_transform};
 use usdx_edit::gap_shift::{ShiftPlan, plan_shift, shift_patch};
-use usdx_edit::patch::{EditError, Patch};
+use usdx_edit::patch::{EditError, Patch, RowOp};
 use usdx_edit::retime::{Anchor, Lengths, Outside, Pin, StretchOptions, anchor_stretch};
 use usdx_format::rows::Document;
 use usdx_format::song::Song;
@@ -378,15 +378,17 @@ impl RepairController {
 
     /// apply commits the current mode's patch (the same computation the
     /// preview shows) to the loaded song as one history step and
-    /// rebuilds the song view. The anchors, the end pin and the block
-    /// stay for further edits; the pending preview is cleared.
-    pub fn apply(&mut self, loaded: &mut LoadedSong, voice: u8) -> Result<(), EditError> {
+    /// rebuilds the song view; it returns the applied row ops (none for a
+    /// plan that changes nothing) so the editor's selection follows. The
+    /// anchors, the end pin and the block stay for further edits; the
+    /// pending preview is cleared.
+    pub fn apply(&mut self, loaded: &mut LoadedSong, voice: u8) -> Result<Vec<RowOp>, EditError> {
         self.voice = voice;
         let patch = self.compute_patch(&loaded.document, &loaded.song, voice)?;
         self.preview = None;
         // A plan that changes nothing adds no undo step.
         if patch.ops.is_empty() {
-            return Ok(());
+            return Ok(Vec::new());
         }
         loaded.commit(patch)
     }

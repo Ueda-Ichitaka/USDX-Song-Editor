@@ -84,29 +84,31 @@ pub struct LoadedSong {
 
 impl LoadedSong {
     /// commit applies a patch as one history step, lets the review marks
-    /// follow its row ops and rebuilds the song view.
-    pub fn commit(&mut self, patch: Patch) -> Result<(), EditError> {
+    /// follow its row ops and rebuilds the song view; it returns the row
+    /// ops for the ids kept elsewhere (the editor's selection).
+    pub fn commit(&mut self, patch: Patch) -> Result<Vec<RowOp>, EditError> {
         let ops = patch.ops.clone();
         self.history.commit(&mut self.document, patch)?;
         self.changed(&ops);
-        Ok(())
+        Ok(ops)
     }
 
     /// undo takes the last step back (the marks follow its inverse) and
-    /// returns its label.
-    pub fn undo(&mut self) -> Option<String> {
+    /// returns its label and the row ops it applied.
+    pub fn undo(&mut self) -> Option<(String, Vec<RowOp>)> {
         let ops = self.history.next_undo()?.inverse().ops;
         let label = self.history.undo(&mut self.document)?;
         self.changed(&ops);
-        Some(label)
+        Some((label, ops))
     }
 
-    /// redo applies the last undone step again and returns its label.
-    pub fn redo(&mut self) -> Option<String> {
+    /// redo applies the last undone step again and returns its label and
+    /// the row ops it applied.
+    pub fn redo(&mut self) -> Option<(String, Vec<RowOp>)> {
         let ops = self.history.next_redo()?.ops.clone();
         let label = self.history.redo(&mut self.document)?;
         self.changed(&ops);
-        Some(label)
+        Some((label, ops))
     }
 
     /// changed follows one applied step: the marks move with its row ops
@@ -128,7 +130,8 @@ pub struct EditorController {
     /// read and write it.
     pub(crate) selection: BTreeSet<RowId>,
     /// The anchor of a Shift-extend selection: the last note a click or a
-    /// rubber band selected (task P5-04).
+    /// rubber band selected (task P5-04). The selection and the anchor
+    /// follow the row ops of every applied step (`follow_rows`).
     pub(crate) anchor: Option<RowId>,
     /// Whether autoplay is on: every line reached is handed to the player
     /// as a padded play range (the Shift+A key, plan 8.6, task P5-06).

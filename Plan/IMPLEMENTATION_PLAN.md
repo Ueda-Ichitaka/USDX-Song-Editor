@@ -1069,7 +1069,12 @@ Implemented as `Kirigami.Action`s with `shortcut`, so they appear in tooltips an
 This is the authoritative list (the HTML plan's "Keys and mouse" table shows the same plus
 the mouse gestures; UI_SPEC 4.2 lists the menu shortcuts Ctrl+, for Settings and Ctrl+Q for
 Quit). Esc closes a dialog, leaves a pushed page, stops playback, or clears the selection, in
-that order of precedence.
+that order of precedence. The editor's keys act while the editor or the repair page is on top;
+the other pushed pages (tap-along, New song, Settings, Song properties, About, Keyboard
+Shortcuts) keep their keys (user decision 2026-12-22, "Editor and repair"). Row ids are row
+indices, so the selection and the Shift anchor follow the row ops of every applied step, as the
+review marks do; a selected row that a step removes, or that is no longer a note, leaves the
+selection (user decision 2026-12-22, "Follow row ops").
 
 | Key | Action |
 |---|---|

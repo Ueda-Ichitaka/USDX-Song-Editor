@@ -539,7 +539,10 @@ The toolbar's leftmost button opens the menu drawer:
 The full, always current list is in the app: press F1 or Ctrl+? (or choose **Keyboard
 Shortcuts** in the main menu) to open the Keyboard Shortcuts page; Esc or its back button
 returns to the editor. The editor's own shortcuts (menu shortcuts in section 10; Esc closes a
-dialog, leaves a pushed page, ends Add note, stops playback, or clears the selection):
+dialog, leaves a pushed page, ends Add note, stops playback, or clears the selection) work in
+the editor and on the repair page; the other pages (tap-along, New song, Settings, Song
+properties, About, Keyboard Shortcuts) keep their keys to themselves, so Space taps on the
+tap-along page and does not play the song:
 
 | Key | Action |
 |---|---|
@@ -686,7 +689,9 @@ their pitch from the detection and how many borrowed the pitch of the note befor
 detected under them), and the new folder with the file sizes. While the pitch detection still
 runs, Create song waits. **Create song** makes the folder, copies the files, writes the song
 file (format 1.1.0, UTF-8) and opens it in the editor, saved and added to the recent songs.
-If something fails, nothing is left on disk and the reason shows at the top; your input stays.
+While the song is written, the page stays: Back, Cancel and Esc are off, and closing the
+window waits ("The song is being written."). If something fails, nothing is left on disk and
+the reason shows at the top; your input stays.
 
 ### 15.7 Notes marked for review
 

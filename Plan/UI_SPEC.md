@@ -1081,7 +1081,9 @@ the step's body, footer.
   once). It is added to the recent songs. A failed step removes everything already written
   (the folder included), shows the Error `InlineMessage` "Could not create the song: <reason>.
   Nothing was written; your input is still here." at the top of the step, and stays on step 6.
-  While the song is written, Back and Create song are disabled. On success the page closes
+  While the song is written, Back, Create song, Cancel and Esc are disabled, and closing the
+  window is refused with the passive notification "The song is being written." (user
+  decision 2026-12-22, "Block while writing"). On success the page closes
   without asking (the input is in the song now) and the editor opens the song.
 
 **After Create** (`new-song-editor`): the editor (4.3) with the new song, saved and with an

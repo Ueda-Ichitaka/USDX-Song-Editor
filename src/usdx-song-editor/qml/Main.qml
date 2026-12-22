@@ -15,7 +15,8 @@
 // the menu, the toolbars, the start screen and an audio file dropped on the
 // start screen; files dropped while it is shown fill its rows. Cancel, Esc
 // and closing the window ask with the Discard the new song? dialog (5.8)
-// while it holds lyrics or taps.
+// while it holds lyrics or taps; while Create song writes the folder the
+// page stays and the window does not close.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -276,7 +277,13 @@ Kirigami.ApplicationWindow {
 
     // requestNewSongCancel closes the New song page, asking first while it
     // holds lyrics or taps (UI_SPEC 5.8); `after` runs once it is closed.
+    // While Create song writes the folder the page stays and nothing runs
+    // (user decision 2026-12-22, "Block while writing").
     function requestNewSongCancel(after) {
+        if (root.newSong.creating) {
+            root.showPassiveNotification(qsTr("The song is being written."), 3000);
+            return;
+        }
         root.afterDiscard = after || null;
         if (root.newSong.hasInput) {
             discardNewSongDialog.open();

@@ -8,9 +8,9 @@
 //! borrowed. A mark goes away when its note leaves that pitch (an edit or
 //! an undo), when the note goes, or with Clear marks; it never comes back.
 //! Row ids are row indices, so the marks follow the row ops of every
-//! applied step (user decision 2026-12-19, "Follow row ops"): an insert
-//! shifts the rows from its place on, a removal drops its row and shifts
-//! the rows after it back, a replace keeps the id. Previous and Next step
+//! applied step through `follow_row` (user decision 2026-12-19, "Follow
+//! row ops"): an insert shifts the rows from its place on, a removal drops
+//! its row and shifts the rows after it back, a replace keeps the id. Previous and Next step
 //! through the marks in song order (row order) and stop at the ends (user
 //! decision 2026-12-19, "Stop at the ends"). The texts of the editor's
 //! message and the line header's pill live here too.
@@ -18,6 +18,7 @@
 use std::collections::BTreeMap;
 
 use usdx_edit::RowOp;
+use usdx_edit::patch::follow_row;
 use usdx_format::rows::{Document, RowId, RowKind};
 use usdx_format::song::Line;
 
@@ -53,41 +54,16 @@ impl ReviewMarks {
     /// drops every mark whose row is no longer a note with the borrowed
     /// pitch; `doc` is the document after the step.
     pub fn follow(&mut self, ops: &[RowOp], doc: &Document) {
-        for op in ops {
-            match op {
-                RowOp::Insert { after, .. } => {
-                    let at = after.map_or(0, |row| row.0 + 1);
-                    self.marks = std::mem::take(&mut self.marks)
-                        .into_iter()
-                        .map(|(id, pitch)| {
-                            let id = if id.0 >= at { RowId(id.0 + 1) } else { id };
-                            (id, pitch)
-                        })
-                        .collect();
-                }
-                RowOp::Remove { id: removed, .. } => {
-                    self.marks = std::mem::take(&mut self.marks)
-                        .into_iter()
-                        .filter(|(id, _)| id != removed)
-                        .map(|(id, pitch)| {
-                            let id = if id.0 > removed.0 {
-                                RowId(id.0 - 1)
-                            } else {
-                                id
-                            };
-                            (id, pitch)
-                        })
-                        .collect();
-                }
-                RowOp::Replace { .. } | RowOp::File { .. } => {}
-            }
-        }
-        self.marks.retain(|id, pitch| {
-            matches!(
-                doc.rows.get(id.0 as usize).map(|row| &row.kind),
-                Some(RowKind::Note(note)) if note.pitch == *pitch
-            )
-        });
+        self.marks = std::mem::take(&mut self.marks)
+            .into_iter()
+            .filter_map(|(id, pitch)| Some((follow_row(id, ops)?, pitch)))
+            .filter(|(id, pitch)| {
+                matches!(
+                    doc.rows.get(id.0 as usize).map(|row| &row.kind),
+                    Some(RowKind::Note(note)) if note.pitch == *pitch
+                )
+            })
+            .collect();
     }
 
     /// clear removes every mark (Clear marks, another song).

@@ -9,7 +9,9 @@
 // and usdx_selftest_ui_paths drives the rest of the QML paths a user reaches,
 // including the keyboard shortcuts page (check_shortcuts_page) and Shift+P,
 // the repair page's A and the main menu's Export Anchors
-// (check_play_pin_export), the Settings page (check_settings_page),
+// (check_play_pin_export), the editor's keys on other pages
+// (check_page_keys), leaving the New song page while Create song writes
+// (check_create_guard), the Settings page (check_settings_page),
 // Follow Playhead during playback (check_follow_playhead), the toolbar's
 // Waveform combo (check_waveform_track), the detected pitch overlay with
 // its toolbar switch (check_pitch_overlay), the Song properties page with
@@ -564,6 +566,157 @@ bool check_play_pin_export(QObject *root) {
         parts += QStringLiteral(", export skipped");
     }
     std::cout << "play, pin, export: " << parts.toStdString() << std::endl;
+    return true;
+}
+
+// check_page_keys checks that the editor's keys act on the editor and on
+// the repair page only: Space on the New song page (where Space taps) must
+// not start the playback of the song open beneath it, while Space on the
+// editor and on the repair page plays and Space on the tap-along page
+// reaches its tap session. Prints "page keys: new song page ok, editor
+// ok, repair ok, tap-along ok", or "page keys: skipped" for a song whose
+// audio does not play.
+bool check_page_keys(QObject *root) {
+    auto *const window = qobject_cast<QQuickWindow *>(root);
+    QObject *const pageStack = root->property("pageStack").value<QObject *>();
+    QObject *const doc = root->property("songDocument").value<QObject *>();
+    QObject *const player = root->property("player").value<QObject *>();
+    if (window == nullptr || pageStack == nullptr || doc == nullptr || player == nullptr) {
+        std::cerr << "page keys: an object is missing (window, pageStack, songDocument or player)\n";
+        return false;
+    }
+    if (!doc->property("canPlay").toBool() || player->property("durationMs").toDouble() <= 0.0) {
+        std::cout << "page keys: skipped (the audio does not play)" << std::endl;
+        return true;
+    }
+    auto space_plays = [&]() {
+        QMetaObject::invokeMethod(player, "pause");
+        QMetaObject::invokeMethod(player, "seekMs", Q_ARG(double, 500.0));
+        pump_events(100);
+        send_key(window, Qt::Key_Space, Qt::NoModifier);
+        pump_events(300);
+        const bool playing = player->property("playing").toBool();
+        QMetaObject::invokeMethod(player, "pause");
+        pump_events(100);
+        return playing;
+    };
+    if (!QMetaObject::invokeMethod(root, "openNewSongPage", Q_ARG(QVariant, QVariant()))) {
+        std::cerr << "page keys: the New song page did not open\n";
+        return false;
+    }
+    pump_events(300);
+    const bool new_song_played = space_plays();
+    invoke_root_function(root, "closeNewSongPage");
+    pump_events(300);
+    if (new_song_played) {
+        std::cerr << "page keys: Space on the New song page played the song beneath it\n";
+        return false;
+    }
+    window->contentItem()->forceActiveFocus();
+    if (!space_plays()) {
+        std::cerr << "page keys: Space on the editor did not play\n";
+        return false;
+    }
+    if (!invoke_root_function(root, "showRepairPage")) {
+        return false;
+    }
+    pump_events(300);
+    window->contentItem()->forceActiveFocus();
+    const bool repair_played = space_plays();
+    QMetaObject::invokeMethod(pageStack, "pop", Q_ARG(QVariant, QVariant()));
+    pump_events(300);
+    if (!repair_played) {
+        std::cerr << "page keys: Space on the repair page did not play\n";
+        return false;
+    }
+    // The tap-along page, opened over the repair page as its Tap-along
+    // does: Space starts the session (it leaves the ready state) instead of
+    // reaching the editor's playback key.
+    QObject *const tapSession = root->property("tapSession").value<QObject *>();
+    if (tapSession == nullptr) {
+        std::cerr << "page keys: the tap session is missing\n";
+        return false;
+    }
+    if (!invoke_root_function(root, "showRepairPage")) {
+        return false;
+    }
+    pump_events(300);
+    QMetaObject::invokeMethod(root, "showTapAlongPage", Q_ARG(int, 0), Q_ARG(int, 0));
+    pump_events(300);
+    const int readyState = tapSession->property("state").toInt();
+    send_key(window, Qt::Key_Space, Qt::NoModifier);
+    pump_events(300);
+    const int stateAfter = tapSession->property("state").toInt();
+    QMetaObject::invokeMethod(tapSession, "stop");
+    QMetaObject::invokeMethod(player, "pause");
+    invoke_root_function(root, "closeTapAlongPage");
+    pump_events(200);
+    QMetaObject::invokeMethod(pageStack, "pop", Q_ARG(QVariant, QVariant()));
+    pump_events(300);
+    if (stateAfter == readyState) {
+        std::cerr << "page keys: Space on the tap-along page did not reach the tap session"
+                     " (state "
+                  << stateAfter << ")\n";
+        return false;
+    }
+    std::cout << "page keys: new song page ok, editor ok, repair ok, tap-along ok" << std::endl;
+    return true;
+}
+
+// check_create_guard checks that the New song page cannot be left while
+// Create song writes the folder (user decision 2026-12-22, "Block while
+// writing"): with `creating` set, the toolbar's Cancel is disabled, Esc and
+// the cancel request keep the page, and closing the window is refused.
+// Prints "create guard: cancel off, esc kept, request kept, close refused".
+bool check_create_guard(QObject *root) {
+    auto *const window = qobject_cast<QQuickWindow *>(root);
+    QObject *const pageStack = root->property("pageStack").value<QObject *>();
+    QObject *const newSong = root->property("newSong").value<QObject *>();
+    if (window == nullptr || pageStack == nullptr || newSong == nullptr) {
+        std::cerr << "create guard: an object is missing (window, pageStack or newSong)\n";
+        return false;
+    }
+    if (!QMetaObject::invokeMethod(root, "openNewSongPage", Q_ARG(QVariant, QVariant()))) {
+        std::cerr << "create guard: the New song page did not open\n";
+        return false;
+    }
+    pump_events(300);
+    QObject *const page = pageStack->property("currentItem").value<QObject *>();
+    auto shown = [&]() {
+        return pageStack->property("currentItem").value<QObject *>() == page;
+    };
+    auto *const cancel = root->findChild<QQuickItem *>(QStringLiteral("newSongCancelButton"));
+    if (page == nullptr || cancel == nullptr) {
+        std::cerr << "create guard: the page or its Cancel button is missing\n";
+        return false;
+    }
+    newSong->setProperty("creating", true);
+    pump_events(100);
+    const bool cancelOn = cancel->isEnabled();
+    window->contentItem()->forceActiveFocus();
+    send_key(window, Qt::Key_Escape, Qt::NoModifier);
+    pump_events(200);
+    const bool escKept = shown();
+    QMetaObject::invokeMethod(root, "requestNewSongCancel", Q_ARG(QVariant, QVariant()));
+    pump_events(200);
+    const bool requestKept = shown();
+    window->close();
+    pump_events(200);
+    const bool closeRefused = window->isVisible() && shown();
+    newSong->setProperty("creating", false);
+    pump_events(100);
+    if (shown()) {
+        invoke_root_function(root, "closeNewSongPage");
+        pump_events(300);
+    }
+    if (cancelOn || !escKept || !requestKept || !closeRefused) {
+        std::cerr << "create guard: while writing, Cancel " << (cancelOn ? "on" : "off")
+                  << ", Esc " << (escKept ? "kept" : "left") << " the page, the request "
+                  << (requestKept ? "kept" : "left") << " it, closing "
+                  << (closeRefused ? "refused" : "went through") << "\n";
+        return false;
+    }
+    std::cout << "create guard: cancel off, esc kept, request kept, close refused" << std::endl;
     return true;
 }
 
@@ -1629,7 +1782,8 @@ bool usdx_selftest_ui_paths(const QQmlApplicationEngine &engine) {
         }
     }
     pump_events(100);
-    if (!check_shortcuts_page(root) || !check_play_pin_export(root)
+    if (!check_shortcuts_page(root) || !check_play_pin_export(root) || !check_page_keys(root)
+        || !check_create_guard(root)
         || !check_settings_page(root) || !check_follow_playhead(root)
         || !check_waveform_track(root) || !check_pitch_overlay(root)
         || !check_properties_page(root) || !check_gap_shift(root)) {

@@ -9,7 +9,8 @@
 // tests `revision >= 0` in its condition to depend on it. Cancel and
 // Esc ask the window to close the page, which asks with the Discard the
 // new song? dialog while the page holds lyrics or taps; while a tap run
-// or Tap tempo plays, Esc stops it instead. Steps 4 to 6 (task P10-07):
+// or Tap tempo plays, Esc stops it instead; while Create song writes the
+// folder, Cancel and Esc are off. Steps 4 to 6 (task P10-07):
 // the tap step's toolbar holds Speed, Track, Latency and Calibrate (Speed
 // and Track change whenever no run plays) and its footer the tap counts,
 // the playback speed and Stop; the Create step's footer names what Create
@@ -124,11 +125,11 @@ Kirigami.Page {
     padding: 0
 
     // Esc stops what plays, else asks to close the page (UI_SPEC 5.8),
-    // while no dialog is open.
+    // while no dialog is open and no song is being written.
     Shortcut {
         sequence: "Esc"
         enabled: page.visible && !lyricsStep.dialogOpen && !audioStep.dialogOpen
-                 && !calibrationDialog.visible
+                 && !calibrationDialog.visible && !(page.newSong && page.newSong.creating)
         onActivated: page.stopOrCancel()
     }
 
@@ -146,6 +147,8 @@ Kirigami.Page {
                 icon.name: "go-previous"
                 text: qsTr("Cancel")
                 display: QQC2.AbstractButton.TextBesideIcon
+                // The page stays while Create song writes the folder.
+                enabled: !(page.newSong && page.newSong.creating)
                 onClicked: page.shell && page.shell.requestNewSongCancel()
             }
 

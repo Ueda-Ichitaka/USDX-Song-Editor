@@ -16,10 +16,11 @@
 //! transposition) and the Left/Right note navigation with the whole-line
 //! state (Left at the first note selects the whole line; the steps stay in
 //! the line). The methods live on the EditorController because they own
-//! its selection and history state.
+//! its selection and history state; the selection and the anchor follow
+//! the row ops of every applied step, so they stay on the same notes.
 
 use usdx_edit::ops;
-use usdx_edit::patch::RowOp;
+use usdx_edit::patch::{RowOp, follow_row};
 use usdx_edit::{EditError, Patch};
 use usdx_format::rows::{RowId, RowKind};
 use usdx_format::song::Song;
@@ -292,26 +293,57 @@ impl EditorController {
         self.commit(patch)
     }
 
-    /// undo takes the last edit step back, moves the review marks and
-    /// rebuilds the song view.
+    /// undo takes the last edit step back, moves the review marks and the
+    /// selection and rebuilds the song view.
     pub fn undo(&mut self) -> Option<String> {
-        self.loaded.as_mut()?.undo()
+        let (label, ops) = self.loaded.as_mut()?.undo()?;
+        self.follow_rows(&ops);
+        Some(label)
     }
 
     /// redo re-applies the last undone edit step, moves the review marks
-    /// and rebuilds the song view.
+    /// and the selection and rebuilds the song view.
     pub fn redo(&mut self) -> Option<String> {
-        self.loaded.as_mut()?.redo()
+        let (label, ops) = self.loaded.as_mut()?.redo()?;
+        self.follow_rows(&ops);
+        Some(label)
     }
 
     /// commit applies a built patch as one history step, moves the review
-    /// marks and rebuilds the song view, so the lines, notes and times
-    /// follow the edit.
+    /// marks and the selection and rebuilds the song view, so the lines,
+    /// notes and times follow the edit.
     pub(crate) fn commit(&mut self, patch: Patch) -> Result<(), EditError> {
         let Some(loaded) = self.loaded.as_mut() else {
             return Ok(());
         };
-        loaded.commit(patch)
+        let ops = loaded.commit(patch)?;
+        self.follow_rows(&ops);
+        Ok(())
+    }
+
+    /// follow_rows moves the selection and the anchor through the row ops
+    /// of an applied step (user decision 2026-12-22, "Follow row ops"): a
+    /// selected row that the step removed, or that is no longer a note,
+    /// leaves the selection, and such an anchor drops.
+    pub fn follow_rows(&mut self, ops: &[RowOp]) {
+        let Some(loaded) = self.loaded.as_ref() else {
+            return;
+        };
+        let is_note = |id: &RowId| {
+            matches!(
+                loaded.document.rows.get(id.0 as usize).map(|row| &row.kind),
+                Some(RowKind::Note(_))
+            )
+        };
+        self.selection = std::mem::take(&mut self.selection)
+            .into_iter()
+            .filter_map(|id| follow_row(id, ops))
+            .filter(is_note)
+            .collect();
+        self.anchor = self
+            .anchor
+            .and_then(|id| follow_row(id, ops))
+            .filter(is_note);
     }
 
     /// require_loaded returns the loaded song or a stale-patch error, so
@@ -358,16 +390,17 @@ impl EditorController {
                 None,
             )?
         };
-        // The inserted row sits one after the predecessor; the predecessor
-        // is unchanged, so its id names the new note. The new note becomes
-        // the whole selection, so pressing Insert again chains notes.
+        self.commit(patch)?;
+        // The inserted row sits one after the predecessor, which keeps its
+        // id. The new note becomes the whole selection, so pressing Insert
+        // again chains notes.
         if let Some(predecessor) = after {
             let inserted = RowId(predecessor.0 + 1);
             self.selection.clear();
             self.selection.insert(inserted);
             self.anchor = Some(inserted);
         }
-        self.commit(patch)
+        Ok(())
     }
 
     /// insert_note_at inserts a note at the beat with the length and the
@@ -532,21 +565,10 @@ impl EditorController {
             let loaded = self.require_loaded()?;
             ops::toggle_phrase_end_before(&loaded.document, &loaded.song, id)?
         };
-        // The op inserts or removes the marker row before the note: the
-        // rows from the marker on shift by one, so the selected id moves
-        // with its note.
-        let inserted = patch
-            .ops
-            .iter()
-            .any(|op| matches!(op, RowOp::Insert { .. }));
+        // The op inserts or removes the marker row before the note; the
+        // selection follows its note past it and the note is the anchor.
         self.commit(patch)?;
-        self.anchor = Some(if inserted {
-            RowId(id.0 + 1)
-        } else {
-            RowId(id.0 - 1)
-        });
-        self.selection.clear();
-        self.selection.insert(self.anchor.expect("just set"));
+        self.anchor = self.selection.first().copied();
         Ok(())
     }
 

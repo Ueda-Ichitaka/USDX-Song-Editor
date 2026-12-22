@@ -5,10 +5,12 @@
 //! document (including dirty flags and raw text), and the apply/inverse
 //! identity proptest over generated documents and generated valid patches.
 //! The file operation (task P8-01) swaps the encoding facts and the lines
-//! after E and inverts exactly.
+//! after E and inverts exactly. follow_row tells where a row moves through a
+//! patch's operations, so ids kept outside the document follow the edit.
 
 use proptest::prelude::*;
 use usdx_edit::patch::FileState;
+use usdx_edit::patch::follow_row;
 use usdx_edit::{EditError, Patch, RowOp};
 use usdx_format::bytes::{
     DecodedFileMeta, EncodingSource, RawLine, Terminator, TextEncoding, decode,
@@ -635,4 +637,55 @@ fn a_file_operation_for_another_state_fails_cleanly() {
         Err(EditError::StalePatch(_))
     ));
     assert_eq!(copy, original);
+}
+
+// ---- follow_row ----
+
+/// insert_after builds an insert of a note after the row (None: at the
+/// start).
+fn insert_after(after: Option<u32>) -> RowOp {
+    let at = after.map_or(0, |row| row + 1);
+    RowOp::Insert {
+        after: after.map(RowId),
+        row: row(at, note_row(0, 0, "x"), ": 0 4 0 x"),
+    }
+}
+
+/// remove builds a removal of the row.
+fn remove(id: u32) -> RowOp {
+    RowOp::Remove {
+        id: RowId(id),
+        row: row(id, note_row(0, 0, "x"), ": 0 4 0 x"),
+        after: id.checked_sub(1).map(RowId),
+    }
+}
+
+#[test]
+fn an_insert_moves_the_rows_from_its_place_on() {
+    let ops = [insert_after(Some(1))];
+    assert_eq!(follow_row(RowId(1), &ops), Some(RowId(1)));
+    assert_eq!(follow_row(RowId(2), &ops), Some(RowId(3)));
+    assert_eq!(follow_row(RowId(0), &[insert_after(None)]), Some(RowId(1)));
+}
+
+#[test]
+fn a_removal_drops_its_row_and_moves_the_later_rows_back() {
+    let ops = [remove(3)];
+    assert_eq!(follow_row(RowId(2), &ops), Some(RowId(2)));
+    assert_eq!(follow_row(RowId(3), &ops), None);
+    assert_eq!(follow_row(RowId(4), &ops), Some(RowId(3)));
+}
+
+#[test]
+fn the_operations_apply_in_order_and_a_replace_keeps_the_row() {
+    // An insert at 2, then the removal of the inserted row: the rows are
+    // where they were.
+    let ops = [insert_after(Some(1)), remove(2)];
+    assert_eq!(follow_row(RowId(2), &ops), Some(RowId(2)));
+    let replace = RowOp::Replace {
+        id: RowId(2),
+        before: row(2, note_row(0, 0, "a"), ": 0 4 0 a"),
+        after: row(2, note_row(0, 1, "a"), ": 0 4 1 a"),
+    };
+    assert_eq!(follow_row(RowId(2), &[replace]), Some(RowId(2)));
 }

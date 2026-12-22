@@ -450,9 +450,10 @@ fn insert_after_a_note_inherits_and_starts_at_its_end() {
     assert_eq!(note_type(&controller, RowId(3)), ':');
     // The new note is selected, so pressing Insert again chains notes.
     assert_eq!(selected(&controller), vec![RowId(3)]);
-    // One undo step restores the song; the selection still names row 3,
-    // which is b again now that the ids shifted back.
+    // One undo step restores the song; the undone note leaves the
+    // selection.
     controller.undo();
+    assert!(selected(&controller).is_empty());
     assert_eq!(
         note_data(&controller, RowId(3)),
         (4.0, 4, 2, "b".to_owned())
@@ -944,4 +945,64 @@ fn transposing_moves_the_pitch_of_every_selected_note() {
     assert_eq!(note_data(&controller, RowId(3)).2, 4);
     controller.undo();
     assert_eq!(note_data(&controller, RowId(2)).2, 0);
+}
+
+// ---- A selection after undo and redo ----
+
+#[test]
+fn shift_click_after_undoing_the_inserted_notes_does_not_panic() {
+    // Three inserts after the last note select the last inserted row (11);
+    // undoing them leaves eleven rows, so that row is gone.
+    let (_dir, mut controller) = controller();
+    controller.select_note(RowId(8), SelectionMode::Set);
+    for _ in 0..3 {
+        controller.insert_note_after().expect("a note is inserted");
+    }
+    for _ in 0..3 {
+        controller.undo().expect("the insert is undone");
+    }
+    controller.select_note(RowId(2), SelectionMode::Extend);
+    assert_eq!(selected(&controller), vec![RowId(2)]);
+}
+
+#[test]
+fn delete_after_an_undo_never_removes_a_row_that_is_no_note() {
+    // The inserted note (row 9) is selected; the undo takes it back and
+    // row 9 is the phrase end again, which Delete must leave alone.
+    let (_dir, mut controller) = controller();
+    controller.select_note(RowId(8), SelectionMode::Set);
+    controller.insert_note_after().expect("a note is inserted");
+    controller.undo().expect("the insert is undone");
+    let before = controller.loaded().expect("a song").document.rows.len();
+    let _ = controller.delete_selection();
+    let loaded = controller.loaded().expect("a song");
+    assert_eq!(loaded.document.rows.len(), before, "nothing is deleted");
+    assert!(
+        selected(&controller).is_empty(),
+        "the selection holds no row that is not a note"
+    );
+}
+
+#[test]
+fn a_new_header_row_keeps_the_same_note_selected() {
+    // #GENRE is a new row among the headers, so every note row moves one
+    // down; the selection stays on note "a" (row 2, then row 3).
+    let (_dir, mut controller) = controller();
+    controller.select_note(RowId(2), SelectionMode::Set);
+    controller
+        .set_property("GENRE", "Pop")
+        .expect("the header is added");
+    let loaded = controller.loaded().expect("a song");
+    let texts: Vec<String> = selected(&controller)
+        .iter()
+        .filter_map(|id| match &loaded.document.rows[id.0 as usize].kind {
+            usdx_format::rows::RowKind::Note(note) => Some(note.text.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        texts,
+        vec![String::from("a")],
+        "the same note stays selected"
+    );
 }

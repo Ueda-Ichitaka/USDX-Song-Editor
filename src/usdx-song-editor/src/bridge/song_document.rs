@@ -1774,8 +1774,9 @@ impl SongDocumentRust {
 
     /// apply_repair_patch commits the repair controller's current mode
     /// patch as one history step: the tap mode applies the session's
-    /// voice, the other modes the current line's voice. `None` when
-    /// there is nothing to apply (no song, no current line).
+    /// voice, the other modes the current line's voice; the selection
+    /// follows its row ops. `None` when there is nothing to apply (no
+    /// song, no current line).
     pub(crate) fn apply_repair_patch(&mut self) -> Option<Result<(), usdx_edit::EditError>> {
         let voice = match self.repair.mode() {
             RepairMode::Tap => self.repair.voice(),
@@ -1784,10 +1785,12 @@ impl SongDocumentRust {
                 None => return None,
             },
         };
-        match self.controller.loaded_mut() {
-            Some(loaded) => Some(self.repair.apply(loaded, voice)),
-            None => Some(Ok(())),
-        }
+        let applied = match self.controller.loaded_mut() {
+            Some(loaded) => self.repair.apply(loaded, voice),
+            None => return Some(Ok(())),
+        };
+        // The editor's selection stays on the same notes.
+        Some(applied.map(|ops| self.controller.follow_rows(&ops)))
     }
 
     /// start_tap_session opens the repair controller's tap session over

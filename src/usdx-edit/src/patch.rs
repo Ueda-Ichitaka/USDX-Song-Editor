@@ -8,7 +8,9 @@
 //! state. Besides the row operations, a file operation swaps the file-level
 //! facts (encoding, BOM, the lines after E), so the format upgrade is one
 //! undoable step too. It exists so the history stack can undo and redo
-//! without snapshots.
+//! without snapshots. Row ids are row indices; `follow_row` tells where a
+//! row moves through a patch's operations, so ids kept outside the document
+//! (the selection, the review marks) follow every applied step.
 
 use usdx_format::bytes::{DecodedFileMeta, RawLine};
 use usdx_format::rows::{Document, Row, RowId};
@@ -149,6 +151,33 @@ impl Patch {
             ops: self.ops.iter().rev().map(inverse_op).collect(),
         }
     }
+}
+
+/// follow_row gives where the row `id` sits after the operations applied
+/// in order: an insert moves the rows from its place on one down, a removal
+/// drops its own row (`None`) and moves the rows after it one up, a replace
+/// and the file operation keep every row.
+pub fn follow_row(id: RowId, ops: &[RowOp]) -> Option<RowId> {
+    let mut index = id.0;
+    for op in ops {
+        match op {
+            RowOp::Insert { after, .. } => {
+                if index >= after.map_or(0, |row| row.0 + 1) {
+                    index += 1;
+                }
+            }
+            RowOp::Remove { id: removed, .. } => {
+                if index == removed.0 {
+                    return None;
+                }
+                if index > removed.0 {
+                    index -= 1;
+                }
+            }
+            RowOp::Replace { .. } | RowOp::File { .. } => {}
+        }
+    }
+    Some(RowId(index))
 }
 
 /// apply_op applies one operation.
